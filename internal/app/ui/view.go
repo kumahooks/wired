@@ -33,7 +33,7 @@ func (model *UIModel) baseView() string {
 	case uiInitializing:
 		return model.initializationModel.Render(model.windowWidth, model.windowHeight)
 	case uiLibrary:
-		return model.mockedTODOScreen("Library UI")
+		return model.libraryModel.Render(model.windowWidth, model.windowHeight)
 	case uiPlaylist:
 		return model.mockedTODOScreen("Playlist UI")
 	case uiLibraryStats:

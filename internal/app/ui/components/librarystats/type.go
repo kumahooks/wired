@@ -21,7 +21,7 @@ type button struct {
 
 // Model holds the library stats view state and data.
 type Model struct {
-	library      *audio.Library // points at the orchestrator's library.
+	library      *audio.Library // points at the orchestrator's owned library.
 	libraryPaths []string       // the configured library directories read from the config.
 	libraryStats audio.Stats    // the computed stats for the current library.
 

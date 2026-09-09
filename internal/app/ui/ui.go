@@ -9,6 +9,7 @@ import (
 	"wired/internal/app/ui/action"
 	"wired/internal/app/ui/components/dialog"
 	"wired/internal/app/ui/components/initializing"
+	"wired/internal/app/ui/components/library"
 	"wired/internal/app/ui/components/librarystats"
 	"wired/internal/app/ui/components/notification"
 	"wired/internal/app/ui/components/whichkey"
@@ -54,6 +55,7 @@ type UIModel struct {
 
 	// Components models.
 	initializationModel *initializing.Model
+	libraryModel        *library.Model
 	libraryStatsModel   *librarystats.Model
 	whichkeyModel       *whichkey.Model
 	notificationModel   *notification.Model
@@ -75,12 +77,15 @@ func New(
 		theme:               theme.Default(),
 		config:              config,
 		orchestratorContext: orchestratorCtx,
+
+		library: audioLibrary,
+
 		initializationModel: initializing.New(defaultKeyMap),
+		libraryModel:        library.New(defaultKeyMap, audioLibrary),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),
-		library:             audioLibrary,
 	}
 
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
