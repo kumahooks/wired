@@ -255,6 +255,7 @@ func (model *UIModel) handleDiscoverFilesResultMessage(message discoverFilesResu
 	return parseFilesMetatagStartCommand(
 		parseContext,
 		model.libraryDiscoveryGeneration,
+		message.library,
 		snapshotFiles,
 		message.progress,
 	)
@@ -287,6 +288,9 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 
 		return nil
 	}
+
+	// The pipeline succeeded end to end: adopt the library's maps into the shared library.
+	model.library.File = message.library.File
 
 	audio.BuildLibraryIndexes(model.library)
 	model.libraryStatsModel.ComputeStats()

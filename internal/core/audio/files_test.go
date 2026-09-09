@@ -330,22 +330,6 @@ func TestParseFilesCancel(t *testing.T) {
 	assert.ErrorIs(t, err, context.Canceled)
 }
 
-func TestLibraryResetWipesState(t *testing.T) {
-	t.Parallel()
-
-	library := NewLibrary()
-	library.Add("/some/path.flac", 1)
-	BuildLibraryIndexes(library)
-
-	require.Len(t, library.File, 1)
-
-	library.Reset()
-
-	assert.Empty(t, library.File)
-	assert.Empty(t, library.ByAlbum)
-	assert.Empty(t, library.ByArtist)
-}
-
 // librarySnapshot returns the file slice the UI's discovery result handler would hand to ParseFiles.
 func librarySnapshot(library *Library) []*AudioFile {
 	files := make([]*AudioFile, 0, len(library.File))

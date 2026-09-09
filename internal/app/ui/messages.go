@@ -66,8 +66,10 @@ type discoveryProgressTickMessage struct {
 	generation uint64
 }
 
-// metatagParseResultMessage is produced when the metatag parse finishes, carrying the count of files it attempted.
+// metatagParseResultMessage is produced when the metatag parse finishes, carrying the library the pipeline filled, the
+// count of files it attempted, and any failure.
 type metatagParseResultMessage struct {
+	library     *audio.Library
 	parsedCount int
 	err         error
 	generation  uint64

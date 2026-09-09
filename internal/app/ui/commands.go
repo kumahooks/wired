@@ -110,10 +110,12 @@ func discoveryProgressTickCommand(progress *audio.DiscoveryProgress, generation 
 	})
 }
 
-// parseFilesMetatagStartCommand launches the metatag parse over the given file snapshot.
+// parseFilesMetatagStartCommand launches the metatag parse over the given file snapshot. The library travels along so
+// the result handler can swap it into the UI model when the pipeline succeeds.
 func parseFilesMetatagStartCommand(
 	parseContext context.Context,
 	generation uint64,
+	library *audio.Library,
 	files []*audio.AudioFile,
 	progress *audio.DiscoveryProgress,
 ) tea.Cmd {
@@ -123,6 +125,7 @@ func parseFilesMetatagStartCommand(
 			parsedCount, err := audio.ParseFiles(parseContext, files, progress)
 
 			resultChannel <- metatagParseResultMessage{
+				library:     library,
 				parsedCount: parsedCount,
 				err:         err,
 				generation:  generation,

@@ -1207,7 +1207,13 @@ func TestParseFilesMetatagStartCommandAsync(t *testing.T) {
 	parseContext, parseCancel := context.WithCancel(context.Background())
 	t.Cleanup(parseCancel)
 
-	startCommand := parseFilesMetatagStartCommand(parseContext, 1, files, audio.NewDiscoveryProgress())
+	startCommand := parseFilesMetatagStartCommand(
+		parseContext,
+		1,
+		audio.NewLibrary(),
+		files,
+		audio.NewDiscoveryProgress(),
+	)
 
 	message := executeCmd(t, startCommand)
 	startMessage, ok := message.(metatagParseStartMessage)
@@ -1349,6 +1355,7 @@ func TestHandleMetatagParseResultMessageSuccess(t *testing.T) {
 	model.libraryDiscoveryCancel = func() {}
 
 	command := model.handleMetatagParseResultMessage(metatagParseResultMessage{
+		library:     model.library,
 		parsedCount: 0,
 		generation:  4,
 	})
@@ -1374,6 +1381,7 @@ func TestHandleMetatagParseResultMessageSuccess(t *testing.T) {
 
 	// The notification must report the parse's own count, which on a new-only scan is a library subset.
 	model.handleMetatagParseResultMessage(metatagParseResultMessage{
+		library:     populatedLibrary,
 		parsedCount: 1,
 		generation:  4,
 	})
@@ -1383,6 +1391,119 @@ func TestHandleMetatagParseResultMessageSuccess(t *testing.T) {
 	renderedNotifications := testutil.StripANSI(model.notificationModel.Render(80, 24))
 	assert.Contains(t, renderedNotifications, "1 files have been discovered")
 	assert.NotContains(t, renderedNotifications, "2 files have been discovered")
+}
+
+// TestHandleMetatagParseResultMessageErrorPreservesLibrary asserts a failed pipeline never touches the current library:
+// the fresh library discovered into is dropped, and the previously loaded entries stay intact.
+func TestHandleMetatagParseResultMessageErrorPreservesLibrary(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.libraryDiscoveryGeneration = 4
+	model.libraryStatsModel.StartDiscovery()
+	model.libraryDiscoveryCancel = func() {}
+
+	model.library.Add("/kept.flac", 1)
+	model.library.File["/kept.flac"].Artist = "bôa"
+
+	model.handleMetatagParseResultMessage(metatagParseResultMessage{
+		library:    audio.NewLibrary(),
+		err:        context.Canceled,
+		generation: 4,
+	})
+
+	assert.Len(t, model.library.File, 1, "failed parse must not wipe the current library")
+}
+
+// TestHandleMetatagParseResultMessageSuccessAdoptsFreshLibrary asserts a successful pipeline adopts the fresh library's
+// maps into the shared library.
+func TestHandleMetatagParseResultMessageSuccessAdoptsFreshLibrary(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	seededLibrary := audio.NewLibrary()
+
+	model := newTestUI(t)
+	model.library = seededLibrary
+	model.libraryDiscoveryGeneration = 4
+	model.libraryStatsModel.StartDiscovery()
+	model.libraryDiscoveryCancel = func() {}
+
+	freshLibrary := audio.NewLibrary()
+	freshLibrary.Add("/new/path.flac", 1)
+	freshLibrary.File["/new/path.flac"].Artist = "bôa"
+
+	model.handleMetatagParseResultMessage(metatagParseResultMessage{
+		library:     freshLibrary,
+		parsedCount: 1,
+		generation:  4,
+	})
+
+	assert.Same(t, seededLibrary, model.library, "the shared library pointer must be preserved")
+	assert.Len(t, model.library.File, 1, "the fresh library's files should be adopted into the shared library")
+	assert.Len(t, model.library.ByArtist["bôa"], 1, "indexes should be rebuilt on the adopted files")
+}
+
+// TestDiscoverLibraryFullActionDoesNotResetLibrary asserts the full-scan action leaves the current library untouched,
+// discovering into a fresh library instead.
+func TestDiscoverLibraryFullActionDoesNotResetLibrary(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.libraryDiscoveryGeneration = 2
+	model.library.Add("/kept.flac", 1)
+
+	command := model.handleComponentAction(action.DiscoverLibraryFullAction{})
+
+	require.NotNil(t, command, "full scan should return the discovery start cmd")
+
+	// The new library must be a fresh one, not the model's own pointer.
+	startMessage := executeCmd(t, command).(discoverFilesStartMessage)
+	require.NotNil(t, startMessage)
+
+	model.libraryDiscoveryCancel = func() {}
+	result := executeCmd(t, func() tea.Msg { return <-startMessage.result }).(discoverFilesResultMessage)
+	assert.NotSame(t, model.library, result.library, "discovery must not run against the live library")
+	assert.Len(t, model.library.File, 1, "starting a full scan must not wipe the current library")
+}
+
+// TestDiscoverLibraryNewActionSeedsOwnedRecords asserts the incremental scan's seed library holds value copies of the
+// live library's records.
+func TestDiscoverLibraryNewActionSeedsOwnedRecords(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.libraryDiscoveryGeneration = 2
+	model.library.Add("/kept.flac", 1)
+	model.library.File["/kept.flac"].Artist = "bôa"
+	model.library.File["/kept.flac"].Title = "twilight"
+
+	command := model.handleComponentAction(action.DiscoverLibraryNewAction{})
+
+	require.NotNil(t, command, "incremental scan should return the discovery start cmd")
+
+	startMessage := executeCmd(t, command).(discoverFilesStartMessage)
+	require.NotNil(t, startMessage)
+
+	model.libraryDiscoveryCancel = func() {}
+	result := executeCmd(t, func() tea.Msg { return <-startMessage.result }).(discoverFilesResultMessage)
+	require.Len(t, result.library.File, 1, "the fresh library should be seeded with the current files")
+
+	// Simulate ParseFiles mutating the fresh records in place, as a failed parse would have left them.
+	freshRecord := result.library.File["/kept.flac"]
+	assert.NotSame(
+		t,
+		model.library.File["/kept.flac"],
+		freshRecord,
+		"seed records must be copies, not shared pointers",
+	)
+	freshRecord.Artist = "half-mutated"
+
+	assert.Equal(
+		t,
+		"bôa",
+		model.library.File["/kept.flac"].Artist,
+		"a failed parse must not mutate the live library's records",
+	)
 }
 
 func TestHandleMetatagParseResultMessageStaleGeneration(t *testing.T) {

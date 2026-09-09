@@ -6,6 +6,7 @@ import (
 
 	"wired/internal/app/ui/action"
 	"wired/internal/app/ui/components/initializing"
+	"wired/internal/core/audio"
 )
 
 func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
@@ -123,25 +124,31 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	case action.DiscoverLibraryFullAction:
 		model.cancelCurrentLibraryDiscovery()
 
-		// A full rediscovery starts from scratch, so the in-memory library is wiped before the walk.
-		model.library.Reset()
+		// A full rediscovery builds a fresh library, and the orchestrator's library is swapped in only when the whole pipeline succeeds.
 		model.libraryDiscoveryGeneration++
 		return discoverFilesStartCommand(
 			model.orchestratorContext,
 			model.libraryDiscoveryGeneration,
 			model.config.LibrariesPaths,
-			model.library,
+			audio.NewLibrary(),
 			false,
 		)
 	case action.DiscoverLibraryNewAction:
 		model.cancelCurrentLibraryDiscovery()
+
+		// An incremental scan re-discovers into a library seeded with value copies of the current files.
+		seedLibrary := audio.NewLibrary()
+		for path, audioFile := range model.library.File {
+			copiedAudioFile := *audioFile
+			seedLibrary.File[path] = &copiedAudioFile
+		}
 
 		model.libraryDiscoveryGeneration++
 		return discoverFilesStartCommand(
 			model.orchestratorContext,
 			model.libraryDiscoveryGeneration,
 			model.config.LibrariesPaths,
-			model.library,
+			seedLibrary,
 			true,
 		)
 

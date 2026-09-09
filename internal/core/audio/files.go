@@ -48,13 +48,6 @@ func (library *Library) Add(path string, sizeBytes int64) {
 	library.File[path] = &AudioFile{Path: path, SizeBytes: sizeBytes}
 }
 
-// Reset wipes the library's in-memory state.
-func (library *Library) Reset() {
-	library.File = make(map[string]*AudioFile)
-	library.ByAlbum = make(map[string][]*AudioFile)
-	library.ByArtist = make(map[string][]*AudioFile)
-}
-
 // FilesCount returns the number of audio files currently held.
 func (library *Library) FilesCount() int {
 	return len(library.File)
