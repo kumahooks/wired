@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"wired/internal/app/ui"
+	"wired/internal/app"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"

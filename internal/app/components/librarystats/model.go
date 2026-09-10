@@ -5,7 +5,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
-	"wired/internal/app/ui/action"
+	"wired/internal/app/action"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
 	"wired/internal/core/theme"

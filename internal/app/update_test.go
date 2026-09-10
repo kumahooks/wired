@@ -16,9 +16,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"wired/internal/app/ui/action"
-	"wired/internal/app/ui/components/dialog"
-	"wired/internal/app/ui/components/initializing"
+	"wired/internal/app/action"
+	"wired/internal/app/components/dialog"
+	"wired/internal/app/components/initializing"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"

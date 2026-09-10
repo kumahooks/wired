@@ -3,9 +3,9 @@ package ui
 import (
 	"charm.land/lipgloss/v2"
 
-	"wired/internal/app/ui/components/dialog"
-	"wired/internal/app/ui/components/notification"
-	"wired/internal/app/ui/components/whichkey"
+	"wired/internal/app/components/dialog"
+	"wired/internal/app/components/notification"
+	"wired/internal/app/components/whichkey"
 )
 
 // composeOverlays stacks every visible overlay on top of the base view.

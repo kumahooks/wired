@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"wired/internal/app/ui/action"
+	"wired/internal/app/action"
 	"wired/internal/core/audio"
 	"wired/internal/core/testutil"
 )

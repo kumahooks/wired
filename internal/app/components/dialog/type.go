@@ -3,7 +3,7 @@ package dialog
 import (
 	"time"
 
-	"wired/internal/app/ui/action"
+	"wired/internal/app/action"
 	"wired/internal/core/keymap"
 )
 

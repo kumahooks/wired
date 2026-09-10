@@ -1,7 +1,7 @@
 package whichkey
 
 import (
-	"wired/internal/app/ui/action"
+	"wired/internal/app/action"
 )
 
 type Model struct {

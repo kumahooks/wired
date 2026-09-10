@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"wired/internal/app/ui/components/notification"
+	"wired/internal/app/components/notification"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 )
