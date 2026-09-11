@@ -26,13 +26,13 @@ func New() *Model {
 
 // SetBottomTexts stores the texts rendered within the bottom border.
 func (model *Model) SetBottomTexts(texts []string, direction BottomBorderTextsDirection) {
-	model.bottomTexts = texts
+	model.bottomTexts = append([]string(nil), texts...)
 	model.bottomTextsDirection = direction
 }
 
 // SetRows stores the card's inner content, in render order.
 func (model *Model) SetRows(rows []Row) {
-	model.rows = rows
+	model.rows = append([]Row(nil), rows...)
 }
 
 // SetFocused stores whether the card is the focused card on screen.
