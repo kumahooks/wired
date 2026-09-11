@@ -16,7 +16,7 @@ func (model *Model) Render(width int, height int) string {
 
 	content := lipgloss.NewStyle().
 		Width(width - borderWidth).
-		Height(height - borderRows).
+		Height(height - borderHeight).
 		AlignVertical(lipgloss.Top).
 		Render(model.renderRows())
 
@@ -35,7 +35,7 @@ func renderBottomBorder(bottomTexts []string, direction BottomBorderTextsDirecti
 
 	// each rendered text costs its own width plus its two tee edges.
 	widthUsedTotal := 0
-	var renderedTextsSizes []int
+	var renderedTextsWidths []int
 	for index, text := range bottomTexts {
 		widthCost := ansi.StringWidth(text) + bottomBorderEdgesWidth
 		if index > 0 {
@@ -47,28 +47,28 @@ func renderBottomBorder(bottomTexts []string, direction BottomBorderTextsDirecti
 		}
 
 		widthUsedTotal += widthCost
-		renderedTextsSizes = append(renderedTextsSizes, widthCost)
+		renderedTextsWidths = append(renderedTextsWidths, widthCost)
 	}
 	if widthUsedTotal == 0 {
 		return ""
 	}
 
-	columnsLeft := edgeWidth - widthUsedTotal
-	bottomBorderText := make([]string, 0, len(renderedTextsSizes)*2+bottomBorderEdgesWidth)
+	widthLeft := edgeWidth - widthUsedTotal
+	bottomBorderText := make([]string, 0, len(renderedTextsWidths)*2+bottomBorderEdgesWidth)
 	switch direction {
 	case RightToLeft:
 		bottomBorderText = append(
 			bottomBorderText,
-			strings.Repeat(bottomBorderCharacter, columnsLeft-bottomBorderMinLeftSize),
+			strings.Repeat(bottomBorderCharacter, widthLeft-bottomBorderMinLeftSize),
 		)
-		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsSizes)])...)
+		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsWidths)])...)
 		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, bottomBorderMinRightSize))
 	case LeftToRight:
 		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, bottomBorderMinLeftSize))
-		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsSizes)])...)
+		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsWidths)])...)
 		bottomBorderText = append(
 			bottomBorderText,
-			strings.Repeat(bottomBorderCharacter, columnsLeft-bottomBorderMinRightSize),
+			strings.Repeat(bottomBorderCharacter, widthLeft-bottomBorderMinRightSize),
 		)
 	}
 

@@ -7,8 +7,8 @@ const Lifetime = 4 * time.Second
 
 // Layout constants for the notification dialog card.
 const (
-	// maxContentLines is the maximum number of wrapped text lines a card shows.
-	maxContentLines = 3
+	// maxContentHeight is the maximum number of wrapped text lines a card shows.
+	maxContentHeight = 3
 
 	// cardBorderWidth is the total horizontal space the card's border occupies.
 	cardBorderWidth = 2

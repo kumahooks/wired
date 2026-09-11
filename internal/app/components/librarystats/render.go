@@ -15,52 +15,52 @@ import (
 // screenCards is the fixed card set of the stats screen.
 var screenCards = renderedCards{
 	librarySize: card{
-		title:      sizeCardTitle,
-		draw:       (*Model).drawLibrarySizeContent,
-		fixedLines: librarySizeCardLines,
-		fixedWidth: librarySizeCardWidth,
+		title:       sizeCardTitle,
+		draw:        (*Model).drawLibrarySizeContent,
+		fixedHeight: librarySizeCardHeight,
+		fixedWidth:  librarySizeCardWidth,
 	},
 	libraryPaths: card{
-		title:      pathsCardTitle,
-		draw:       (*Model).drawLibraryPathsContent,
-		fixedLines: pathsCardLines,
-		fixedWidth: librarySizeCardWidth,
+		title:       pathsCardTitle,
+		draw:        (*Model).drawLibraryPathsContent,
+		fixedHeight: pathsCardHeight,
+		fixedWidth:  librarySizeCardWidth,
 	},
 	metadataHealth: card{
-		title:      metadataCardTitle,
-		draw:       (*Model).drawMetadataContent,
-		fixedLines: metadataCardLines,
-		fixedWidth: metadataFormatGroupWidth,
+		title:       metadataCardTitle,
+		draw:        (*Model).drawMetadataContent,
+		fixedHeight: metadataCardHeight,
+		fixedWidth:  metadataFormatGroupWidth,
 	},
 	filesByFormat: card{
-		title:      formatCardTitle,
-		draw:       (*Model).drawFilesByFormatContent,
-		fixedLines: formatCardLines,
-		fixedWidth: metadataFormatGroupWidth,
+		title:       formatCardTitle,
+		draw:        (*Model).drawFilesByFormatContent,
+		fixedHeight: formatCardHeight,
+		fixedWidth:  metadataFormatGroupWidth,
 	},
 	topArtists: card{
-		title:      topArtistsCardTitle,
-		draw:       (*Model).drawTopArtistsContent,
-		fixedLines: topArtistsCardLines,
-		fixedWidth: topArtistsCardWidth,
+		title:       topArtistsCardTitle,
+		draw:        (*Model).drawTopArtistsContent,
+		fixedHeight: topArtistsCardHeight,
+		fixedWidth:  topArtistsCardWidth,
 	},
 	placeholder: card{
-		title:      placeholderCardTitle,
-		draw:       (*Model).drawPlaceholderContent,
-		fixedLines: 1,
-		fixedWidth: topArtistsCardWidth,
+		title:       placeholderCardTitle,
+		draw:        (*Model).drawPlaceholderContent,
+		fixedHeight: 1,
+		fixedWidth:  topArtistsCardWidth,
 	},
 	trackLengths: card{
-		title:      trackLengthsCardTitle,
-		draw:       (*Model).drawTrackLengthsContent,
-		fixedLines: lengthsGroupLines,
-		fixedWidth: lengthsGroupWidth,
+		title:       trackLengthsCardTitle,
+		draw:        (*Model).drawTrackLengthsContent,
+		fixedHeight: lengthsGroupHeight,
+		fixedWidth:  lengthsGroupWidth,
 	},
 	albumLengths: card{
-		title:      albumLengthsCardTitle,
-		draw:       (*Model).drawAlbumLengthsContent,
-		fixedLines: lengthsGroupLines,
-		fixedWidth: lengthsGroupWidth,
+		title:       albumLengthsCardTitle,
+		draw:        (*Model).drawAlbumLengthsContent,
+		fixedHeight: lengthsGroupHeight,
+		fixedWidth:  lengthsGroupWidth,
 	},
 }
 
@@ -88,11 +88,11 @@ func (model *Model) renderHeader() string {
 
 // renderGrid composes the card groups, and the button line, dropping groups the window cannot fit.
 // - On width: below fullGridWidth, the "Top Artists" column (and its placeholder) is dropped.
-// - On height: below fullGridLines, the lengths row ("Track Lengths"+"Album Lengths") is dropped.
+// - On height: below fullGridHeight, the lengths row ("Track Lengths"+"Album Lengths") is dropped.
 //
 // When even the compacted grid cannot fit, a message about the window size is rendered instead.
 func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
-	if windowWidth < compactGridWidth || windowHeight < compactGridLines {
+	if windowWidth < compactGridWidth || windowHeight < compactGridHeight {
 		wrappedMessage := ansi.Wordwrap(smallWindowText, max(windowWidth, 0), " ")
 		return model.style.muted.Width(max(windowWidth, 0)).Align(lipgloss.Center).Render(wrappedMessage)
 	}
@@ -129,7 +129,7 @@ func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
 	}
 
 	// on width clamping the lengths row vanishes along with the top artists column.
-	if windowWidth >= lengthsRowWidth && windowHeight >= fullGridLines {
+	if windowWidth >= lengthsRowWidth && windowHeight >= fullGridHeight {
 		rows = append(rows, lipgloss.JoinHorizontal(
 			lipgloss.Top,
 			model.renderCard(cards.trackLengths),
@@ -146,7 +146,7 @@ func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
 func (model *Model) renderCard(gridCard card) string {
 	layout := cardLayout{
 		innerWidth:  gridCard.fixedWidth - borderWidth,
-		innerHeight: gridCard.fixedLines,
+		innerHeight: gridCard.fixedHeight,
 	}
 
 	content := lipgloss.NewStyle().
@@ -185,7 +185,7 @@ func (model *Model) renderButtonsRow() string {
 
 // renderDiscoveryStatusLines draws the discovery progress lines, centered horizontally in the window.
 func (model *Model) renderDiscoveryStatusLines(windowWidth int) string {
-	lines := make([]string, discoveryStatusLines)
+	lines := make([]string, discoveryStatusHeight)
 
 	switch {
 	case !model.isDiscovering:
@@ -243,13 +243,13 @@ func (model *Model) drawLibrarySizeContent(layout cardLayout) string {
 	return strings.Join(rows, "\n")
 }
 
-// drawLibraryPathsContent draws one indexed row per configured library path, up to pathsCardVisibleRows.
+// drawLibraryPathsContent draws one indexed row per configured library path, up to pathsCardVisibleRowCount.
 func (model *Model) drawLibraryPathsContent(layout cardLayout) string {
 	if len(model.libraryPaths) == 0 {
 		return model.style.empty.Render(pathsCardEmptyText)
 	}
 
-	visibleCount := min(len(model.libraryPaths), pathsCardVisibleRows)
+	visibleCount := min(len(model.libraryPaths), pathsCardVisibleRowCount)
 	libraryPathRows := make([]string, 0, visibleCount+1)
 
 	for index, path := range model.libraryPaths[:visibleCount] {
@@ -318,7 +318,7 @@ func (model *Model) drawFilesByFormatContent(layout cardLayout) string {
 	}
 
 	formatBars := model.formatBars(stats)
-	visibleCount := min(len(formatBars), formatCardVisibleRows)
+	visibleCount := min(len(formatBars), formatCardVisibleRowCount)
 
 	rows := make([]string, 0, visibleCount+1)
 	for _, bar := range formatBars[:visibleCount] {
@@ -411,7 +411,7 @@ func (model *Model) drawTopArtistsContent(layout cardLayout) string {
 
 // renderTopArtistsCard draws named sub-sections of formatted "name value" rows.
 func (model *Model) renderTopArtistsCard(sections []topArtistsSection, layout cardLayout) string {
-	entryLinesCount := topArtistsCardSectionEntries
+	sectionRowCount := topArtistsCardSectionRowCount
 
 	// find out what is gonna be the longest rendered value to allocate the proper width "budget"
 	valueColumnWidth := 0
@@ -422,7 +422,7 @@ func (model *Model) renderTopArtistsCard(sections []topArtistsSection, layout ca
 	}
 	nameWidth := max(layout.innerWidth-valueColumnWidth, 0)
 
-	rows := make([]string, 0, len(sections)*(entryLinesCount+1)) // each section is lines + subtitle
+	rows := make([]string, 0, len(sections)*(sectionRowCount+1)) // each section is one title line plus its rows
 	for _, section := range sections {
 		rows = append(rows, model.style.cardTitle.Render(section.title))
 
@@ -431,7 +431,7 @@ func (model *Model) renderTopArtistsCard(sections []topArtistsSection, layout ca
 			continue
 		}
 
-		visibleCounts := section.counts[:min(len(section.counts), entryLinesCount)]
+		visibleCounts := section.counts[:min(len(section.counts), sectionRowCount)]
 		for _, count := range visibleCounts {
 			rows = append(
 				rows,
@@ -519,7 +519,7 @@ func (model *Model) drawAlbumLengthsContent(layout cardLayout) string {
 
 // renderAnnotatedLengthRows draws "label value (annotation)" rows for a length card.
 func (model *Model) renderAnnotatedLengthRows(rows []lengthsGroupEntry, layout cardLayout) []string {
-	// the duration column fits the widest value, while the the annotation column takes whatever is left.
+	// the duration column fits the widest value, while the annotation column takes whatever is left.
 	durationColumnWidth := 0
 	for _, annotatedRow := range rows {
 		durationColumnWidth = max(durationColumnWidth, lipgloss.Width(annotatedRow.value))

@@ -19,7 +19,7 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 	return lipgloss.NewStyle().
 		MaxWidth(windowWidth).
 		MaxHeight(windowHeight).
-		Padding(screenPaddingVertically, screenPaddingHorizontally).
+		Padding(screenPaddingHeight, screenPaddingWidth).
 		Render(content)
 }
 
@@ -43,8 +43,8 @@ func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
 
 func (model *Model) renderArtistAlbumCard(windowWidth int, windowHeight int) string {
 	// TODO: when multiple cards the math is better to be done in consts.go, although these cards will be dynamic...
-	width := windowWidth - screenPaddingHorizontally*2
-	height := windowHeight - screenPaddingVertically*2 - headerLines
+	width := windowWidth - screenPaddingWidth*2
+	height := windowHeight - screenPaddingHeight*2 - headerHeight
 
 	return model.artistAlbumCard.Render(width, height)
 }

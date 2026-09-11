@@ -7,7 +7,7 @@ import (
 )
 
 // Render draws up to maxRenderedNotifications cards, stacked vertically and aligned right. Each card wraps its text to
-// half the window width and clips its content to maxContentLines lines.
+// half the window width and clips its content to maxContentHeight lines.
 func (model *Model) Render(windowWidth int, windowHeight int) string {
 	maxCardWidth := max(windowWidth/2, 1) - cardBorderWidth
 	notifications := make([]string, 0, maxRenderedNotifications)
@@ -23,13 +23,13 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 	return lipgloss.JoinVertical(lipgloss.Right, notifications...)
 }
 
-// renderCard wraps a message to maxWidth, clips it to maxContentLines, and draws it with the card's rounded border.
+// renderCard wraps a message to maxWidth, clips it to maxContentHeight, and draws it with the card's rounded border.
 func (model *Model) renderCard(message string, maxCardWidth int) string {
 	wrappedMessage := lipgloss.Wrap(message, maxCardWidth, "")
 
 	lines := strings.Split(wrappedMessage, "\n")
-	if len(lines) > maxContentLines {
-		lines = lines[:maxContentLines]
+	if len(lines) > maxContentHeight {
+		lines = lines[:maxContentHeight]
 	}
 
 	body := model.style.content.Render(strings.Join(lines, "\n"))

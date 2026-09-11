@@ -7,7 +7,7 @@ const (
 	buttonSpacing      = " "
 	hintSeparator      = " · "
 
-	minRenderWidth  = logAreaWidth + 4
-	minRenderHeight = maxVisibleLogLines + 8
+	minWindowWidth  = logAreaWidth + 4
+	minWindowHeight = maxVisibleLogLines + 8
 	smallWindowText = "the window is too small to start wire(d)."
 )

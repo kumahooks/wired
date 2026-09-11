@@ -2,12 +2,12 @@ package library
 
 // Layout constants for the library view.
 const (
-	screenPaddingVertically   = 1 // the blank rows kept above and below the screen content.
-	screenPaddingHorizontally = 2 // the blank columns kept at the left and right of the screen content.
-	headerLines               = 1 // the header's fixed line count.
+	screenPaddingHeight = 1 // the blank rows kept above and below the screen content.
+	screenPaddingWidth  = 2 // the blank columns kept at the left and right of the screen content.
+	headerHeight        = 1 // the header's fixed height.
 
-	minWindowWidth  = screenPaddingHorizontally*2 + 10            // the smallest width the screen renders its full layout at.
-	minWindowHeight = screenPaddingVertically*2 + headerLines + 4 // the smallest height the screen renders its full layout at.
+	minWindowWidth  = screenPaddingWidth*2 + 10                // the smallest width the screen renders its full layout at.
+	minWindowHeight = screenPaddingHeight*2 + headerHeight + 4 // the smallest height the screen renders its full layout at.
 )
 
 // Decorative constants for the library view.

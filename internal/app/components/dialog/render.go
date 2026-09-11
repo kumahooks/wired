@@ -13,7 +13,7 @@ func (model *Model) Render() string {
 			model.renderButton(model.confirmLabel, model.cursorPosition == int(confirmButton)),
 			model.renderButton(model.cancelLabel, model.cursorPosition == int(cancelButton)),
 		},
-		strings.Repeat(" ", buttonGap),
+		strings.Repeat(" ", buttonGapWidth),
 	)
 
 	content := lipgloss.JoinVertical(

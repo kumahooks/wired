@@ -59,7 +59,7 @@ type lengthsGroupEntry struct {
 type formatBar struct {
 	format   string  // the file extension, or "(unknown)" for files with no extension.
 	count    int     // how many files carry this format.
-	bytes    int64   // the total file size for this format, formatted into the size column.
+	bytes    int64   // the total file size for this format, formatted into the bytes column.
 	fraction float64 // the bar fill ratio in [0, 1]: count over total files.
 }
 
@@ -69,13 +69,13 @@ type cardLayout struct {
 	innerHeight int // usable content height inside the card, excluding borders and title.
 }
 
-// card is a drawable unit of the screen: a title, a content drawer, and its fixed size.
+// card is a drawable unit of the screen: a title, a content drawer, and its fixed dimensions.
 type card struct {
 	title string
 	draw  func(model *Model, layout cardLayout) string
 
-	fixedLines int // pins the card's exact inner content height.
-	fixedWidth int // pins the card's exact width.
+	fixedHeight int // pins the card's exact inner content height.
+	fixedWidth  int // pins the card's exact width.
 }
 
 // renderedCards bundles every card currently plugged into the screen.

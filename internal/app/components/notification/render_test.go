@@ -44,8 +44,8 @@ func TestRenderClipsLongMessage(t *testing.T) {
 	assert.LessOrEqual(
 		t,
 		len(lines),
-		maxContentLines+2,
-		"card body should clip to maxContentLines, got:\n%s",
+		maxContentHeight+2,
+		"card body should clip to maxContentHeight, got:\n%s",
 		rendered,
 	)
 }

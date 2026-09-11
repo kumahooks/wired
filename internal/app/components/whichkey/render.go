@@ -9,8 +9,8 @@ import (
 
 // Render returns the whichkey card.
 //
-// the mapped actions are sorted by rendered width in ascending order, packe into rows, and the card grows with the number
-// of rows up to maxHeight (half the window).
+// the mapped actions are sorted by rendered width in ascending order, packed into rows, and the card grows with the number
+// of rows up to maxCardHeight (half the window).
 func (model *Model) Render(windowWidth int, windowHeight int) string {
 	actions := model.mappedActions()
 	slices.SortFunc(actions, func(first actionEntry, second actionEntry) int {
@@ -20,7 +20,7 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 	rows := model.layoutRows(actions, windowWidth, windowHeight)
 
 	lines := slices.Clone(rows)
-	for gap := 0; gap < hintGapLines; gap++ {
+	for range hintGapHeight {
 		lines = append(lines, "")
 	}
 	lines = append(
@@ -38,8 +38,8 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 }
 
 // cardHeight is the card's rendered height for a given number of action rows.
-func (model *Model) cardHeight(rows int) int {
-	return cardTopPadding + rows + hintGapLines + 1
+func (model *Model) cardHeight(rowCount int) int {
+	return cardTopPadding + rowCount + hintGapHeight + 1
 }
 
 // actionEntry is a single action mapped from the keymap and its rendered text width.
@@ -67,40 +67,40 @@ func (model *Model) actionEntry(key string, description string) actionEntry {
 
 // layoutRows renders the mapped action entries as rows.
 func (model *Model) layoutRows(actions []actionEntry, windowWidth int, windowHeight int) []string {
-	maxHeight := windowHeight / 2
-	usableRows := maxHeight - cardTopPadding - hintGapLines - 1 // this 1 is the hint line
+	maxCardHeight := windowHeight / 2
+	usableRowCount := maxCardHeight - cardTopPadding - hintGapHeight - 1 // this 1 is the hint line
 
 	var rows []string
 	var currentRow []string
-	currentWidth := 0
+	currentRowWidth := 0
 
 	flushRow := func() {
 		rows = append(rows, strings.Join(currentRow, strings.Repeat(" ", columnGap)))
 		currentRow = nil
-		currentWidth = 0
+		currentRowWidth = 0
 	}
 
 	for _, act := range actions {
-		rowWidth := act.width
-		if currentWidth > 0 {
-			rowWidth += columnGap
+		entryWidth := act.width
+		if currentRowWidth > 0 {
+			entryWidth += columnGap
 		}
 
-		if currentWidth+rowWidth > windowWidth && len(currentRow) > 0 {
+		if currentRowWidth+entryWidth > windowWidth && len(currentRow) > 0 {
 			flushRow()
-			rowWidth = act.width
+			entryWidth = act.width
 		}
 
 		currentRow = append(currentRow, act.text)
-		currentWidth += rowWidth
+		currentRowWidth += entryWidth
 	}
 
 	if len(currentRow) > 0 {
 		flushRow()
 	}
 
-	if len(rows) > usableRows {
-		rows = rows[:max(usableRows, 0)]
+	if len(rows) > usableRowCount {
+		rows = rows[:max(usableRowCount, 0)]
 		panic("TODO: whichkey action rendering pagination Q_Q")
 	}
 

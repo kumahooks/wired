@@ -9,7 +9,7 @@ import (
 
 // Render returns the full-screen init view with the card (log area and buttons) centered in it.
 func (model *Model) Render(windowWidth int, windowHeight int) string {
-	if windowWidth < minRenderWidth || windowHeight < minRenderHeight {
+	if windowWidth < minWindowWidth || windowHeight < minWindowHeight {
 		wrappedMessage := ansi.Wordwrap(smallWindowText, max(windowWidth, 0), " ")
 		return model.style.hint.Width(windowWidth).Align(lipgloss.Center).Render(wrappedMessage)
 	}
@@ -32,7 +32,7 @@ func (model *Model) buildCard() string {
 	return model.style.card.Render(content)
 }
 
-// renderLogArea builds a fixed-height log area of visibleLogLines lines.
+// renderLogArea builds a fixed-height log area of maxVisibleLogLines lines.
 func (model *Model) renderLogArea() string {
 	rows := model.visibleLogRows()
 

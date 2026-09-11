@@ -67,8 +67,8 @@ func (model *UIModel) cancelCurrentLibraryDiscovery() {
 }
 
 func (model *UIModel) handleWindowResize(message tea.WindowSizeMsg) tea.Cmd {
-	model.windowHeight = message.Height
 	model.windowWidth = message.Width
+	model.windowHeight = message.Height
 
 	return nil
 }

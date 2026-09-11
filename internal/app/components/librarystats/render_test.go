@@ -69,11 +69,11 @@ func TestRenderGridFitsWindowHeight(t *testing.T) {
 		width  int
 		height int
 	}{
-		{120, fullGridLines},       // exact full-grid fit.
-		{120, fullGridLines - 1},   // lengths row must drop, grid must still fit.
-		{80, compactGridLines},     // exact compact-grid fit.
-		{80, compactGridLines - 1}, // must degrade to the small-window message.
-		{40, 10},                   // tiny window, message path.
+		{120, fullGridHeight},       // exact full-grid fit.
+		{120, fullGridHeight - 1},   // lengths row must drop, grid must still fit.
+		{80, compactGridHeight},     // exact compact-grid fit.
+		{80, compactGridHeight - 1}, // must degrade to the small-window message.
+		{40, 10},                    // tiny window, message path.
 	} {
 		model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
 
@@ -114,18 +114,18 @@ func TestRenderBoundaryHeightsSwitchTiers(t *testing.T) {
 
 	model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
 
-	// at exactly fullGridLines the lengths row fits, one shorter it drops (artists still fit).
-	withLengths := testutil.StripANSI(model.Render(120, fullGridLines))
+	// at exactly fullGridHeight the lengths row fits, one shorter it drops (artists still fit).
+	withLengths := testutil.StripANSI(model.Render(120, fullGridHeight))
 	assert.Contains(t, withLengths, "TRACK LENGTHS", "render output:\n%s", withLengths)
 
-	withoutLengths := testutil.StripANSI(model.Render(120, fullGridLines-1))
+	withoutLengths := testutil.StripANSI(model.Render(120, fullGridHeight-1))
 	assert.NotContains(t, withoutLengths, "TRACK LENGTHS", "render output:\n%s", withoutLengths)
 
-	// at exactly compactGridLines the compact grid fits, one shorter it degrades to the message.
-	compact := testutil.StripANSI(model.Render(80, compactGridLines))
+	// at exactly compactGridHeight the compact grid fits, one shorter it degrades to the message.
+	compact := testutil.StripANSI(model.Render(80, compactGridHeight))
 	assert.Contains(t, compact, "LIBRARY SIZE", "render output:\n%s", compact)
 
-	degenerate := testutil.StripANSI(model.Render(80, compactGridLines-1))
+	degenerate := testutil.StripANSI(model.Render(80, compactGridHeight-1))
 	assert.Contains(t, degenerate, smallWindowText, "render output:\n%s", degenerate)
 }
 

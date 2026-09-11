@@ -26,7 +26,7 @@ func TestAnchorCentersContent(t *testing.T) {
 func TestAnchorClampsNegativeOffsets(t *testing.T) {
 	t.Parallel()
 
-	// The sample content is 46 columns wide and a single line tall.
+	// The sample content is 46 cells wide and a single line tall.
 	content := "a card far wider and taller than this window"
 	contentWidth := lipgloss.Width(content)
 

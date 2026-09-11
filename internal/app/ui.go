@@ -21,9 +21,9 @@ import (
 
 // UIModel holds the tea model state, primitives, and components.
 type UIModel struct {
-	// windowHeight and windowWidth are actual view space excluding borders.
-	windowHeight int
+	// windowWidth and windowHeight are actual view space excluding borders.
 	windowWidth  int
+	windowHeight int
 
 	// state decides what state the view is, essentially separating between initialization and idle.
 	state uiState

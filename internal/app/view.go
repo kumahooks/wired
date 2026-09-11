@@ -18,7 +18,7 @@ func (model *UIModel) View() tea.View {
 
 func (model *UIModel) viewContent() string {
 	if model.windowWidth < minWindowWidth || model.windowHeight < minWindowHeight {
-		return "terminal size is too small"
+		return "the window is too small"
 	}
 
 	base := model.baseView()

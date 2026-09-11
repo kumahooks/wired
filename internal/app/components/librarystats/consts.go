@@ -6,50 +6,50 @@ const (
 	smallCardWidth = 34 // the smallest width a card can render at.
 	labelWidth     = 12 // the fixed width reserved for the row labels/keys.
 
-	// the terminal width thresholds of the grid's layout tiers.
+	// the window width thresholds of the grid's layout tiers.
 	fullGridWidth    = librarySizeCardWidth + metadataFormatGroupWidth + topArtistsCardWidth
 	compactGridWidth = librarySizeCardWidth + metadataFormatGroupWidth
 	lengthsRowWidth  = 2 * lengthsGroupWidth // the lengths row renders two side-by-side length cards.
 
-	// the terminal height thresholds of the grid's layout tiers.
+	// the window height thresholds of the grid's layout tiers.
 	cardVerticalOverhead = 3 // the vertical space a card's borders and title line consume.
-	headerLines          = 1 // the header's fixed line count.
-	buttonRowLines       = 1 // the buttons row's fixed line count.
+	headerHeight         = 1 // the header's fixed height.
+	buttonRowHeight      = 1 // the buttons row's fixed height.
 
 	// the columns row is a stack of two cards per column group.
-	columnsRowLines  = librarySizeCardLines + pathsCardLines + 2*cardVerticalOverhead
-	lengthsRowLines  = lengthsGroupLines + cardVerticalOverhead
-	fullGridLines    = headerLines + columnsRowLines + lengthsRowLines + buttonRowLines + discoveryStatusLines
-	compactGridLines = headerLines + columnsRowLines + buttonRowLines + discoveryStatusLines
+	columnsRowHeight  = librarySizeCardHeight + pathsCardHeight + 2*cardVerticalOverhead
+	lengthsRowHeight  = lengthsGroupHeight + cardVerticalOverhead
+	fullGridHeight    = headerHeight + columnsRowHeight + lengthsRowHeight + buttonRowHeight + discoveryStatusHeight
+	compactGridHeight = headerHeight + columnsRowHeight + buttonRowHeight + discoveryStatusHeight
 
-	buttonRowLeftPadding = 1 // column of whitespaces kept at the left of the actions buttons.
-	discoveryStatusLines = 2 // the fixed line count of the discovery status lines below the grid.
+	buttonRowLeftPadding  = 1 // column of whitespaces kept at the left of the actions buttons.
+	discoveryStatusHeight = 2 // the fixed height of the discovery status lines below the grid.
 
-	formatCardVisibleRows = 8                         // how many rows "files by format" renders before it collapses into the hint.
-	formatCardLines       = formatCardVisibleRows + 1 // the "files by format"'s full inner content: format lines + hint.
+	formatCardVisibleRowCount = 8                             // how many rows "files by format" renders before it collapses into the hint.
+	formatCardHeight          = formatCardVisibleRowCount + 1 // the "files by format"'s full inner content: format lines + hint.
 
-	librarySizeCardWidth = 27 // the pinned width of the "library size" and "library paths" cards.
-	librarySizeCardLines = 4  // the inner content height of the "library size" card.
+	librarySizeCardWidth  = 27 // the pinned width of the "library size" and "library paths" cards.
+	librarySizeCardHeight = 4  // the inner content height of the "library size" card.
 
-	pathsCardVisibleRows = 8                        // how many rows "library paths" render before it collapses into the hint.
-	pathsCardLines       = pathsCardVisibleRows + 1 // the "library paths"'s full inner content: paths + hint.
-	pathsCardHintText    = "...and %d more paths"   // the remainder line of the "library paths" card.
+	pathsCardVisibleRowCount = 8                            // how many rows "library paths" render before it collapses into the hint.
+	pathsCardHeight          = pathsCardVisibleRowCount + 1 // the "library paths"'s full inner content: paths + hint.
+	pathsCardHintText        = "...and %d more paths"       // the remainder line of the "library paths" card.
 
 	metadataFormatGroupWidth   = smallCardWidth + 2 // the pinned width of the "metadata health" and "files by format" cards.
-	metadataCardLines          = 4                  // the "metadata health" fixed inner content height.
+	metadataCardHeight         = 4                  // the "metadata health" fixed inner content height.
 	formatCardKeyWidth         = 8                  // the width reserved for the format/year name in "files by format" rows.
 	formatCardCountWidth       = 5                  // the width reserved for the count column in "files by format" rows.
 	formatCardBytesColumnWidth = 11                 // the width of the right-aligned bytes column in the "files by format" card.
 	formatCardBarWidth         = 8                  // the glyph width of the format bars.
 
 	lengthsGroupWidth      = smallCardWidth + 15 // the pinned width of the "track lengths" and "album lengths" cards.
-	lengthsGroupLines      = 3                   // the fixed inner content height of the length cards.
+	lengthsGroupHeight     = 3                   // the fixed inner content height of the length cards.
 	lengthsGroupLabelWidth = 9                   // the narrower label/key width the length cards use.
 
-	topArtistsCardSections       = 3                  // how many sub-sections the top artists card hold.
-	topArtistsCardSectionEntries = 3                  // how many entries each section shows at most.
-	topArtistsCardWidth          = smallCardWidth + 1 // the pinned width of the top artists card.
-	topArtistsCardLines          = topArtistsCardSections * (1 + topArtistsCardSectionEntries)
+	topArtistsCardSectionCount    = 3                  // how many sub-sections the top artists card hold.
+	topArtistsCardSectionRowCount = 3                  // how many entries each section shows at most.
+	topArtistsCardWidth           = smallCardWidth + 1 // the pinned width of the top artists card.
+	topArtistsCardHeight          = topArtistsCardSectionCount * (1 + topArtistsCardSectionRowCount)
 )
 
 // Decorative constants for the librarystats view.

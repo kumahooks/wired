@@ -16,7 +16,7 @@ func TestViewContentTerminalTooSmallWidth(t *testing.T) {
 	model := newTestUI(t)
 	model.windowWidth = 10
 
-	assert.Equal(t, "terminal size is too small", model.viewContent())
+	assert.Equal(t, "the window is too small", model.viewContent())
 }
 
 func TestViewContentTerminalTooSmallHeight(t *testing.T) {
@@ -25,7 +25,7 @@ func TestViewContentTerminalTooSmallHeight(t *testing.T) {
 	model := newTestUI(t)
 	model.windowHeight = 10
 
-	assert.Equal(t, "terminal size is too small", model.viewContent())
+	assert.Equal(t, "the window is too small", model.viewContent())
 }
 
 func TestViewContentTerminalTooSmallBoth(t *testing.T) {
@@ -35,7 +35,7 @@ func TestViewContentTerminalTooSmallBoth(t *testing.T) {
 	model.windowWidth = 10
 	model.windowHeight = 10
 
-	assert.Equal(t, "terminal size is too small", model.viewContent())
+	assert.Equal(t, "the window is too small", model.viewContent())
 }
 
 func TestViewContentBootstrappingRendersNothing(t *testing.T) {

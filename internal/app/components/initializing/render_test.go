@@ -48,7 +48,7 @@ func TestRenderTooSmallWindow(t *testing.T) {
 	model := New(testutil.DefaultKeyMap(t))
 	model.AppendLog("config loaded successfully", LogNormal)
 
-	rendered := testutil.StripANSI(model.Render(minRenderWidth-1, 24))
+	rendered := testutil.StripANSI(model.Render(minWindowWidth-1, 24))
 	assert.Contains(t, rendered, smallWindowText, "render output:\n%s", rendered)
 
 	testutil.AssertSnapshot(t, "render_too_small", model.Render(40, 10))

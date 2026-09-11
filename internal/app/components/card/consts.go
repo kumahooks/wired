@@ -2,8 +2,8 @@ package card
 
 // Layout constants for the selectable list card.
 const (
-	borderWidth = 2 // the horizontal space the card's left+right border consumes.
-	borderRows  = 2 // the vertical space the card's top+bottom border consumes.
+	borderWidth  = 2 // the horizontal space the card's left+right border consumes.
+	borderHeight = 2 // the vertical space the card's top+bottom border consumes.
 
 	bottomBorderMinLeftSize  = 1 // the minimum amount of border characters to the left of any bottom text.
 	bottomBorderMinRightSize = 1 // the minimum amount of border characters to the right of any bottom text.

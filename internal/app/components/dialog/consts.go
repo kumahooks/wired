@@ -13,8 +13,8 @@ const (
 	// cardHorizontalPadding is the blank columns the card keeps on each side of its content.
 	cardHorizontalPadding = 2
 
-	// buttonGap is the blank columns between the confirm and cancel buttons.
-	buttonGap = 2
+	// buttonGapWidth is the blank columns between the confirm and cancel buttons.
+	buttonGapWidth = 2
 
 	// zIndex is the dialog's z-order in the overlay compositor.
 	zIndex = 40
