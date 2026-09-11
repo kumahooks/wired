@@ -42,7 +42,7 @@ func renderBottomBorder(bottomTexts []string, direction BottomBorderTextsDirecti
 			widthCost++
 		}
 
-		if widthUsedTotal+widthCost+bottomBorderMinSize > edgeWidth {
+		if widthUsedTotal+widthCost+bottomBorderMinLeftSize+bottomBorderMinRightSize > edgeWidth {
 			break
 		}
 
@@ -57,13 +57,19 @@ func renderBottomBorder(bottomTexts []string, direction BottomBorderTextsDirecti
 	bottomBorderText := make([]string, 0, len(renderedTextsSizes)*2+bottomBorderEdgesWidth)
 	switch direction {
 	case RightToLeft:
-		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, columnsLeft))
+		bottomBorderText = append(
+			bottomBorderText,
+			strings.Repeat(bottomBorderCharacter, columnsLeft-bottomBorderMinLeftSize),
+		)
 		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsSizes)])...)
-		bottomBorderText = append(bottomBorderText, bottomBorderCharacter)
+		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, bottomBorderMinRightSize))
 	case LeftToRight:
-		bottomBorderText = append(bottomBorderText, bottomBorderCharacter)
+		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, bottomBorderMinLeftSize))
 		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsSizes)])...)
-		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, columnsLeft))
+		bottomBorderText = append(
+			bottomBorderText,
+			strings.Repeat(bottomBorderCharacter, columnsLeft-bottomBorderMinRightSize),
+		)
 	}
 
 	return strings.Join(bottomBorderText, "")
