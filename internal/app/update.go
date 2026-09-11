@@ -110,6 +110,10 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(action.OpenLibraryStatsAction{})
 	}
 
+	if model.state == uiLibrary {
+		return model.handleComponentAction(model.libraryModel.HandleMessage(message))
+	}
+
 	if model.state == uiLibraryStats {
 		return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
 	}

@@ -113,6 +113,6 @@ const (
 	scanFoundText   = "%d audio files have been found" // the first status line shown while the metatag parsing phase runs.
 	scanParsingText = "parsing %d/%d files"            // the second status line shown while the metatag parsing phase runs.
 
-	// the message rendered in place of the grid when the window cannot fit any layout tier.
+	// the fallback message rendered on tiny windows.
 	smallWindowText = "the window is too small to render the library stats."
 )

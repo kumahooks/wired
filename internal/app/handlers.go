@@ -107,6 +107,7 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 func (model *UIModel) applyThemeToComponents() {
 	model.initializationModel.ApplyTheme(model.theme)
 	model.libraryStatsModel.ApplyTheme(model.theme)
+	model.libraryModel.ApplyTheme(model.theme)
 	model.whichkeyModel.ApplyTheme(model.theme)
 	model.notificationModel.ApplyTheme(model.theme)
 	model.dialogModel.ApplyTheme(model.theme)
@@ -139,6 +140,7 @@ func (model *UIModel) handleConfigLoadedKeymapError(
 func (model *UIModel) applyKeyMapToComponents() {
 	model.initializationModel.ApplyKeyMap(model.keyMap)
 	model.libraryStatsModel.ApplyKeyMap(model.keyMap)
+	model.libraryModel.ApplyKeyMap(model.keyMap)
 	model.dialogModel.ApplyKeyMap(model.keyMap)
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
 	model.whichkeyModel.ApplyCloseKeybinding(model.keyMap.GoBack)
