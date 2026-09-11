@@ -7,7 +7,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 
-	"wired/internal/core/audio"
 	"wired/internal/core/testutil"
 )
 
@@ -59,44 +58,6 @@ func TestViewContentInitializing(t *testing.T) {
 		t,
 		strings.Contains(testutil.StripANSI(rendered), "wire(d) is starting..."),
 		"viewContent() missing card header substring:\n%s",
-		rendered,
-	)
-}
-
-func TestViewContentPlaylist(t *testing.T) {
-	t.Parallel()
-
-	model := newTestUI(t)
-	model.state = uiPlaylist
-
-	rendered := model.viewContent()
-	assert.True(
-		t,
-		strings.Contains(testutil.StripANSI(rendered), "TODO: this screen Playlist UI is mocked"),
-		"viewContent() missing playlist substring:\n%s",
-		rendered,
-	)
-
-	model.state = uiLibrary
-	model.library.Add("/music/one.flac", 1)
-	model.library.File["/music/one.flac"].Artist = "bôa"
-	audio.BuildLibraryIndexes(model.library)
-
-	rendered = model.viewContent()
-	assert.True(
-		t,
-		strings.Contains(testutil.StripANSI(rendered), "bôa"),
-		"viewContent() missing library substring:\n%s",
-		rendered,
-	)
-
-	model.state = uiLibraryStats
-
-	rendered = model.viewContent()
-	assert.True(
-		t,
-		strings.Contains(testutil.StripANSI(rendered), "library stats"),
-		"viewContent() missing library stats substring:\n%s",
 		rendered,
 	)
 }

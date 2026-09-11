@@ -54,9 +54,9 @@ const (
 
 // Decorative constants for the librarystats view.
 const (
-	headerTitle     = "library stats"               // the screen's title line.
-	headerSeparator = " · "                         // the screen's title separator, between the title and the subtitle.
-	headerSubtitle  = "present day // present time" // the subtitle next to the header title.
+	headerTitle     = "library stats"              // the screen's title line.
+	headerSeparator = " · "                        // the screen's title separator, between the title and the subtitle.
+	headerSubtitle  = "present day, present time!" // the subtitle next to the header title.
 
 	// emptyPlaceholder is a placeholder value for when the result is empty/zero.
 	emptyPlaceholder = "--"
