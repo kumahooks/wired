@@ -409,7 +409,7 @@ func TestHandleUserConfigLoadedKeymapFailureKeepsPreviousKeymap(t *testing.T) {
 	// The failure notification queues an expiry cmd, so assert it is not a cache load and check the kept keymap.
 	assertCmdDoesNotChainLibraryCache(t, command)
 
-	// Previous keymap is kept so the session stays usable; error is reported via notification only.
+	// Previous keymap is kept so the session stays usable, error is reported via notification only.
 	assert.Equal(t, initialKeyMap, model.keyMap, "keymap must stay unchanged on keymap failure")
 	assert.True(t, model.notificationModel.HasActiveNotifications(), "expected keymap failure notification")
 	assert.False(t, model.initializationModel.IsConfigError(), "user reload keymap failure must not set config error")

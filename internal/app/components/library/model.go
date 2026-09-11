@@ -17,12 +17,12 @@ func New(defaultKeyMap keymap.KeyMap, library *audio.Library) *Model {
 	model := &Model{
 		library:         library,
 		artistAlbumCard: card.New(),
-		artistAlbumMode: "artist", // TODO: maybe a proper enum is better than this but w/e for now
+		artistAlbumMode: artistList,
 		keyMap:          defaultKeyMap,
 		style:           newStyle(theme.Default()),
 	}
 
-	model.artistAlbumCard.SetBottomTexts([]string{model.artistAlbumMode}, card.RightToLeft)
+	model.artistAlbumCard.SetBottomTexts([]string{model.artistAlbumLabel()}, card.RightToLeft)
 	model.artistAlbumCard.SetFocused(model.cardCursorPosition == cardArtistAlbum)
 
 	return model
@@ -58,4 +58,15 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	}
 
 	return action.NoAction{}
+}
+
+func (model *Model) artistAlbumLabel() string {
+	switch model.artistAlbumMode {
+	case artistList:
+		return "Artist"
+	case albumList:
+		return "Album"
+	default:
+		return "unknown"
+	}
 }

@@ -56,9 +56,6 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 
 	// Action keybinds.
 	openActionsKeys := canonicalTeaKeyNames(bindings.OpenActions)
-	libraryKeys := canonicalTeaKeyNames(bindings.Actions.Library)
-	playlistKeys := canonicalTeaKeyNames(bindings.Actions.Playlist)
-	libraryStatsKeys := canonicalTeaKeyNames(bindings.Actions.LibraryStats)
 	reloadConfigKeys := canonicalTeaKeyNames(bindings.Actions.ReloadConfig)
 
 	if len(bindings.MoveLeft) == 0 {
@@ -93,15 +90,6 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.OpenActions) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] open_actions must have at least one binding")
 	}
-	if len(bindings.Actions.Playlist) == 0 {
-		return KeyMap{}, fmt.Errorf("[keymap:New] playlist must have at least one binding")
-	}
-	if len(bindings.Actions.Library) == 0 {
-		return KeyMap{}, fmt.Errorf("[keymap:New] library must have at least one binding")
-	}
-	if len(bindings.Actions.LibraryStats) == 0 {
-		return KeyMap{}, fmt.Errorf("[keymap:New] library_stats must have at least one binding")
-	}
 	if len(bindings.Actions.ReloadConfig) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] reload_config must have at least one binding")
 	}
@@ -125,9 +113,6 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		openActionsKeys,
 	}
 	actionKeys := [][]string{
-		libraryKeys,
-		playlistKeys,
-		libraryStatsKeys,
 		reloadConfigKeys,
 	}
 
@@ -156,9 +141,6 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		ViewLibraryStats: newBinding(viewLibraryStatsKeys, "view library stats ui"),
 
 		Actions: ActionsKeyMap{
-			Library:      newBinding(libraryKeys, "library screen"),
-			Playlist:     newBinding(playlistKeys, "playlist screen"),
-			LibraryStats: newBinding(libraryStatsKeys, "library stats screen"),
 			ReloadConfig: newBinding(reloadConfigKeys, "reload config"),
 		},
 	}, nil

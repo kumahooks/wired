@@ -42,9 +42,6 @@ type ThemeConfig struct {
 }
 
 type ActionsMapping struct {
-	Library      []string `toml:"library"`
-	Playlist     []string `toml:"playlist"`
-	LibraryStats []string `toml:"library_stats"`
 	ReloadConfig []string `toml:"reload_config"`
 }
 
@@ -161,9 +158,6 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
 	nonEmptyArray("keybinds.open_actions", config.Keybinds.OpenActions)
 
-	nonEmptyArray("keybinds.actions.library", config.Keybinds.Actions.Library)
-	nonEmptyArray("keybinds.actions.playlist", config.Keybinds.Actions.Playlist)
-	nonEmptyArray("keybinds.actions.library_stats", config.Keybinds.Actions.LibraryStats)
 	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
 
 	hexColor("theme.surface", config.Theme.Surface)

@@ -132,9 +132,9 @@ func DiscoverFiles(
 // TODO: this is currently sequentially parsing files. for HDD this is fine and preferable, but it's very sub-optimal
 // for SSDs...
 // For HDDS (experiments to see if improves speed):
-// - It could first fetch each file's inode number (in bulk!) and walk sequentially through it;
-// - Separate file reading and taglib parsing in two different threads, sending the file to taglib through RAM;
-// - Potentially check if POSIX_FADV_SEQUENTIAL helps;
+// - It could first fetch each file's inode number (in bulk!) and walk sequentially through it.
+// - Separate file reading and taglib parsing in two different threads, sending the file to taglib through RAM.
+// - Potentially check if POSIX_FADV_SEQUENTIAL helps.
 func ParseFiles(ctx context.Context, files []*AudioFile, progress *DiscoveryProgress) (int, error) {
 	var parsedCount int
 

@@ -45,9 +45,6 @@ func Defaults() Config {
 
 			OpenActions: []string{"space"},
 			Actions: ActionsMapping{
-				Library:      []string{"l"},
-				Playlist:     []string{"p"},
-				LibraryStats: []string{"s"},
 				ReloadConfig: []string{"R"},
 			},
 		},

@@ -94,14 +94,14 @@ func TestRenderBoundaryWidthsSwitchTiers(t *testing.T) {
 
 	model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
 
-	// at exactly fullGridWidth the artists column fits; one column narrower it drops.
+	// at exactly fullGridWidth the artists column fits, one column narrower it drops.
 	withArtists := testutil.StripANSI(model.Render(fullGridWidth, 40))
 	assert.Contains(t, withArtists, "TOP ARTISTS", "render output:\n%s", withArtists)
 
 	withoutArtists := testutil.StripANSI(model.Render(fullGridWidth-1, 40))
 	assert.NotContains(t, withoutArtists, "TOP ARTISTS", "render output:\n%s", withoutArtists)
 
-	// at exactly lengthsRowWidth (== fullGridWidth) the lengths row fits; one narrower it drops.
+	// at exactly lengthsRowWidth (== fullGridWidth) the lengths row fits, one narrower it drops.
 	withLengths := testutil.StripANSI(model.Render(lengthsRowWidth, 40))
 	assert.Contains(t, withLengths, "TRACK LENGTHS", "render output:\n%s", withLengths)
 

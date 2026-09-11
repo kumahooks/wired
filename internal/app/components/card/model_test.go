@@ -68,7 +68,7 @@ func TestSetRowsCallerSliceMutationIsNotVisible(t *testing.T) {
 	rows := []Row{{Text: "Autechre"}, {Text: "Aphex Twin"}}
 	model.SetRows(rows)
 
-	// the model owns its render state; mutating the caller's slice afterwards must not leak in.
+	// the model owns its render state, mutating the caller's slice afterwards must not leak in.
 	rows[0].Text = "MUTATED"
 
 	rendered := testutil.StripANSI(model.Render(22, 5))
@@ -118,7 +118,7 @@ func TestSetFocusedTogglesBothWays(t *testing.T) {
 	model.SetFocused(true)
 	focusedRender := model.Render(22, 5)
 
-	// focus changes only the border color, so the stripped output is identical; the raw ANSI must differ.
+	// focus changes only the border color, so the stripped output is identical, the raw ANSI must differ.
 	assert.NotEqual(t, unfocusedRender, focusedRender, "focus must change the rendered border style")
 
 	model.SetFocused(false)
@@ -147,7 +147,7 @@ func TestApplyThemeUsesRequestedColor(t *testing.T) {
 	model.ApplyTheme(testutil.CustomTheme())
 	model.SetRows([]Row{{Text: "Autechre"}})
 
-	// CustomTheme sets BorderPanel to #1a1a1a; the unfocused card border must render with that exact color.
+	// CustomTheme sets BorderPanel to #1a1a1a, so the unfocused card border must render with that exact color.
 	rendered := model.Render(22, 5)
 	assert.Contains(
 		t,
@@ -250,7 +250,7 @@ func TestRenderBottomBorderTextBoundaryFit(t *testing.T) {
 func TestRenderBottomBorderANSITextWidthCountsDisplayColumns(t *testing.T) {
 	t.Parallel()
 
-	// the text carries its own escape codes; the width math must count display columns, not bytes or runes.
+	// the text carries its own escape codes, the width math must count display columns, not bytes or runes.
 	rendered := renderBottomBorder([]string{"\x1b[31mred\x1b[m"}, LeftToRight, 12)
 	assert.Equal(
 		t,

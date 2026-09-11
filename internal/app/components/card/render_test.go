@@ -102,7 +102,7 @@ func TestRenderTinyDimensions(t *testing.T) {
 func TestRenderTitleExactFit(t *testing.T) {
 	t.Parallel()
 
-	// "artist" needs 6 columns + 2 edges + 2 min border chars = 10; width 12 leaves exactly minLeft(1)+minRight(1) around it.
+	// "artist" needs 6 columns + 2 edges + 2 min border chars = 10, so width 12 leaves exactly minLeft(1)+minRight(1) around it.
 	model := New()
 	model.SetBottomTexts([]string{"artist"}, LeftToRight)
 
@@ -158,12 +158,12 @@ func TestRenderTitleWithWideRunes(t *testing.T) {
 	t.Parallel()
 
 	model := New()
-	// 日本語 occupies 6 columns but 9 bytes; byte-based math would overflow the edge.
+	// 日本語 occupies 6 columns but 9 bytes, byte-based math would overflow the edge.
 	model.SetBottomTexts([]string{"日本語"}, LeftToRight)
 
 	rendered := testutil.StripANSI(model.Render(14, 3))
 	assert.Contains(t, rendered, "┤日本語├", "render output:\n%s", rendered)
-	// the edge renders 11 runes but spans 14 display columns; rune count is not the width of a wide-rune line.
+	// the edge renders 11 runes but spans 14 display columns, rune count is not the width of a wide-rune line.
 	assert.Equal(
 		t,
 		14,
