@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/action"
+	"wired/internal/app/components/card"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
 	"wired/internal/core/theme"
@@ -14,10 +15,15 @@ import (
 // New returns a Model for the given library pointer, with a default theme.
 func New(defaultKeyMap keymap.KeyMap, library *audio.Library) *Model {
 	model := &Model{
-		library: library,
-		keyMap:  defaultKeyMap,
-		style:   newStyle(theme.Default()),
+		library:         library,
+		artistAlbumCard: card.New(),
+		artistAlbumMode: "artist", // TODO: maybe a proper enum is better than this but w/e for now
+		keyMap:          defaultKeyMap,
+		style:           newStyle(theme.Default()),
 	}
+
+	model.artistAlbumCard.SetBottomTexts([]string{model.artistAlbumMode}, card.RightToLeft)
+	model.artistAlbumCard.SetFocused(model.cardCursorPosition == cardArtistAlbum)
 
 	return model
 }
@@ -25,6 +31,7 @@ func New(defaultKeyMap keymap.KeyMap, library *audio.Library) *Model {
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
+	model.artistAlbumCard.ApplyTheme(resolvedTheme)
 }
 
 // ApplyKeyMap stores the keymap used to navigate the cards lists.

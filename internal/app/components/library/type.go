@@ -1,6 +1,7 @@
 package library
 
 import (
+	"wired/internal/app/components/card"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
 )
@@ -10,8 +11,10 @@ type Model struct {
 	// points at the orchestrator's owned library.
 	library *audio.Library
 
-	cursorPositionHorizontally int // current positiion of the cursor horizontally (what list).
-	cursorPositionVertically   int // current position of the cursor vertically (what row in the current list).
+	artistAlbumCard *card.Model // the artist/album card.
+
+	artistAlbumMode    string // whether the artist/album card is in "artist" or "album" list mode.
+	cardCursorPosition int    // what card is currently focused.
 
 	// keymap is used to properly map actions.
 	keyMap keymap.KeyMap
