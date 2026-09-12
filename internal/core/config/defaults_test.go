@@ -33,8 +33,7 @@ func configsEqual(want Config, got Config) bool {
 		output.Keybinds.Quit = normalizeEmptyToNil(output.Keybinds.Quit)
 		output.Keybinds.GoBack = normalizeEmptyToNil(output.Keybinds.GoBack)
 		output.Keybinds.OpenActions = normalizeEmptyToNil(output.Keybinds.OpenActions)
-
-		output.Keybinds.Actions.LibraryStats = normalizeEmptyToNil(output.Keybinds.Actions.LibraryStats)
+		output.Keybinds.ChangeMode = normalizeEmptyToNil(output.Keybinds.ChangeMode)
 
 		return output
 	}
@@ -79,10 +78,12 @@ func TestDefaults(t *testing.T) {
 	assertKeybinds("select", defaults.Keybinds.Select)
 	assertKeybinds("quit", defaults.Keybinds.Quit)
 	assertKeybinds("go_back", defaults.Keybinds.GoBack)
-	assertKeybinds("open_actions", defaults.Keybinds.OpenActions)
+	assertKeybinds("change_mode", defaults.Keybinds.ChangeMode)
+	assertKeybinds("view_library", defaults.Keybinds.ViewLibrary)
+	assertKeybinds("view_playlist", defaults.Keybinds.ViewPlaylist)
+	assertKeybinds("view_library_stats", defaults.Keybinds.ViewLibraryStats)
 
-	assertKeybinds("actions.playlist", defaults.Keybinds.Actions.Playlist)
-	assertKeybinds("actions.library_stats", defaults.Keybinds.Actions.LibraryStats)
+	assertKeybinds("open_actions", defaults.Keybinds.OpenActions)
 	assertKeybinds("actions.reload_config", defaults.Keybinds.Actions.ReloadConfig)
 }
 

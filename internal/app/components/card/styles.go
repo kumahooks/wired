@@ -26,8 +26,11 @@ func newStyle(resolvedTheme theme.Theme) Style {
 			BorderForeground(resolvedTheme.AccentDeep),
 
 		// the rows have two states: either the cursor highlights them, or not.
-		rowNormal:  lipgloss.NewStyle().Foreground(resolvedTheme.TextDim),
-		rowFocused: lipgloss.NewStyle().Foreground(resolvedTheme.TextStrong).Bold(true),
+		rowNormal: lipgloss.NewStyle().Foreground(resolvedTheme.TextDim),
+		rowFocused: lipgloss.NewStyle().
+			Foreground(resolvedTheme.TextStrong).
+			Background(resolvedTheme.AccentInteractive).
+			Bold(true),
 	}
 }
 

@@ -134,13 +134,40 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "keybinds.open_actions must have at least one binding",
 		},
 		{
-			name: "empty actions.library_stats fails",
+			name: "empty change_mode fails",
 			config: func() Config {
 				config := Defaults()
-				config.Keybinds.Actions.LibraryStats = []string{}
+				config.Keybinds.ChangeMode = []string{}
 				return config
 			}(),
-			wantError: "keybinds.actions.library_stats must have at least one binding",
+			wantError: "keybinds.change_mode must have at least one binding",
+		},
+		{
+			name: "empty view_library fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.ViewLibrary = []string{}
+				return config
+			}(),
+			wantError: "keybinds.view_library must have at least one binding",
+		},
+		{
+			name: "empty view_playlist fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.ViewPlaylist = []string{}
+				return config
+			}(),
+			wantError: "keybinds.view_playlist must have at least one binding",
+		},
+		{
+			name: "empty view_library_stats fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.ViewLibraryStats = []string{}
+				return config
+			}(),
+			wantError: "keybinds.view_library_stats must have at least one binding",
 		},
 		{
 			name: "empty surface color fails",
@@ -194,7 +221,7 @@ func TestValidateConfigValuesMultipleErrorsJoined(t *testing.T) {
 	config.Title = ""
 	config.Theme.Surface = "bad"
 	config.Keybinds.Quit = []string{}
-	config.Keybinds.Actions.LibraryStats = []string{}
+	config.Keybinds.ChangeMode = []string{}
 
 	err := config.validateConfigValues()
 	require.Error(t, err)
@@ -204,7 +231,7 @@ func TestValidateConfigValuesMultipleErrorsJoined(t *testing.T) {
 		"title must not contain empty strings",
 		"theme.surface must be a #RRGGBB hex color",
 		"keybinds.quit must have at least one binding",
-		"keybinds.actions.library_stats must have at least one binding",
+		"keybinds.change_mode must have at least one binding",
 	} {
 		assert.Contains(t, joined, want)
 	}

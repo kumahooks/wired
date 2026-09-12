@@ -18,7 +18,7 @@ func (model *Model) Render(width int, height int) string {
 		Width(width - borderWidth).
 		Height(height - borderHeight).
 		AlignVertical(lipgloss.Top).
-		Render(model.renderRows())
+		Render(model.renderRows(height - borderHeight))
 
 	if model.focused {
 		return model.style.cardFocused.Border(cardBorder).Render(content)
@@ -89,16 +89,23 @@ func renderBottomTexts(texts []string) []string {
 	return renderedTexts
 }
 
-// renderRows draws the card's inner content, one line per row.
-func (model *Model) renderRows() string {
-	if len(model.rows) == 0 {
+// renderRows draws the card's inner content, one line per row, within a render window of the given inner height.
+func (model *Model) renderRows(innerHeight int) string {
+	if len(model.rows) == 0 || innerHeight <= 0 {
 		return ""
 	}
 
-	rows := make([]string, 0, len(model.rows))
-	for _, row := range model.rows {
-		rows = append(rows, model.style.row(row.State).Render(row.Text))
+	focusedRow := min(max(model.focusedRow, 0), len(model.rows)-1)
+
+	renderOffset := 0
+	if focusedRow >= innerHeight {
+		renderOffset = min(focusedRow-innerHeight+1, len(model.rows)-innerHeight)
 	}
 
-	return lipgloss.JoinVertical(lipgloss.Left, rows...)
+	renderedRows := make([]string, 0, min(innerHeight, len(model.rows)))
+	for _, row := range model.rows[renderOffset:min(renderOffset+innerHeight, len(model.rows))] {
+		renderedRows = append(renderedRows, model.style.row(row.State).Render(row.Text))
+	}
+
+	return lipgloss.JoinVertical(lipgloss.Left, renderedRows...)
 }

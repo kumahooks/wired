@@ -53,11 +53,11 @@ type KeybindMapping struct {
 	MoveTop    []string `toml:"move_top"`
 	MoveBottom []string `toml:"move_bottom"`
 
-	Select []string `toml:"select"`
-	Quit   []string `toml:"quit"`
-	GoBack []string `toml:"go_back"`
+	Select     []string `toml:"select"`
+	Quit       []string `toml:"quit"`
+	GoBack     []string `toml:"go_back"`
+	ChangeMode []string `toml:"change_mode"`
 
-	// these are intentionally not validated for emptiness to allow to be optional.
 	ViewLibrary      []string `toml:"view_library"`
 	ViewPlaylist     []string `toml:"view_playlist"`
 	ViewLibraryStats []string `toml:"view_library_stats"`
@@ -156,8 +156,13 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.select", config.Keybinds.Select)
 	nonEmptyArray("keybinds.quit", config.Keybinds.Quit)
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
-	nonEmptyArray("keybinds.open_actions", config.Keybinds.OpenActions)
+	nonEmptyArray("keybinds.change_mode", config.Keybinds.ChangeMode)
 
+	nonEmptyArray("keybinds.view_library", config.Keybinds.ViewLibrary)
+	nonEmptyArray("keybinds.view_playlist", config.Keybinds.ViewPlaylist)
+	nonEmptyArray("keybinds.view_library_stats", config.Keybinds.ViewLibraryStats)
+
+	nonEmptyArray("keybinds.open_actions", config.Keybinds.OpenActions)
 	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
 
 	hexColor("theme.surface", config.Theme.Surface)

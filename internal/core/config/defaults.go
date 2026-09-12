@@ -35,9 +35,10 @@ func Defaults() Config {
 			MoveTop:    []string{"g"},
 			MoveBottom: []string{"G"},
 
-			Select: []string{"enter"},
-			Quit:   []string{"ctrl+d"},
-			GoBack: []string{"escape"},
+			Select:     []string{"enter"},
+			Quit:       []string{"ctrl+d"},
+			GoBack:     []string{"escape"},
+			ChangeMode: []string{"tab"},
 
 			ViewLibrary:      []string{"1"},
 			ViewPlaylist:     []string{"2"},

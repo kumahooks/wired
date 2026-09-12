@@ -269,3 +269,77 @@ func TestRenderSweepSingleTextWidthInvariant(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderFocusedRowOutOfRangeDoesNotPanic(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		focusedRow int
+	}{
+		{name: "negative", focusedRow: -1},
+		{name: "past_end", focusedRow: 3},
+		{name: "far_past_end", focusedRow: 100},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := New()
+			model.SetRows([]Row{
+				{Text: "Autechre"},
+				{Text: "Aphex Twin"},
+				{Text: "Boards of Canada"},
+			})
+			model.SetFocusedRow(test.focusedRow)
+
+			rendered := testutil.StripANSI(model.Render(22, 5))
+			assert.Contains(
+				t,
+				rendered,
+				"Autechre",
+				"the row window must start at the first row, render output:\n%s",
+				rendered,
+			)
+			assert.Contains(t, rendered, "Boards of Canada", "render output:\n%s", rendered)
+		})
+	}
+}
+
+func TestRenderFocusedRowScrollsWindow(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetRows([]Row{
+		{Text: "Autechre"},
+		{Text: "Aphex Twin"},
+		{Text: "Boards of Canada"},
+		{Text: "Squarepusher"},
+		{Text: "Venetian Snares"},
+	})
+	model.SetFocusedRow(4)
+
+	// height 5 leaves an inner height of 3, so the window must scroll to the last three rows.
+	rendered := testutil.StripANSI(model.Render(22, 5))
+	assert.Contains(
+		t,
+		rendered,
+		"Squarepusher",
+		"the window must reach the focused last row, render output:\n%s",
+		rendered,
+	)
+	assert.Contains(
+		t,
+		rendered,
+		"Venetian Snares",
+		"the window must reach the focused last row, render output:\n%s",
+		rendered,
+	)
+	assert.NotContains(
+		t,
+		rendered,
+		"Autechre",
+		"the window must have scrolled past the first row, render output:\n%s",
+		rendered,
+	)
+}

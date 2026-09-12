@@ -19,8 +19,8 @@ func testBindings(t *testing.T) []action.Binding {
 	keyMap := testutil.DefaultKeyMap(t)
 
 	return []action.Binding{
-		{Keys: keyMap.Actions.Playlist, Action: action.OpenPlaylistAction{}},
-		{Keys: keyMap.Actions.LibraryStats, Action: action.OpenLibraryStatsAction{}},
+		{Keys: keyMap.Quit, Action: action.QuitAction{}},
+		{Keys: keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
 	}
 }
 
@@ -103,14 +103,14 @@ func TestHandleMessage(t *testing.T) {
 		wantAction action.Action
 	}{
 		{
-			name:       "playlist key flips visibility and returns open playlist",
-			message:    tea.KeyPressMsg{Code: 'p'},
-			wantAction: action.OpenPlaylistAction{},
+			name:       "quit key flips visibility and returns quit",
+			message:    tea.KeyPressMsg{Mod: tea.ModCtrl, Code: 'd'},
+			wantAction: action.QuitAction{},
 		},
 		{
-			name:       "library stats key flips visibility and returns open library stats",
-			message:    tea.KeyPressMsg{Code: 's'},
-			wantAction: action.OpenLibraryStatsAction{},
+			name:       "reload config key flips visibility and returns reload config",
+			message:    tea.KeyPressMsg{Code: 'R'},
+			wantAction: action.ReloadConfigAction{},
 		},
 		{
 			name:       "unmapped key flips visibility and returns no action",
@@ -153,7 +153,7 @@ func TestHandleMessageNonKeyPressKeepsVisibility(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.HandleMessage(tea.KeyPressMsg{Code: 'P'})
+	model.HandleMessage(tea.KeyPressMsg{Code: 'x', Text: "x"})
 	require.True(t, model.IsVisible(), "card must be visible before the non key message")
 
 	model.HandleMessage(tea.WindowSizeMsg{Width: 80, Height: 24})
@@ -167,7 +167,7 @@ func TestHandleMessageWithoutBindingsNeverDispatches(t *testing.T) {
 	model.flipIsVisible()
 	require.True(t, model.IsVisible())
 
-	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: 'p'})
+	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: 'x', Text: "x"})
 
 	assert.Equal(t, action.NoAction{}, returnedAction)
 }

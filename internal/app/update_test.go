@@ -793,20 +793,6 @@ func TestHandleKeyPressMsgWhichKeyRouting(t *testing.T) {
 		wantStateSet bool
 	}{
 		{
-			name:         "open actions opens the card and maps playlist key to playlist state",
-			sequence:     []tea.KeyPressMsg{{Code: ' '}, {Code: 'p'}},
-			wantHidden:   true,
-			wantState:    uiPlaylist,
-			wantStateSet: true,
-		},
-		{
-			name:         "open actions opens the card and maps library stats key to library stats state",
-			sequence:     []tea.KeyPressMsg{{Code: ' '}, {Code: 's'}},
-			wantHidden:   true,
-			wantState:    uiLibraryStats,
-			wantStateSet: true,
-		},
-		{
 			name:       "open actions opens the card and go back closes it keeping the state",
 			sequence:   []tea.KeyPressMsg{{Code: ' '}, {Code: tea.KeyEscape}},
 			wantHidden: true,

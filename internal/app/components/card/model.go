@@ -9,6 +9,7 @@ import (
 // Model holds the selectable list card's view state.
 type Model struct {
 	focused              bool                       // whether the card is the focused card on screen.
+	focusedRow           int                        // the highlighted row index.
 	rows                 []Row                      // the card's inner content, in render order.
 	bottomTexts          []string                   // the texts embedded in the bottom border, in render order.
 	bottomTextsDirection BottomBorderTextsDirection // which corner the bottom border's texts fill from.
@@ -33,6 +34,11 @@ func (model *Model) SetBottomTexts(texts []string, direction BottomBorderTextsDi
 // SetRows stores the card's inner content, in render order.
 func (model *Model) SetRows(rows []Row) {
 	model.rows = append([]Row(nil), rows...)
+}
+
+// SetFocusedRow stores the highlighted row index.
+func (model *Model) SetFocusedRow(index int) {
+	model.focusedRow = index
 }
 
 // SetFocused stores whether the card is the focused card on screen.

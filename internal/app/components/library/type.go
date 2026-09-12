@@ -21,8 +21,12 @@ type Model struct {
 
 	artistAlbumCard *card.Model // the artist/album card.
 
-	artistAlbumMode    artistAlbumState // whether the artist/album card is in "artist" or "album" list mode.
-	cardCursorPosition int              // what card is currently focused.
+	artistAlbumMode               artistAlbumState // whether the artist/album card is in "artist" or "album" list mode.
+	cardCursorPosition            int              // what card is currently focused.
+	artistAlbumCardCursorPosition int              // the focused row inside the artist/album card.
+
+	artistRowNames []string // sorted artist row names for the artist mode view.
+	albumRowNames  []string // sorted album row names for the album mode view.
 
 	// keymap is used to properly map actions.
 	keyMap keymap.KeyMap

@@ -69,18 +69,11 @@ func TestNewHappyPath(t *testing.T) {
 			wantKeys: bindings.OpenActions,
 		},
 		{
-			name:     "actions playlist",
-			binding:  func() string { return keyMap.Actions.Playlist.Help().Key },
-			keys:     func() []string { return keyMap.Actions.Playlist.Keys() },
-			wantKey:  bindings.Actions.Playlist[0],
-			wantKeys: bindings.Actions.Playlist,
-		},
-		{
-			name:     "actions library stats",
-			binding:  func() string { return keyMap.Actions.LibraryStats.Help().Key },
-			keys:     func() []string { return keyMap.Actions.LibraryStats.Keys() },
-			wantKey:  bindings.Actions.LibraryStats[0],
-			wantKeys: bindings.Actions.LibraryStats,
+			name:     "change mode",
+			binding:  func() string { return keyMap.ChangeMode.Help().Key },
+			keys:     func() []string { return keyMap.ChangeMode.Keys() },
+			wantKey:  bindings.ChangeMode[0],
+			wantKeys: bindings.ChangeMode,
 		},
 		{
 			name:     "actions reload config",
@@ -158,20 +151,36 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 			wantError: "[keymap:New] open_actions must have at least one binding",
 		},
 		{
-			name: "empty actions.playlist fails",
+			name: "empty change_mode fails",
 			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
-				bindings.Actions.Playlist = []string{}
+				bindings.ChangeMode = []string{}
 				return bindings
 			},
-			wantError: "[keymap:New] playlist must have at least one binding",
+			wantError: "[keymap:New] change_mode must have at least one binding",
 		},
 		{
-			name: "empty actions.library_stats fails",
+			name: "empty view_library fails",
 			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
-				bindings.Actions.LibraryStats = []string{}
+				bindings.ViewLibrary = []string{}
 				return bindings
 			},
-			wantError: "[keymap:New] library_stats must have at least one binding",
+			wantError: "[keymap:New] view_library must have at least one binding",
+		},
+		{
+			name: "empty view_playlist fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.ViewPlaylist = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] view_playlist must have at least one binding",
+		},
+		{
+			name: "empty view_library_stats fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.ViewLibraryStats = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] view_library_stats must have at least one binding",
 		},
 		{
 			name: "empty actions.reload_config fails",
@@ -247,14 +256,6 @@ func TestNewDuplicateKeyErrors(t *testing.T) {
 		collideFunc  func(config.KeybindMapping) config.KeybindMapping
 		wantKeyError string
 	}{
-		{
-			name: "reload_config colliding with library_stats fails",
-			collideFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
-				bindings.Actions.ReloadConfig = bindings.Actions.LibraryStats
-				return bindings
-			},
-			wantKeyError: `[keymap:New] duplicate keybinding "s"`,
-		},
 		{
 			name: "quit colliding with select fails",
 			collideFunc: func(bindings config.KeybindMapping) config.KeybindMapping {

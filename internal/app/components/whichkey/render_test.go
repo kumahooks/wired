@@ -19,7 +19,8 @@ func TestRenderRectangleAtExpectedCardHeight(t *testing.T) {
 	rendered := model.Render(40, 10)
 	lines := strings.Split(testutil.StripANSI(rendered), "\n")
 
-	assert.Len(t, lines, model.cardHeight(2), "card must render padding, both action rows, gap, and hint")
+	// The default test bindings fit a single row at 40 columns.
+	assert.Len(t, lines, model.cardHeight(1), "card must render padding, action row, gap, and hint")
 	for index, line := range lines {
 		assert.Len(t, []rune(line), 40, "card line %d must span the full window width", index)
 	}
@@ -31,8 +32,8 @@ func TestRenderContainsCommandEntry(t *testing.T) {
 	model := newTestModel(t)
 	rendered := testutil.StripANSI(model.Render(40, 10))
 
-	assert.Contains(t, rendered, "p -> playlist")
-	assert.Contains(t, rendered, "s -> library stats")
+	assert.Contains(t, rendered, "ctrl+d -> quit")
+	assert.Contains(t, rendered, "R -> reload config")
 }
 
 func TestMappedActions(t *testing.T) {

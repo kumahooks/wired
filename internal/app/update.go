@@ -99,7 +99,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(model.whichkeyModel.HandleMessage(message))
 	}
 
-	// Screen quick movements if configured.
+	// Screen quick movements.
 	if key.Matches(message, model.keyMap.ViewLibrary) {
 		return model.handleComponentAction(action.OpenLibraryAction{})
 	}

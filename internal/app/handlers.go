@@ -162,6 +162,7 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 		model.library.File = message.library.File
 		audio.BuildLibraryIndexes(model.library)
 		model.libraryStatsModel.ComputeStats()
+		model.libraryModel.RefreshRows()
 
 		model.setState(uiLibrary)
 		return nil
@@ -296,6 +297,7 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 
 	audio.BuildLibraryIndexes(model.library)
 	model.libraryStatsModel.ComputeStats()
+	model.libraryModel.RefreshRows()
 
 	err := audio.WriteCache(model.library.File)
 	if err != nil {

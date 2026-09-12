@@ -73,43 +73,39 @@ func TestNewTestUIAppliesWindowSize(t *testing.T) {
 	require.NotNil(t, model.initializationModel, "initializationModel is nil after newTestUI")
 }
 
-func TestBindingsForOmitsCurrentStateAction(t *testing.T) {
+func TestBindingsForState(t *testing.T) {
 	t.Parallel()
 
-	// TODO: this will not scale well.. ;x
+	// View switching is a global keybind (1/2/3), not a whichkey action, so the
+	// whichkey bindings only ever carry reload config for the view states.
 	tests := []struct {
 		name             string
 		state            uiState
-		wantPlaylist     bool
-		wantLibStats     bool
 		wantReloadConfig bool
 	}{
 		{
 			name:             "bootstrapping has no bindings",
 			state:            uiBootstrapping,
-			wantPlaylist:     false,
-			wantLibStats:     false,
 			wantReloadConfig: false,
 		},
 		{
 			name:             "initializing has no bindings",
 			state:            uiInitializing,
-			wantPlaylist:     false,
-			wantLibStats:     false,
 			wantReloadConfig: false,
 		},
 		{
-			name:             "playlist omits open playlist",
-			state:            uiPlaylist,
-			wantPlaylist:     false,
-			wantLibStats:     true,
+			name:             "library has reload config",
+			state:            uiLibrary,
 			wantReloadConfig: true,
 		},
 		{
-			name:             "library stats omits open library stats",
+			name:             "playlist has reload config",
+			state:            uiPlaylist,
+			wantReloadConfig: true,
+		},
+		{
+			name:             "library stats has reload config",
 			state:            uiLibraryStats,
-			wantPlaylist:     true,
-			wantLibStats:     false,
 			wantReloadConfig: true,
 		},
 	}
@@ -124,20 +120,14 @@ func TestBindingsForOmitsCurrentStateAction(t *testing.T) {
 
 			bindings := model.commandBindingsFor(test.state)
 
-			var gotPlaylist, gotLibStats, gotReloadConfig bool
+			var gotReloadConfig bool
 			for _, binding := range bindings {
 				switch binding.Action.(type) {
-				case action.OpenPlaylistAction:
-					gotPlaylist = true
-				case action.OpenLibraryStatsAction:
-					gotLibStats = true
 				case action.ReloadConfigAction:
 					gotReloadConfig = true
 				}
 			}
 
-			assert.Equal(t, test.wantPlaylist, gotPlaylist, "playlist binding presence mismatch")
-			assert.Equal(t, test.wantLibStats, gotLibStats, "library stats binding presence mismatch")
 			assert.Equal(t, test.wantReloadConfig, gotReloadConfig, "reload config binding presence mismatch")
 		})
 	}
@@ -151,15 +141,13 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 	require.NoError(t, err)
 	model.setState(uiLibraryStats)
 
-	// Leader then 'p' from the stats state navigates to the playlist.
+	// The whichkey card in a view state carries only the reload config binding.
 	model.Update(tea.KeyPressMsg{Code: ' '})
+	require.True(t, model.whichkeyModel.IsVisible(), "open actions press must show the card")
+
+	// 'p' is not a whichkey binding anymore, view switching went to the 1/2/3 quick-jumps.
 	updatedModel, _ := model.Update(tea.KeyPressMsg{Code: 'p'})
 	model = updatedModel.(*UIModel)
-	assert.Equal(t, uiPlaylist, model.state, "'p' through the whichkey card must navigate to the playlist")
-
-	// Without leaving the playlist, leader then 'p' again must be a no-op.
-	model.Update(tea.KeyPressMsg{Code: ' '})
-	updatedModel, _ = model.Update(tea.KeyPressMsg{Code: 'p'})
-	model = updatedModel.(*UIModel)
-	assert.Equal(t, uiPlaylist, model.state, "'P' in the playlist state must not toggle away from the playlist")
+	assert.Equal(t, uiLibraryStats, model.state, "an unmapped whichkey key must not change state")
+	assert.False(t, model.whichkeyModel.IsVisible(), "an unmapped whichkey key must close the card")
 }

@@ -10,9 +10,6 @@ import (
 )
 
 type ActionsKeyMap struct {
-	Library      key.Binding
-	Playlist     key.Binding
-	LibraryStats key.Binding
 	ReloadConfig key.Binding
 }
 
@@ -24,9 +21,10 @@ type KeyMap struct {
 	MoveTop    key.Binding
 	MoveBottom key.Binding
 
-	Select key.Binding
-	Quit   key.Binding
-	GoBack key.Binding
+	Select     key.Binding
+	Quit       key.Binding
+	GoBack     key.Binding
+	ChangeMode key.Binding
 
 	ViewLibrary      key.Binding
 	ViewPlaylist     key.Binding
@@ -49,6 +47,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	selectKeys := canonicalTeaKeyNames(bindings.Select)
 	quitKeys := canonicalTeaKeyNames(bindings.Quit)
 	goBackKeys := canonicalTeaKeyNames(bindings.GoBack)
+	changeModeKeys := canonicalTeaKeyNames(bindings.ChangeMode)
 
 	viewLibraryKeys := canonicalTeaKeyNames(bindings.ViewLibrary)
 	viewPlaylistKeys := canonicalTeaKeyNames(bindings.ViewPlaylist)
@@ -76,6 +75,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.MoveBottom) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] move_bottom must have at least one binding")
 	}
+
 	if len(bindings.Select) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] select must have at least one binding")
 	}
@@ -84,6 +84,19 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	}
 	if len(bindings.GoBack) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] go_back must have at least one binding")
+	}
+	if len(bindings.ChangeMode) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] change_mode must have at least one binding")
+	}
+
+	if len(bindings.ViewLibrary) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] view_library must have at least one binding")
+	}
+	if len(bindings.ViewPlaylist) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] view_playlist must have at least one binding")
+	}
+	if len(bindings.ViewLibraryStats) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] view_library_stats must have at least one binding")
 	}
 
 	// Specific actions through the whichkey flow (lead_key + keybind).
@@ -105,6 +118,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		selectKeys,
 		quitKeys,
 		goBackKeys,
+		changeModeKeys,
 
 		viewLibraryKeys,
 		viewPlaylistKeys,
@@ -135,6 +149,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		Quit:        newBinding(quitKeys, "quit"),
 		GoBack:      newBinding(goBackKeys, "go back"),
 		OpenActions: newBinding(openActionsKeys, "open actions"),
+		ChangeMode:  newBinding(changeModeKeys, "change mode"),
 
 		ViewLibrary:      newBinding(viewLibraryKeys, "view library ui"),
 		ViewPlaylist:     newBinding(viewPlaylistKeys, "view playlist ui"),
