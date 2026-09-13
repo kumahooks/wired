@@ -16,7 +16,34 @@ func newTestModel() *Model {
 		{Text: "Autechre"},
 		{Text: "Aphex Twin"},
 	})
+
 	return model
+}
+
+// newScrollingTestModel seeds five rows so a window of four rows can hold or scroll against the fixture texts.
+func newScrollingTestModel() *Model {
+	model := New()
+	model.SetRows([]Row{
+		{Text: "one"},
+		{Text: "two"},
+		{Text: "three"},
+		{Text: "four"},
+		{Text: "five"},
+	})
+
+	return model
+}
+
+// visibleRows returns the fixture rows present in the rendered output, so tests can read the window's position.
+func visibleRows(rendered string) []string {
+	rows := []string{}
+	for _, row := range []string{"one", "two", "three", "four", "five"} {
+		if strings.Contains(rendered, row) {
+			rows = append(rows, row)
+		}
+	}
+
+	return rows
 }
 
 func TestRenderEmpty(t *testing.T) {
@@ -254,6 +281,73 @@ func TestRenderIndentedRowGutterPosition(t *testing.T) {
 	assert.Equal(t, 5, strings.Index(lines[2], "First Song"), "render output:\n%s", rendered)
 }
 
+func TestRenderStampsHighlightOnlyOnFocusedRow(t *testing.T) {
+	t.Parallel()
+
+	// the highlight is driven purely by the row's stamped state, independently of the border's focus color.
+	model := New()
+	model.SetRows([]Row{
+		{Text: "Autechre", State: RowFocused},
+		{Text: "Aphex Twin"},
+	})
+
+	// the focused sequence opens with bold, so "\x1b[1;" anchors it regardless of the theme's colors.
+	rendered := model.Render(22, 5)
+	assert.Contains(
+		t,
+		rendered,
+		"\x1b[1;",
+		"a stamped row must render with the focused style, render output:\n%s",
+		rendered,
+	)
+
+	// an unstamped row set renders every row in the normal style.
+	model.SetRows([]Row{
+		{Text: "Autechre"},
+		{Text: "Aphex Twin"},
+	})
+	unstampedRendered := model.Render(22, 5)
+	assert.NotContains(
+		t,
+		unstampedRendered,
+		"\x1b[1;",
+		"an unstamped row set must render every row in the normal style, render output:\n%s",
+		unstampedRendered,
+	)
+
+	// the row state governs only styling, so the stripped content must be unaffected by it.
+	model.SetRows([]Row{
+		{Text: "Autechre", State: RowFocused},
+		{Text: "Aphex Twin"},
+	})
+	assert.Equal(
+		t,
+		testutil.StripANSI(unstampedRendered),
+		testutil.StripANSI(model.Render(22, 5)),
+		"the row state must not change the stripped content",
+	)
+}
+
+func TestRenderIndentedFocusedRowWithoutStamp(t *testing.T) {
+	t.Parallel()
+
+	// an indented row never stamped keeps its gutter and normal style, so no focused sequence may open on it.
+	model := New()
+	model.SetRows([]Row{
+		{Text: "- Album"},
+		{Text: "First Song", Indent: 1},
+	})
+
+	rendered := model.Render(24, 5)
+	assert.NotContains(
+		t,
+		rendered,
+		"\x1b[1;",
+		"an unstamped indented row must render in the normal style, render output:\n%s",
+		rendered,
+	)
+}
+
 func TestRenderFocusedRowHighlightExcludesIndentGutter(t *testing.T) {
 	t.Parallel()
 
@@ -269,8 +363,20 @@ func TestRenderFocusedRowHighlightExcludesIndentGutter(t *testing.T) {
 	lines := splitLines(rendered)
 
 	// the focused sequence opens with bold, so "\x1b[1;" anchors it regardless of the theme's colors.
-	assert.Contains(t, lines[1], "│\x1b[m\x1b[1;", "the unindented row's highlight must start at the border edge, render output:\n%s", rendered)
-	assert.Contains(t, lines[2], "│\x1b[m  \x1b[1;", "the indented row's highlight must start after the gutter, render output:\n%s", rendered)
+	assert.Contains(
+		t,
+		lines[1],
+		"│\x1b[m\x1b[1;",
+		"the unindented row's highlight must start at the border edge, render output:\n%s",
+		rendered,
+	)
+	assert.Contains(
+		t,
+		lines[2],
+		"│\x1b[m  \x1b[1;",
+		"the indented row's highlight must start after the gutter, render output:\n%s",
+		rendered,
+	)
 }
 
 func TestRenderIndentedRowsBottomBorderInteraction(t *testing.T) {
@@ -416,5 +522,84 @@ func TestRenderFocusedRowScrollsWindow(t *testing.T) {
 		"Autechre",
 		"the window must have scrolled past the first row, render output:\n%s",
 		rendered,
+	)
+}
+
+func TestRenderScrollOnlyAtWindowBounds(t *testing.T) {
+	t.Parallel()
+
+	// height 6 leaves an inner height of 4, so rows one..four are visible at offset 0.
+	model := newScrollingTestModel()
+
+	// the cursor walks inside the visible window, the list must not move.
+	model.SetFocusedRow(1)
+	rendered := testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"one", "two", "three", "four"}, visibleRows(rendered), "render output:\n%s", rendered)
+	model.SetFocusedRow(2)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"one", "two", "three", "four"}, visibleRows(rendered), "render output:\n%s", rendered)
+	model.SetFocusedRow(3)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"one", "two", "three", "four"}, visibleRows(rendered), "render output:\n%s", rendered)
+
+	// stepping onto the last row of the rows (out of the window) shifts the window by one.
+	model.SetFocusedRow(4)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"two", "three", "four", "five"}, visibleRows(rendered), "render output:\n%s", rendered)
+
+	// stepping back up inside the window keeps the window still.
+	model.SetFocusedRow(3)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"two", "three", "four", "five"}, visibleRows(rendered), "render output:\n%s", rendered)
+	model.SetFocusedRow(2)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"two", "three", "four", "five"}, visibleRows(rendered), "render output:\n%s", rendered)
+
+	// stepping out of the window's top snaps the window back up.
+	model.SetFocusedRow(0)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"one", "two", "three", "four"}, visibleRows(rendered), "render output:\n%s", rendered)
+
+	// a jump from a bottom-edge window without walking inside also snaps straight to the top.
+	model = newScrollingTestModel()
+	model.SetFocusedRow(4)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"two", "three", "four", "five"}, visibleRows(rendered), "render output:\n%s", rendered)
+	model.SetFocusedRow(0)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"one", "two", "three", "four"}, visibleRows(rendered), "render output:\n%s", rendered)
+}
+
+func TestRenderScrollStaleOffsetShrinkingRows(t *testing.T) {
+	t.Parallel()
+
+	// replacing the rows with a smaller set while the window is scrolled deep must clamp the offset instead of
+	// slicing out of range or hiding rows.
+	model := newScrollingTestModel()
+	model.SetFocusedRow(4)
+	rendered := testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"two", "three", "four", "five"}, visibleRows(rendered), "render output:\n%s", rendered)
+
+	model.SetRows([]Row{{Text: "one"}, {Text: "two"}})
+	model.SetFocusedRow(1)
+	rendered = testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"one", "two"}, visibleRows(rendered), "render output:\n%s", rendered)
+}
+
+func TestRenderScrollStaleOffsetGrowingHeight(t *testing.T) {
+	t.Parallel()
+
+	// rendering at a height that fits all rows must reset the window to the top.
+	model := newScrollingTestModel()
+	model.SetFocusedRow(4)
+	rendered := testutil.StripANSI(model.Render(22, 6))
+	assert.Equal(t, []string{"two", "three", "four", "five"}, visibleRows(rendered), "render output:\n%s", rendered)
+
+	rendered = testutil.StripANSI(model.Render(22, 10))
+	assert.Equal(
+		t,
+		[]string{"one", "two", "three", "four", "five"},
+		visibleRows(rendered),
+		"render output:\n%s", rendered,
 	)
 }

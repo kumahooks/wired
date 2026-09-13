@@ -13,6 +13,7 @@ type Model struct {
 	rows                 []Row                      // the card's inner content, in render order.
 	bottomTexts          []string                   // the texts embedded in the bottom border, in render order.
 	bottomTextsDirection BottomBorderTextsDirection // which corner the bottom border's texts fill from.
+	scrollOffset         int                        // the first row index rendered when the rows overflow the card's inner height.
 
 	// style is the styles (such as lipgloss colors) used in the view rendering.
 	style Style

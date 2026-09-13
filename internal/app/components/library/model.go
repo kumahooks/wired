@@ -26,12 +26,13 @@ func New(defaultKeyMap keymap.KeyMap, library *audio.Library) *Model {
 		style:       newStyle(theme.Default()),
 	}
 
-	mainCard := listCard{card: card.New(), expanded: map[string]bool{}}
-	secondCard := listCard{card: card.New(), expanded: map[string]bool{}}
+	mainCard := listCard{card: card.New(), cursor: 0, expanded: map[string]bool{}}
+	secondCard := listCard{card: card.New(), cursor: -1, expanded: map[string]bool{}}
 	model.cards = []listCard{mainCard, secondCard}
 
 	model.cards[0].card.SetBottomTexts([]string{model.mainCardLabel()}, card.RightToLeft)
 	model.cards[0].card.SetFocused(true)
+
 	model.cards[1].card.SetBottomTexts([]string{model.secondCardLabel()}, card.RightToLeft)
 
 	model.RefreshRows()
@@ -86,33 +87,41 @@ func (model *Model) RefreshRows() {
 		model.artistRowNames = sortedRows(model.library.ByArtist)
 	}
 
-	// the main card's cursor clamps before any build.
-	model.mainCard().cursor = clampCursor(model.mainCard().cursor, len(model.mainCardRowsTexts()))
+	// the main card's cursor always owns a selection, so it seeds onto the first row after an earlier empty state.
+	model.mainCard().cursor = resolveCursor(model.mainCard().cursor, len(model.mainCardRowsTexts()))
+	if model.mainCard().cursor < 0 {
+		model.mainCard().cursor = 0
+	}
 
 	mainRows := model.buildMainCardRows()
 	secondRows := model.buildSecondCardRows()
 
-	model.secondCard().cursor = clampCursor(model.secondCard().cursor, len(secondRows))
+	model.mainCard().card.SetRows(stampRows(mainRows, model.mainCard().cursor, model.focusedCard == 0))
+	model.mainCard().card.SetFocusedRow(model.cards[0].cursor)
+	model.mainCard().card.SetFocused(model.focusedCard == 0)
 
-	stampFocusedRow(mainRows, model.mainCard().cursor)
-	stampFocusedRow(secondRows, model.secondCard().cursor)
-
-	model.cards[0].card.SetRows(mainRows)
-	model.cards[0].card.SetFocusedRow(model.cards[0].cursor)
-	model.cards[0].card.SetFocused(model.focusedCard == 0)
-
-	model.cards[1].card.SetRows(secondRows)
-	model.cards[1].card.SetFocusedRow(model.cards[1].cursor)
-	model.cards[1].card.SetFocused(model.focusedCard == 1)
+	model.secondCard().cursor = resolveCursor(model.secondCard().cursor, len(secondRows))
+	model.secondCard().card.SetRows(stampRows(secondRows, model.secondCard().cursor, model.focusedCard == 1))
+	model.secondCard().card.SetFocusedRow(model.cards[1].cursor)
+	model.secondCard().card.SetFocused(model.focusedCard == 1)
 }
 
-// clampCursor pulls a cursor back into [0, rowCount), or zero when the card has no rows.
-func clampCursor(cursor int, rowCount int) int {
-	if rowCount == 0 {
-		return 0
+// resolveCursor resolves a deselectable cursor against a row count. -1 is reserved to represent no selection.
+func resolveCursor(cursor int, rowCount int) int {
+	if rowCount == 0 || cursor < 0 {
+		return -1
 	}
 
-	return min(max(cursor, 0), rowCount-1)
+	return min(cursor, rowCount-1)
+}
+
+// stampRows returns the rows with the cursor's row stamped as focused.
+func stampRows(rows []card.Row, cursor int, showCursorOnRow bool) []card.Row {
+	if showCursorOnRow {
+		stampFocusedRow(rows, cursor)
+	}
+
+	return rows
 }
 
 // stampFocusedRow marks the row at the cursor index as focused.
@@ -157,10 +166,10 @@ func (model *Model) changeCardMode() {
 
 	model.mainCard().cursor = 0
 
-	// the second card's meaning changes entirely between modes, so its expansion state and cursor reset.
+	// the second card's content changes entirely between modes, so its expansion state resets and its selection clears.
 	secondCard := model.secondCard()
 	secondCard.expanded = map[string]bool{}
-	secondCard.cursor = 0
+	secondCard.cursor = -1
 	secondCard.albumKeys = nil
 
 	model.mainCard().card.SetBottomTexts([]string{model.mainCardLabel()}, card.RightToLeft)
@@ -178,7 +187,7 @@ func (model *Model) mainCardRowsTexts() []string {
 	return model.artistRowNames
 }
 
-// buildMainCardRows builds the main card's rows, sorted and truncated if necessary.
+// buildMainCardRows builds the main card's rows, sorted.
 func (model *Model) buildMainCardRows() []card.Row {
 	rowsTexts := model.mainCardRowsTexts()
 	rows := make([]card.Row, 0, len(rowsTexts))

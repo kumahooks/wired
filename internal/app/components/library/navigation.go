@@ -3,10 +3,17 @@ package library
 // moveCursorHorizontally shifts the card focus by delta.
 func (model *Model) moveCursorHorizontally(delta int) {
 	model.focusedCard = min(max(model.focusedCard+delta, 0), len(model.cards)-1)
+
+	// a card without a selection lands on its first row.
+	if model.cards[model.focusedCard].cursor < 0 {
+		model.cards[model.focusedCard].cursor = 0
+	}
+
 	model.RefreshRows()
 }
 
-// moveCursorVertically shifts the focused card's cursor within its rows, re-stamping the focused row.
+// moveCursorVertically shifts the focused card's cursor within its rows, wrapping at the edges. A cursor without a
+// selection starts one, moving down selects the first row, and moving up selects the last.
 func (model *Model) moveCursorVertically(delta int) {
 	rowCount := model.focusedCardRowCount()
 	if rowCount == 0 {
@@ -14,12 +21,20 @@ func (model *Model) moveCursorVertically(delta int) {
 	}
 
 	focusedCard := &model.cards[model.focusedCard]
-	previousArtist := model.currentArtist()
-	focusedCard.cursor = (focusedCard.cursor + delta + rowCount) % rowCount
+	previousSelection := model.selectedMainCardKey()
+	if focusedCard.cursor < 0 {
+		if delta > 0 {
+			focusedCard.cursor = 0
+		} else {
+			focusedCard.cursor = rowCount - 1
+		}
+	} else {
+		focusedCard.cursor = (focusedCard.cursor + delta + rowCount) % rowCount
+	}
 
-	// when the main card's artist changes, the second card's content changes entirely, so its cursor resets.
-	if model.focusedCard == 0 && model.mode == artistList && model.currentArtist() != previousArtist {
-		model.secondCard().cursor = 0
+	// when the main card's selection changes, the second card's content changes entirely, so it loses its selection.
+	if model.focusedCard == 0 && model.selectedMainCardKey() != previousSelection {
+		model.secondCard().cursor = -1
 	}
 
 	model.RefreshRows()
@@ -54,14 +69,16 @@ func (model *Model) focusedCardRowCount() int {
 	return len(model.secondCard().card.Rows())
 }
 
-// currentArtist returns the artist name under the main card's cursor.
-func (model *Model) currentArtist() string {
+// selectedMainCardKey returns the row text under the main card's cursor: the artist name in artist mode, the album key
+// in album mode. A main card without a selection returns an empty text.
+func (model *Model) selectedMainCardKey() string {
 	rowsTexts := model.mainCardRowsTexts()
-	if len(rowsTexts) == 0 {
+	cursor := model.mainCard().cursor
+	if cursor < 0 || len(rowsTexts) == 0 {
 		return ""
 	}
 
-	return rowsTexts[min(model.mainCard().cursor, len(rowsTexts)-1)]
+	return rowsTexts[min(cursor, len(rowsTexts)-1)]
 }
 
 // albumKeyAtRow returns the album key owning the given row index on the second card. Child rows resolve to their parent album's key.

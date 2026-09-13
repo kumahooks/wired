@@ -97,13 +97,11 @@ func (model *Model) renderRows(width int, innerHeight int) string {
 
 	focusedRow := min(max(model.focusedRow, 0), len(model.rows)-1)
 
-	renderOffset := 0
-	if focusedRow >= innerHeight {
-		renderOffset = min(focusedRow-innerHeight+1, len(model.rows)-innerHeight)
-	}
+	// the scroll offset advances here so the cursor's row always stays inside the rendered window.
+	model.scrollOffset = ensureFocusedRowVisible(model.scrollOffset, focusedRow, len(model.rows), innerHeight)
 
 	renderedRows := make([]string, 0, min(innerHeight, len(model.rows)))
-	for _, row := range model.rows[renderOffset:min(renderOffset+innerHeight, len(model.rows))] {
+	for _, row := range model.rows[model.scrollOffset:min(model.scrollOffset+innerHeight, len(model.rows))] {
 		text := row.Text
 		available := width - borderWidth - row.Indent*rowIndentWidth
 		if ansi.StringWidth(text) > available {
