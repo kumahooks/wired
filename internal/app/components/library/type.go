@@ -14,16 +14,23 @@ const (
 	albumList
 )
 
+// listCard holds the state of one card in the library view's card grid.
+type listCard struct {
+	card   *card.Model // the rendered card box.
+	cursor int         // the focused row index within the card's logical rows.
+
+	expanded  map[string]bool // expanded tracks which album keys render their files inline in artist mode.
+	albumKeys []string        // albumKeys holds the album keys aligned with the card's logical rows.
+}
+
 // Model holds the library browser view state and data.
 type Model struct {
 	// points at the orchestrator's owned library.
 	library *audio.Library
 
-	artistAlbumCard *card.Model // the artist/album card.
-
-	artistAlbumMode               artistAlbumState // whether the artist/album card is in "artist" or "album" list mode.
-	cardCursorPosition            int              // what card is currently focused.
-	artistAlbumCardCursorPosition int              // the focused row inside the artist/album card.
+	mode        artistAlbumState // mode is the main card's artist/album list mode.
+	cards       []listCard       // index 0 is the main card, index 1 the mode's second card.
+	focusedCard int              // which card is focused.
 
 	artistRowNames []string // sorted artist row names for the artist mode view.
 	albumRowNames  []string // sorted album row names for the album mode view.

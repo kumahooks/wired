@@ -18,7 +18,7 @@ func (model *Model) Render(width int, height int) string {
 		Width(width - borderWidth).
 		Height(height - borderHeight).
 		AlignVertical(lipgloss.Top).
-		Render(model.renderRows(height - borderHeight))
+		Render(model.renderRows(width, height-borderHeight))
 
 	if model.focused {
 		return model.style.cardFocused.Border(cardBorder).Render(content)
@@ -90,7 +90,7 @@ func renderBottomTexts(texts []string) []string {
 }
 
 // renderRows draws the card's inner content, one line per row, within a render window of the given inner height.
-func (model *Model) renderRows(innerHeight int) string {
+func (model *Model) renderRows(width int, innerHeight int) string {
 	if len(model.rows) == 0 || innerHeight <= 0 {
 		return ""
 	}
@@ -104,7 +104,20 @@ func (model *Model) renderRows(innerHeight int) string {
 
 	renderedRows := make([]string, 0, min(innerHeight, len(model.rows)))
 	for _, row := range model.rows[renderOffset:min(renderOffset+innerHeight, len(model.rows))] {
-		renderedRows = append(renderedRows, model.style.row(row.State).Render(row.Text))
+		text := row.Text
+		available := width - borderWidth - row.Indent*rowIndentWidth
+		if ansi.StringWidth(text) > available {
+			text = ansi.Truncate(text, max(available-1, 0), "…")
+		}
+
+		renderedRow := model.style.row(row.State).Render(text)
+
+		// the indent pads outside the styled segment so the focused-row highlight does not stretch over the gutter.
+		if row.Indent > 0 {
+			renderedRow = strings.Repeat(" ", row.Indent*rowIndentWidth) + renderedRow
+		}
+
+		renderedRows = append(renderedRows, renderedRow)
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, renderedRows...)

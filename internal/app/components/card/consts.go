@@ -8,6 +8,8 @@ const (
 	bottomBorderMinLeftSize  = 1 // the minimum amount of border characters to the left of any bottom text.
 	bottomBorderMinRightSize = 1 // the minimum amount of border characters to the right of any bottom text.
 	bottomBorderEdgesWidth   = 2 // the length of the edges around a rendered bottom border text.
+
+	rowIndentWidth = 2 // the columns of gutter each indent level pads a row's text by.
 )
 
 // Decorative constants for the selectable list card.

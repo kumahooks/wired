@@ -1,6 +1,7 @@
 package card
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
@@ -202,17 +203,91 @@ func TestRenderRowWiderThanInnerWidth(t *testing.T) {
 
 	rendered := testutil.StripANSI(model.Render(12, 3))
 	lines := splitLines(rendered)
-	// lipgloss wraps the overflow into a second content line, growing the card beyond the requested height.
-	assert.Len(t, lines, 4, "render output:\n%s", rendered)
-	for _, line := range lines {
-		assert.LessOrEqual(
-			t,
-			ansi.StringWidth(line),
-			12,
-			"every line must respect the card width, render output:\n%s",
-			rendered,
-		)
-	}
+	// over-wide rows truncate to the inner width with an ellipsis instead of wrapping and growing the card.
+	assert.Len(t, lines, 3, "render output:\n%s", rendered)
+	assert.Contains(t, lines[1], "abcdefgh…", "render output:\n%s", rendered)
+}
+
+func TestRenderIndentedRowTruncation(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetRows([]Row{
+		{Text: "abcdefghijklmnop"},
+		{Text: "abcdefghijklmnop", Indent: 1},
+	})
+
+	rendered := testutil.StripANSI(model.Render(12, 4))
+	lines := splitLines(rendered)
+	// the indent gutter counts against the truncated width, so the indented row loses two more columns of text.
+	assert.Contains(t, lines[1], "abcdefgh…", "render output:\n%s", rendered)
+	assert.Contains(t, lines[2], "  abcdef…", "render output:\n%s", rendered)
+}
+
+func TestRenderIndentedRow(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetRows([]Row{
+		{Text: "- Album"},
+		{Text: "First Song", Indent: 1},
+		{Text: "Second Song", Indent: 1},
+	})
+
+	testutil.AssertSnapshot(t, "render_indented_rows", model.Render(24, 6))
+}
+
+func TestRenderIndentedRowGutterPosition(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetRows([]Row{
+		{Text: "- Album"},
+		{Text: "First Song", Indent: 1},
+	})
+
+	rendered := testutil.StripANSI(model.Render(24, 5))
+	lines := splitLines(rendered)
+	assert.Contains(t, lines[2], "  First Song", "render output:\n%s", rendered)
+
+	// the border rune is 3 bytes, so the byte offset of the text is the 2 columns of gutter plus the border's bytes.
+	assert.Equal(t, 5, strings.Index(lines[2], "First Song"), "render output:\n%s", rendered)
+}
+
+func TestRenderFocusedRowHighlightExcludesIndentGutter(t *testing.T) {
+	t.Parallel()
+
+	// the focused style's background must never stretch over the indent gutter, so the row's SGR sequence opens right
+	// after the border glyph on an unindented row, and after the gutter spaces on an indented one.
+	model := New()
+	model.SetRows([]Row{
+		{Text: "- Album", State: RowFocused},
+		{Text: "First Song", Indent: 1, State: RowFocused},
+	})
+
+	rendered := model.Render(24, 5)
+	lines := splitLines(rendered)
+
+	// the focused sequence opens with bold, so "\x1b[1;" anchors it regardless of the theme's colors.
+	assert.Contains(t, lines[1], "│\x1b[m\x1b[1;", "the unindented row's highlight must start at the border edge, render output:\n%s", rendered)
+	assert.Contains(t, lines[2], "│\x1b[m  \x1b[1;", "the indented row's highlight must start after the gutter, render output:\n%s", rendered)
+}
+
+func TestRenderIndentedRowsBottomBorderInteraction(t *testing.T) {
+	t.Parallel()
+
+	// regression: an expanded card with indented rows must keep its bottom border texts rendering.
+	model := New()
+	model.SetRows([]Row{
+		{Text: "- Album", State: RowFocused},
+		{Text: "First Song", Indent: 1},
+		{Text: "Second Song", Indent: 1},
+	})
+	model.SetBottomTexts([]string{"albums"}, RightToLeft)
+
+	rendered := testutil.StripANSI(model.Render(24, 6))
+	assert.Contains(t, rendered, "┤albums├", "render output:\n%s", rendered)
+	assert.Contains(t, rendered, "  First Song", "render output:\n%s", rendered)
 }
 
 func TestRenderMixedRowStates(t *testing.T) {

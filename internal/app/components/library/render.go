@@ -38,13 +38,20 @@ func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
 		return model.style.muted.Width(max(windowWidth, 0)).Align(lipgloss.Center).Render(wrappedMessage)
 	}
 
-	return model.renderArtistAlbumCard(windowWidth, windowHeight)
+	return model.renderCards(windowWidth, windowHeight)
 }
 
-func (model *Model) renderArtistAlbumCard(windowWidth int, windowHeight int) string {
-	// TODO: when multiple cards the math is better to be done in consts.go, although these cards will be dynamic...
-	width := windowWidth - screenPaddingWidth*2
-	height := windowHeight - screenPaddingHeight*2 - headerHeight
+// renderCards draws the card grid: two side-by-side cards, each exactly half the available width, both full height.
+func (model *Model) renderCards(windowWidth int, windowHeight int) string {
+	availableWidth := windowWidth - screenPaddingWidth*2
+	availableHeight := windowHeight - screenPaddingHeight*2 - headerHeight
 
-	return model.artistAlbumCard.Render(width, height)
+	mainWidth := availableWidth / 2
+	secondWidth := availableWidth - mainWidth
+
+	return lipgloss.JoinHorizontal(
+		lipgloss.Left,
+		model.cards[0].card.Render(mainWidth, availableHeight),
+		model.cards[1].card.Render(secondWidth, availableHeight),
+	)
 }

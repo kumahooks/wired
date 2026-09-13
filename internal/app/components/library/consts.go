@@ -6,8 +6,14 @@ const (
 	screenPaddingWidth  = 2 // the blank columns kept at the left and right of the screen content.
 	headerHeight        = 1 // the header's fixed height.
 
-	minWindowWidth  = screenPaddingWidth*2 + 10                // the smallest width the screen renders its full layout at.
-	minWindowHeight = screenPaddingHeight*2 + headerHeight + 4 // the smallest height the screen renders its full layout at.
+	// minimumUsableCardWidth is the smallest width a single card renders its rows at:
+	// the card's border plus an arbitrary amount of content columns.
+	minimumUsableCardWidth = 2 + 6
+	// minWindowWidth is the smallest width the screen renders its full layout at.
+	minWindowWidth = screenPaddingWidth*2 + minimumUsableCardWidth*2
+	// minWindowHeight is the smallest height the screen renders its full layout at:
+	// the screen padding, the header, and a card's top and bottom border plus an arbitrary amount of content rows.
+	minWindowHeight = screenPaddingHeight*2 + headerHeight + 2 + 2
 )
 
 // Decorative constants for the library view.
@@ -18,9 +24,4 @@ const (
 
 	// the fallback message rendered on tiny windows.
 	smallWindowText = "the window is too small to render the library."
-)
-
-// Cursor constants for the library view's card cursor.
-const (
-	cardArtistAlbum = 0 // the card cursor position selecting the artist/album card.
 )
