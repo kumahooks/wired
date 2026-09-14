@@ -11,17 +11,24 @@ Completely unorganized and without a deep thought behind.
 - [x] Refactor `assertSnapshot` and the `-update` golden flag into shared `testutil`.
 - [x] Notification system to send messages to the user. (especially useful for debugging)
 - [ ] View: Application layout design.
-- [ ] View: Currently library.
-- [ ] View: Currently selected album.
-- [ ] View: Currently selected artist.
-- [ ] View: Currently playing playlist.
-- [ ] View: Currently playing track visualization, including spectrum, cover if any, lyrics if any.
+- [ ] View: Library.
+	- [ ] View: Currently selected album.
+	- [ ] View: Currently selected artist.
+- [ ] View: Playlist.
+	- [ ] View: Currently playing track visualization, including spectrum, cover if any, lyrics if any.
+	- [ ] Introduce complex tag visualization in wiretag (to view cover art etc).
+- [ ] Playing system with playlist, queue, stats, etc.
+- [ ] Revisit the idea of using SQLite instead of JSON.
 - [ ] Last.fm scrobbling.
 - [ ] Radio integration.
-- [ ] Metatag editing in librarystats view.
+- [ ] Metatag editing
+	- [ ] Introduce edition in CGO bindings for wiretag.
+	- [ ] In librarystats view.
+	- [ ] Validation on playing a song using musicbrainz. Gives the user an option to overwrite the metatag.
 - [ ] Librarystats dump to a file.
 - [ ] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).
 	- [ ] Maybe it's better to have a dedicated logger service as a core to be used in many different places?
+- [ ] Once views are done and a PoC of the application is finished, it's important to revisit the UI/UX.
 
 ? - Maybe this is a bad idea. Needs more thought.
 
