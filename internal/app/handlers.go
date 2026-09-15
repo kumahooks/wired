@@ -160,9 +160,9 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 	// if there are files in the cache treat as success and proceed to the library screen.
 	if message.library.FilesCount() > 0 {
 		model.library.File = message.library.File
-		audio.BuildLibraryIndexes(model.library)
+
 		model.libraryStatsModel.ComputeStats()
-		model.libraryModel.RefreshRows()
+		model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
 
 		model.setState(uiLibrary)
 		return nil
@@ -279,7 +279,7 @@ func (model *UIModel) handleMetatagParseStartMessage(message metatagParseStartMe
 	)
 }
 
-// handleMetatagParseResultMessage finalizes the metatag parse and hands the library over to the index rebuild.
+// handleMetatagParseResultMessage finalizes the metatag parse and hands the library over to the catalog rebuild.
 func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResultMessage) tea.Cmd {
 	if message.generation != model.libraryDiscoveryGeneration {
 		return nil
@@ -295,9 +295,8 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 	// The pipeline succeeded end to end: adopt the library's maps into the shared library.
 	model.library.File = message.library.File
 
-	audio.BuildLibraryIndexes(model.library)
 	model.libraryStatsModel.ComputeStats()
-	model.libraryModel.RefreshRows()
+	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
 
 	err := audio.WriteCache(model.library.File)
 	if err != nil {

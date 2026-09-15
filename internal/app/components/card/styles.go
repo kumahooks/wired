@@ -6,6 +6,14 @@ import (
 	"wired/internal/core/theme"
 )
 
+// rowState marks whether a rendered row is the cursor's row.
+type rowState uint8
+
+const (
+	rowStateNormal  rowState = iota // an unfocused, ordinary row.
+	rowStateFocused                 // the row the cursor is on.
+)
+
 // Style holds the component-specific lipgloss styles for the selectable list card.
 type Style struct {
 	card        lipgloss.Style // the unselected bordered box the card wraps its content with.
@@ -35,8 +43,8 @@ func newStyle(resolvedTheme theme.Theme) Style {
 }
 
 // row renders a row line in the style of its current state.
-func (style Style) row(state RowState) lipgloss.Style {
-	if state == RowFocused {
+func (style Style) row(state rowState) lipgloss.Style {
+	if state == rowStateFocused {
 		return style.rowFocused
 	}
 

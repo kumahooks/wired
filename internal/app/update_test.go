@@ -509,8 +509,8 @@ func TestHandleLoadedLibraryCachePopulatesLibrary(t *testing.T) {
 		"a successful cache load should not notify the user",
 	)
 	assert.Equal(t, cache, model.library.File, "library files should come straight from the cache")
-	assert.NotEmpty(t, model.library.ByArtist, "artist index should be built after a cache load")
-	assert.NotEmpty(t, model.library.ByAlbum, "album index should be built after a cache load")
+	assert.NotEmpty(t, model.libraryModel.Catalog().Artists, "catalog should be built after a cache load")
+	assert.NotEmpty(t, model.libraryModel.Catalog().Albums, "catalog should be built after a cache load")
 }
 
 func TestHandleErroredLibraryCacheWarnsUserAndFallsThrough(t *testing.T) {
@@ -1356,8 +1356,8 @@ func TestHandleMetatagParseResultMessageSuccess(t *testing.T) {
 		"expected an active notification after discovery success",
 	)
 
-	// The library indexes are built synchronously in the handler.
-	assert.Empty(t, model.library.ByArtist, "no files were parsed, indexes should stay empty")
+	// The catalog is rebuilt synchronously in the handler.
+	assert.Empty(t, model.libraryModel.Catalog().Artists, "no files were parsed, the catalog should stay empty")
 
 	populatedLibrary := audio.NewLibrary()
 	populatedLibrary.Add("/some/path.flac", 1)
@@ -1372,7 +1372,7 @@ func TestHandleMetatagParseResultMessageSuccess(t *testing.T) {
 		generation:  4,
 	})
 
-	assert.Len(t, populatedLibrary.ByArtist["bôa"], 1, "expected artist index entry after the rebuild")
+	assert.Len(t, model.libraryModel.Catalog().Artists, 2, "expected the catalog rebuilt on the adopted files")
 
 	renderedNotifications := testutil.StripANSI(model.notificationModel.Render(80, 24))
 	assert.Contains(t, renderedNotifications, "1 files have been discovered")
@@ -1426,7 +1426,7 @@ func TestHandleMetatagParseResultMessageSuccessAdoptsFreshLibrary(t *testing.T) 
 
 	assert.Same(t, seededLibrary, model.library, "the shared library pointer must be preserved")
 	assert.Len(t, model.library.File, 1, "the fresh library's files should be adopted into the shared library")
-	assert.Len(t, model.library.ByArtist["bôa"], 1, "indexes should be rebuilt on the adopted files")
+	assert.Len(t, model.libraryModel.Catalog().Artists, 1, "the catalog should be rebuilt on the adopted files")
 }
 
 // TestDiscoverLibraryFullActionDoesNotResetLibrary asserts the full-scan action leaves the current library untouched,

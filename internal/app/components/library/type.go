@@ -16,24 +16,21 @@ const (
 
 // listCard holds the state of one card in the library view's card grid.
 type listCard struct {
-	card   *card.Model // the rendered card box.
-	cursor int         // the focused row index within the card's logical rows.
-
+	card      *card.Model     // the rendered card box.
+	rows      []card.Row      // rows is the card's logical row list, the source of truth for navigation.
+	cursor    int             // cursor is the focused row index within rows, -1 for no selection.
+	cursorKey string          // cursorKey is the key of the row under the cursor.
 	expanded  map[string]bool // expanded tracks which album keys render their files inline in artist mode.
-	albumKeys []string        // albumKeys holds the album keys aligned with the card's logical rows.
 }
 
 // Model holds the library browser view state and data.
 type Model struct {
-	// points at the orchestrator's owned library.
-	library *audio.Library
+	// catalog is the read-only, pre-sorted browse snapshot the view renders from
+	catalog *audio.Catalog
 
 	mode        artistAlbumState // mode is the main card's artist/album list mode.
 	cards       []listCard       // index 0 is the main card, index 1 the mode's second card.
 	focusedCard int              // which card is focused.
-
-	artistRowNames []string // sorted artist row names for the artist mode view.
-	albumRowNames  []string // sorted album row names for the album mode view.
 
 	// keymap is used to properly map actions.
 	keyMap keymap.KeyMap

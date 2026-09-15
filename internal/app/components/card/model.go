@@ -37,11 +37,6 @@ func (model *Model) SetRows(rows []Row) {
 	model.rows = append([]Row(nil), rows...)
 }
 
-// Rows returns a copy of the card's inner content, in render order.
-func (model *Model) Rows() []Row {
-	return append([]Row(nil), model.rows...)
-}
-
 // SetFocusedRow stores the highlighted row index.
 func (model *Model) SetFocusedRow(index int) {
 	model.focusedRow = index

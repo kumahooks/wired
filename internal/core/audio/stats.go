@@ -52,10 +52,10 @@ type statsAccumulator struct {
 	artistFiles       map[string]int    // artist -> file count.
 	artistAlbums      map[string]int    // artist -> distinct album count.
 	artistSeconds     map[string]int    // artist -> total playtime in seconds.
-	albumFiles        map[string]int    // "artist:album" -> file count.
-	albumLengths      map[string]int    // "artist:album" -> total playtime in seconds.
-	albumNames        map[string]string // "artist:album" -> album display name.
-	trackKeys         map[string]int    // "filename:artist:album:length" -> duplicate detection.
+	albumFiles        map[string]int    // album key (artist + albumKeySeparator + album) -> file count.
+	albumLengths      map[string]int    // album key (artist + albumKeySeparator + album) -> total playtime in seconds.
+	albumNames        map[string]string // album key (artist + albumKeySeparator + album) -> album display name.
+	trackKeys         map[string]int    // filename + artist + album + length joined by albumKeySeparator -> duplicate detection.
 	totalTrackSeconds int
 	tracksWithLength  int
 }
@@ -130,7 +130,9 @@ func accumulateTrack(stats *Stats, accumulator *statsAccumulator, file *AudioFil
 
 	// duplicate detection participates even without tags.
 	fileName := filepath.Base(file.Path)
-	trackKey := fileName + ":" + file.Artist + ":" + file.Album + ":" + strconv.Itoa(file.Length)
+	trackKey := fileName + albumKeySeparator + file.Artist + albumKeySeparator + file.Album + albumKeySeparator + strconv.Itoa(
+		file.Length,
+	)
 	accumulator.trackKeys[trackKey]++
 
 	if file.Length > 0 {
@@ -172,8 +174,8 @@ func accumulateTrack(stats *Stats, accumulator *statsAccumulator, file *AudioFil
 		return
 	}
 
-	// it's assumed an artist has only one album of the same title, so it's keyed by "{artist}:{album}".
-	albumKey := file.Artist + ":" + file.Album
+	// it's assumed an artist has only one album of the same title, so the album key concatenates them.
+	albumKey := file.Artist + albumKeySeparator + file.Album
 	if accumulator.albumFiles[albumKey] == 0 {
 		accumulator.artistAlbums[file.Artist]++
 		accumulator.albumNames[albumKey] = file.Album

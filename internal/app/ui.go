@@ -81,7 +81,7 @@ func New(
 		library: audioLibrary,
 
 		initializationModel: initializing.New(defaultKeyMap),
-		libraryModel:        library.New(defaultKeyMap, audioLibrary),
+		libraryModel:        library.New(defaultKeyMap),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),

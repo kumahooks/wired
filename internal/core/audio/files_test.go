@@ -245,15 +245,10 @@ func TestParseFilesParsesMetatags(t *testing.T) {
 	assert.Equal(t, "bôa", parsedFile.Artist)
 	assert.NotEmpty(t, parsedFile.Album)
 
-	BuildLibraryIndexes(library)
+	catalog := BuildCatalog(library)
 
-	assert.Equal(
-		t,
-		"bôa:"+parsedFile.Album,
-		firstAlbumKey(library.ByAlbum),
-		"expected album index entry for the parsed file",
-	)
-	assert.Len(t, library.ByArtist["bôa"], 1, "expected artist index entry for the parsed file")
+	require.Len(t, catalog.Albums, 2, "expected one album node for the parsed file and one for the unmetatagged file")
+	assert.Equal(t, parsedFile.Album, catalog.Albums[1].Name)
 
 	// The invalid file stays unmetatagged.
 	brokenFile := library.File[invalidPath]
@@ -338,13 +333,4 @@ func librarySnapshot(library *Library) []*AudioFile {
 	}
 
 	return files
-}
-
-// firstAlbumKey returns the first album index key, for assertions.
-func firstAlbumKey(byAlbum map[string][]*AudioFile) string {
-	for key := range byAlbum {
-		return key
-	}
-
-	return ""
 }

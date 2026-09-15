@@ -95,20 +95,30 @@ func (model *Model) renderRows(width int, innerHeight int) string {
 		return ""
 	}
 
-	focusedRow := min(max(model.focusedRow, 0), len(model.rows)-1)
-
 	// the scroll offset advances here so the cursor's row always stays inside the rendered window.
-	model.scrollOffset = ensureFocusedRowVisible(model.scrollOffset, focusedRow, len(model.rows), innerHeight)
+	// TODO: this doesn't really smell good, tbh... but I'm not quite sure how to do this differently. Following bubbletea's
+	// philosophy, this state shouldn't be changing when rendering the view.
+	if model.focusedRow >= 0 {
+		focusedRow := min(model.focusedRow, len(model.rows)-1)
+		model.scrollOffset = ensureFocusedRowVisible(model.scrollOffset, focusedRow, len(model.rows), innerHeight)
+	} else {
+		model.scrollOffset = min(max(model.scrollOffset, 0), max(len(model.rows)-innerHeight, 0))
+	}
 
 	renderedRows := make([]string, 0, min(innerHeight, len(model.rows)))
-	for _, row := range model.rows[model.scrollOffset:min(model.scrollOffset+innerHeight, len(model.rows))] {
+	for index, row := range model.rows[model.scrollOffset:min(model.scrollOffset+innerHeight, len(model.rows))] {
 		text := row.Text
 		available := width - borderWidth - row.Indent*rowIndentWidth
 		if ansi.StringWidth(text) > available {
 			text = ansi.Truncate(text, max(available-1, 0), "…")
 		}
 
-		renderedRow := model.style.row(row.State).Render(text)
+		rowState := rowStateNormal
+		if model.focused && model.focusedRow == model.scrollOffset+index {
+			rowState = rowStateFocused
+		}
+
+		renderedRow := model.style.row(rowState).Render(text)
 
 		// the indent pads outside the styled segment so the focused-row highlight does not stretch over the gutter.
 		if row.Indent > 0 {

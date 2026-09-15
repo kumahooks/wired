@@ -284,12 +284,14 @@ func TestRenderIndentedRowGutterPosition(t *testing.T) {
 func TestRenderStampsHighlightOnlyOnFocusedRow(t *testing.T) {
 	t.Parallel()
 
-	// the highlight is driven purely by the row's stamped state, independently of the border's focus color.
+	// the highlight is stamped at render time from the cursor position, independently of the border's focus color.
 	model := New()
 	model.SetRows([]Row{
-		{Text: "Autechre", State: RowFocused},
+		{Text: "Autechre"},
 		{Text: "Aphex Twin"},
 	})
+	model.SetFocusedRow(0)
+	model.SetFocused(true)
 
 	// the focused sequence opens with bold, so "\x1b[1;" anchors it regardless of the theme's colors.
 	rendered := model.Render(22, 5)
@@ -297,41 +299,57 @@ func TestRenderStampsHighlightOnlyOnFocusedRow(t *testing.T) {
 		t,
 		rendered,
 		"\x1b[1;",
-		"a stamped row must render with the focused style, render output:\n%s",
+		"the cursor's row must render with the focused style, render output:\n%s",
 		rendered,
 	)
 
-	// an unstamped row set renders every row in the normal style.
-	model.SetRows([]Row{
-		{Text: "Autechre"},
-		{Text: "Aphex Twin"},
-	})
+	// a deselected cursor renders every row in the normal style.
+	model.SetFocusedRow(-1)
 	unstampedRendered := model.Render(22, 5)
 	assert.NotContains(
 		t,
 		unstampedRendered,
 		"\x1b[1;",
-		"an unstamped row set must render every row in the normal style, render output:\n%s",
+		"a deselected cursor must render every row in the normal style, render output:\n%s",
 		unstampedRendered,
 	)
 
-	// the row state governs only styling, so the stripped content must be unaffected by it.
-	model.SetRows([]Row{
-		{Text: "Autechre", State: RowFocused},
-		{Text: "Aphex Twin"},
-	})
+	// the cursor governs only styling, so the stripped content must be unaffected by it.
+	model.SetFocusedRow(0)
 	assert.Equal(
 		t,
 		testutil.StripANSI(unstampedRendered),
 		testutil.StripANSI(model.Render(22, 5)),
-		"the row state must not change the stripped content",
+		"the cursor must not change the stripped content",
 	)
 }
 
-func TestRenderIndentedFocusedRowWithoutStamp(t *testing.T) {
+func TestRenderUnfocusedCardNeverStampsHighlight(t *testing.T) {
 	t.Parallel()
 
-	// an indented row never stamped keeps its gutter and normal style, so no focused sequence may open on it.
+	// an unfocused card renders where its cursor is but without the highlight, so focus shows only on the focused card.
+	model := New()
+	model.SetRows([]Row{
+		{Text: "Autechre"},
+		{Text: "Aphex Twin"},
+	})
+	model.SetFocusedRow(0)
+	model.SetFocused(false)
+
+	rendered := model.Render(22, 5)
+	assert.NotContains(
+		t,
+		rendered,
+		"\x1b[1;",
+		"an unfocused card must render no row highlight, render output:\n%s",
+		rendered,
+	)
+}
+
+func TestRenderIndentedRowWithoutSelection(t *testing.T) {
+	t.Parallel()
+
+	// a deselected cursor keeps every indented row in its normal style, so no focused sequence may open on it.
 	model := New()
 	model.SetRows([]Row{
 		{Text: "- Album"},
@@ -343,7 +361,7 @@ func TestRenderIndentedFocusedRowWithoutStamp(t *testing.T) {
 		t,
 		rendered,
 		"\x1b[1;",
-		"an unstamped indented row must render in the normal style, render output:\n%s",
+		"a deselected indented row must render in the normal style, render output:\n%s",
 		rendered,
 	)
 }
@@ -352,27 +370,28 @@ func TestRenderFocusedRowHighlightExcludesIndentGutter(t *testing.T) {
 	t.Parallel()
 
 	// the focused style's background must never stretch over the indent gutter, so the row's SGR sequence opens right
-	// after the border glyph on an unindented row, and after the gutter spaces on an indented one.
+	// after the border glyph, and after the gutter spaces on an indented row.
 	model := New()
 	model.SetRows([]Row{
-		{Text: "- Album", State: RowFocused},
-		{Text: "First Song", Indent: 1, State: RowFocused},
+		{Text: "- Album"},
+		{Text: "First Song", Indent: 1},
 	})
+	model.SetFocusedRow(1)
+	model.SetFocused(true)
 
 	rendered := model.Render(24, 5)
-	lines := splitLines(rendered)
 
 	// the focused sequence opens with bold, so "\x1b[1;" anchors it regardless of the theme's colors.
-	assert.Contains(
+	assert.NotContains(
 		t,
-		lines[1],
+		rendered,
 		"│\x1b[m\x1b[1;",
-		"the unindented row's highlight must start at the border edge, render output:\n%s",
+		"the unindented row must not be highlighted while the cursor is elsewhere, render output:\n%s",
 		rendered,
 	)
 	assert.Contains(
 		t,
-		lines[2],
+		rendered,
 		"│\x1b[m  \x1b[1;",
 		"the indented row's highlight must start after the gutter, render output:\n%s",
 		rendered,
@@ -385,10 +404,12 @@ func TestRenderIndentedRowsBottomBorderInteraction(t *testing.T) {
 	// regression: an expanded card with indented rows must keep its bottom border texts rendering.
 	model := New()
 	model.SetRows([]Row{
-		{Text: "- Album", State: RowFocused},
+		{Text: "- Album"},
 		{Text: "First Song", Indent: 1},
 		{Text: "Second Song", Indent: 1},
 	})
+	model.SetFocusedRow(0)
+	model.SetFocused(true)
 	model.SetBottomTexts([]string{"albums"}, RightToLeft)
 
 	rendered := testutil.StripANSI(model.Render(24, 6))
@@ -396,16 +417,19 @@ func TestRenderIndentedRowsBottomBorderInteraction(t *testing.T) {
 	assert.Contains(t, rendered, "  First Song", "render output:\n%s", rendered)
 }
 
-func TestRenderMixedRowStates(t *testing.T) {
+func TestRenderFocusedRowStampsAtRenderTime(t *testing.T) {
 	t.Parallel()
 
+	// the cursor's row is stamped at render time from plain data rows, so the golden output is identical to the old pre-stamped shape.
 	model := New()
 	model.SetRows([]Row{
-		{Text: "Autechre", State: RowFocused},
-		{Text: "Aphex Twin", State: RowNormal},
+		{Text: "Autechre"},
+		{Text: "Aphex Twin"},
 	})
+	model.SetFocusedRow(0)
+	model.SetFocused(true)
 
-	testutil.AssertSnapshot(t, "render_mixed_row_states", model.Render(22, 5))
+	testutil.AssertSnapshot(t, "render_cursor_row_highlight", model.Render(22, 5))
 }
 
 func TestRenderRowWithWideRunes(t *testing.T) {

@@ -31,7 +31,7 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	// Step 2.2: metatag parsing running.
 	case metatagParseStartMessage:
 		commands = append(commands, model.handleMetatagParseStartMessage(message))
-	// Step 2.3: file discovery, parsing and indexing is finished.
+	// Step 2.3: file discovery and parsing is finished.
 	case metatagParseResultMessage:
 		commands = append(commands, model.handleMetatagParseResultMessage(message))
 	// Step (generic): ticking discovery progress.

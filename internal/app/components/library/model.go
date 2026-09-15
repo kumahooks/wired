@@ -2,10 +2,6 @@
 package library
 
 import (
-	"slices"
-	"strconv"
-	"strings"
-
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
@@ -16,28 +12,46 @@ import (
 	"wired/internal/core/theme"
 )
 
-// New returns a Model for the given library pointer, with a default theme.
-func New(defaultKeyMap keymap.KeyMap, library *audio.Library) *Model {
+// New returns a Model rendering an empty library.
+func New(defaultKeyMap keymap.KeyMap) *Model {
 	model := &Model{
-		library:     library,
+		catalog:     &audio.Catalog{},
 		mode:        artistList,
 		focusedCard: 0,
 		keyMap:      defaultKeyMap,
 		style:       newStyle(theme.Default()),
 	}
 
-	mainCard := listCard{card: card.New(), cursor: 0, expanded: map[string]bool{}}
-	secondCard := listCard{card: card.New(), cursor: -1, expanded: map[string]bool{}}
+	mainCard := listCard{card: card.New(), expanded: map[string]bool{}}
+	secondCard := listCard{card: card.New(), expanded: map[string]bool{}}
 	model.cards = []listCard{mainCard, secondCard}
 
 	model.cards[0].card.SetBottomTexts([]string{model.mainCardLabel()}, card.RightToLeft)
-	model.cards[0].card.SetFocused(true)
-
 	model.cards[1].card.SetBottomTexts([]string{model.secondCardLabel()}, card.RightToLeft)
 
-	model.RefreshRows()
+	model.rebuildCards()
 
 	return model
+}
+
+// SetCatalog swaps the view's catalog and resolves both cards' cursors against the new content. A cursor whose
+// row key still exists keeps its position, otherwise the main card re-seeds onto the first row and the second card deselects.
+func (model *Model) SetCatalog(catalog *audio.Catalog) {
+	if catalog == nil {
+		catalog = &audio.Catalog{}
+
+		model.secondCard().expanded = map[string]bool{}
+		model.secondCard().cursorKey = ""
+		model.mainCard().cursorKey = ""
+	}
+
+	model.catalog = catalog
+	model.rebuildCards()
+}
+
+// Catalog returns the catalog the view currently renders from.
+func (model *Model) Catalog() *audio.Catalog {
+	return model.catalog
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
@@ -79,56 +93,136 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	return action.NoAction{}
 }
 
-// RefreshRows recomputes the active mode's sorted row names and rebuilds both cards' rows for the current cursors.
-func (model *Model) RefreshRows() {
+// rebuildCards rebuilds both cards' logical rows from the catalog and resolves each card's cursor against the rows it built.
+func (model *Model) rebuildCards() {
+	mainCard := model.mainCard()
+	mainCard.rows = model.buildMainCardRows()
+	mainCard.cursor = resolveCursorByKey(mainCard.cursorKey, mainCard.rows)
+	if mainCard.cursor < 0 {
+		// the main card's cursor always owns a selection, so it seeds onto the first row after an unresolved key.
+		mainCard.cursor = 0
+	}
+	mainCard.cursorKey = rowKeyAt(mainCard.rows, mainCard.cursor)
+
+	secondCard := model.secondCard()
+	secondCard.rows = model.buildSecondCardRows()
+	secondCard.cursor = resolveCursorByKey(secondCard.cursorKey, secondCard.rows)
+	secondCard.cursorKey = rowKeyAt(secondCard.rows, secondCard.cursor)
+
+	model.pushCards()
+}
+
+// buildMainCardRows builds the main card's rows from the catalog.
+func (model *Model) buildMainCardRows() []card.Row {
 	if model.mode == albumList {
-		model.albumRowNames = sortedRows(model.library.ByAlbum)
-	} else {
-		model.artistRowNames = sortedRows(model.library.ByArtist)
+		rows := make([]card.Row, 0, len(model.catalog.Albums))
+		for _, album := range model.catalog.Albums {
+			rows = append(rows, card.Row{Text: album.Name, Key: album.Key})
+		}
+
+		return rows
 	}
 
-	// the main card's cursor always owns a selection, so it seeds onto the first row after an earlier empty state.
-	model.mainCard().cursor = resolveCursor(model.mainCard().cursor, len(model.mainCardRowsTexts()))
-	if model.mainCard().cursor < 0 {
-		model.mainCard().cursor = 0
-	}
-
-	mainRows := model.buildMainCardRows()
-	secondRows := model.buildSecondCardRows()
-
-	model.mainCard().card.SetRows(stampRows(mainRows, model.mainCard().cursor, model.focusedCard == 0))
-	model.mainCard().card.SetFocusedRow(model.cards[0].cursor)
-	model.mainCard().card.SetFocused(model.focusedCard == 0)
-
-	model.secondCard().cursor = resolveCursor(model.secondCard().cursor, len(secondRows))
-	model.secondCard().card.SetRows(stampRows(secondRows, model.secondCard().cursor, model.focusedCard == 1))
-	model.secondCard().card.SetFocusedRow(model.cards[1].cursor)
-	model.secondCard().card.SetFocused(model.focusedCard == 1)
-}
-
-// resolveCursor resolves a deselectable cursor against a row count. -1 is reserved to represent no selection.
-func resolveCursor(cursor int, rowCount int) int {
-	if rowCount == 0 || cursor < 0 {
-		return -1
-	}
-
-	return min(cursor, rowCount-1)
-}
-
-// stampRows returns the rows with the cursor's row stamped as focused.
-func stampRows(rows []card.Row, cursor int, showCursorOnRow bool) []card.Row {
-	if showCursorOnRow {
-		stampFocusedRow(rows, cursor)
+	rows := make([]card.Row, 0, len(model.catalog.Artists))
+	for _, artist := range model.catalog.Artists {
+		rows = append(rows, card.Row{Text: artist.Name, Key: artist.Key})
 	}
 
 	return rows
 }
 
-// stampFocusedRow marks the row at the cursor index as focused.
-func stampFocusedRow(rows []card.Row, index int) {
-	if index >= 0 && index < len(rows) {
-		rows[index].State = card.RowFocused
+// buildSecondCardRows builds the second card's rows.
+// - In artist mode it lists the albums of the artist under the main card's cursor, each expanded album followed by its
+// indented file rows.
+// - In album mode it lists the files of the album under the main card's cursor.
+func (model *Model) buildSecondCardRows() []card.Row {
+	secondCard := model.secondCard()
+	mainRows := model.mainCard().rows
+	if len(mainRows) == 0 || model.mainCard().cursor < 0 {
+		return nil
 	}
+
+	selectedKey := mainRows[model.mainCard().cursor].Key
+
+	// in album mode, the files of the selected album render as plain rows.
+	if model.mode == albumList {
+		albumEntry := model.findAlbum(selectedKey)
+		if albumEntry == nil {
+			return nil
+		}
+
+		rows := make([]card.Row, 0, len(albumEntry.Files))
+		for _, file := range albumEntry.Files {
+			rows = append(rows, card.Row{Text: model.rowTitle(file), Key: file.Path})
+		}
+
+		return rows
+	}
+
+	// in artist mode, the selected artist's albums are rendered.
+	artistEntry := model.findArtist(selectedKey)
+	if artistEntry == nil {
+		return nil
+	}
+
+	var rows []card.Row
+	for _, albumEntry := range artistEntry.Albums {
+		row := card.Row{Text: albumEntry.Name, Key: albumEntry.Key}
+
+		// albums can be expanded to visualize the tracks within.
+		if secondCard.expanded[albumEntry.Key] {
+			row.Text = "- " + row.Text
+		} else {
+			row.Text = "+ " + row.Text
+		}
+		rows = append(rows, row)
+
+		if !secondCard.expanded[albumEntry.Key] {
+			continue
+		}
+
+		// an expanded album renders its files inline, one indented row per file.
+		for _, file := range albumEntry.Files {
+			rows = append(rows, card.Row{Text: model.rowTitle(file), Key: file.Path, Indent: 1})
+		}
+	}
+
+	return rows
+}
+
+// resolveCursorByKey resolves a cursor that must land on the row carrying cursorKey. An empty cursorKey deselects.
+func resolveCursorByKey(cursorKey string, rows []card.Row) int {
+	if cursorKey == "" {
+		return -1
+	}
+
+	for index, row := range rows {
+		if row.Key == cursorKey {
+			return index
+		}
+	}
+
+	return -1
+}
+
+// pushCards pushes both cards' rows and focus state into their card models for rendering.
+func (model *Model) pushCards() {
+	model.mainCard().card.SetRows(model.mainCard().rows)
+	model.mainCard().card.SetFocusedRow(model.mainCard().cursor)
+	model.mainCard().card.SetFocused(model.focusedCard == 0)
+
+	model.secondCard().card.SetRows(model.secondCard().rows)
+	model.secondCard().card.SetFocusedRow(model.secondCard().cursor)
+	model.secondCard().card.SetFocused(model.focusedCard == 1)
+}
+
+// rowKeyAt returns the key of the row at the given index, or "" when the index holds no row.
+func rowKeyAt(rows []card.Row, index int) string {
+	if index < 0 || index >= len(rows) {
+		return ""
+	}
+
+	return rows[index].Key
 }
 
 func (model *Model) mainCard() *listCard {
@@ -164,104 +258,45 @@ func (model *Model) changeCardMode() {
 		model.mode = albumList
 	}
 
-	model.mainCard().cursor = 0
-
 	// the second card's content changes entirely between modes, so its expansion state resets and its selection clears.
 	secondCard := model.secondCard()
 	secondCard.expanded = map[string]bool{}
 	secondCard.cursor = -1
-	secondCard.albumKeys = nil
+	secondCard.cursorKey = ""
+
+	// the main card's cursorKey no longer exists in the new mode's rows, so rebuildCards re-seeds it onto the first row.
+	model.mainCard().cursorKey = ""
 
 	model.mainCard().card.SetBottomTexts([]string{model.mainCardLabel()}, card.RightToLeft)
 	model.secondCard().card.SetBottomTexts([]string{model.secondCardLabel()}, card.RightToLeft)
 
-	model.RefreshRows()
+	model.rebuildCards()
 }
 
-// mainCardRowsTexts returns the sorted rows for the main card's current mode.
-func (model *Model) mainCardRowsTexts() []string {
-	if model.mode == albumList {
-		return model.albumRowNames
-	}
-
-	return model.artistRowNames
-}
-
-// buildMainCardRows builds the main card's rows, sorted.
-func (model *Model) buildMainCardRows() []card.Row {
-	rowsTexts := model.mainCardRowsTexts()
-	rows := make([]card.Row, 0, len(rowsTexts))
-
-	for _, text := range rowsTexts {
-		rows = append(rows, card.Row{Text: text})
-	}
-
-	return rows
-}
-
-// buildSecondCardRows builds the second card's rows.
-// - In artist mode it lists the albums of the artist under the main card's cursor, each expanded album followed by its
-// indented file rows.
-// - In album mode it lists the files of the album under the main card's cursor.
-func (model *Model) buildSecondCardRows() []card.Row {
-	secondCard := model.secondCard()
-	mainCardRowsTexts := model.mainCardRowsTexts()
-	if len(mainCardRowsTexts) == 0 {
-		secondCard.albumKeys = nil
-		return nil
-	}
-
-	var rows []card.Row
-	secondCard.albumKeys = nil
-
-	// If in album mode, retrieve the files of that album from the rendered key and return the files rows.
-	if model.mode == albumList {
-		renderedAlbumkey := mainCardRowsTexts[model.mainCard().cursor]
-		files := model.library.ByAlbum[renderedAlbumkey]
-
-		rows = make([]card.Row, 0, len(files))
-		for _, file := range sortFiles(files) {
-			rows = append(rows, card.Row{Text: model.rowTitle(file)})
-		}
-
-		return rows
-	}
-
-	// If in artist mode, it's basically the same, but with the nuance of the album expansion.
-	artist := mainCardRowsTexts[model.mainCard().cursor]
-	albumKeys := sortedAlbumKeys(artist, model.library.ByArtist[artist])
-
-	rows = make([]card.Row, 0, len(albumKeys))
-	for _, albumKey := range albumKeys {
-		row := card.Row{}
-		if secondCard.expanded[albumKey] {
-			row.Text = "- " + albumDisplayName(albumKey)
-		} else {
-			row.Text = "+ " + albumDisplayName(albumKey)
-		}
-		rows = append(rows, row)
-
-		secondCard.albumKeys = append(secondCard.albumKeys, albumKey)
-		if !secondCard.expanded[albumKey] {
-			continue
-		}
-
-		// if the album view is expanded, the files within the album are rendered.
-		// TODO: this kind of sort operation shouldn't really be done here... eventually there will be different ways of sorting,
-		// but it's important for the library data structures to already come sorted in some way, at least initially.
-		for _, file := range sortFiles(model.library.ByAlbum[albumKey]) {
-			rows = append(rows, card.Row{Text: model.rowTitle(file), Indent: 1})
+// findAlbum returns the catalog's album entry with the given key, or nil.
+// TODO: this is O(n), in case this doesn't scale well, it's better to design this either against a map or use the fact
+// the albums are sorted by name and do a binary search.
+func (model *Model) findAlbum(albumKey string) *audio.AlbumEntry {
+	for _, albumEntry := range model.catalog.Albums {
+		if albumEntry.Key == albumKey {
+			return albumEntry
 		}
 	}
 
-	return rows
+	return nil
 }
 
-// albumDisplayName returns the album name out of an "artist:album" composite key.
-// TODO: the composite key is cut on the first colon, so an album name containing a colon renders truncated at it.
-func albumDisplayName(albumKey string) string {
-	_, album, _ := strings.Cut(albumKey, ":")
-	return album
+// findArtist returns the catalog's artist entry with the given key, or nil.
+// TODO: this is O(n), in case this doesn't scale well, it's better to design this either against a map or use the fact
+// the artists are sorted by name and do a binary search.
+func (model *Model) findArtist(artistKey string) *audio.ArtistEntry {
+	for _, artistEntry := range model.catalog.Artists {
+		if artistEntry.Key == artistKey {
+			return artistEntry
+		}
+	}
+
+	return nil
 }
 
 // rowTitle returns the file's display title, falling back to its path when the title metatag is empty.
@@ -271,75 +306,4 @@ func (model *Model) rowTitle(file *audio.AudioFile) string {
 	}
 
 	return file.Title
-}
-
-// sortedAlbumKeys returns the distinct "artist:album" composite keys of the given files in sorted order, matching the
-// ByAlbum map's keying so lookups resolve.
-func sortedAlbumKeys(artist string, files []*audio.AudioFile) []string {
-	seenAlbums := map[string]bool{}
-	albumKeys := make([]string, 0, len(files))
-
-	for _, file := range files {
-		// TODO: files with an empty Album field are skipped. they should instead render as "unknown" album. maybe this is better
-		// done at the audio parsing level?
-		if file.Album == "" || seenAlbums[file.Album] {
-			continue
-		}
-
-		seenAlbums[file.Album] = true
-		// TODO: rendering artist:album is NOT the endgame goal here... but it's gonna be like this until this whole architecture
-		// is settled. ideally the album name is what's gonna be rendered.
-		albumKeys = append(albumKeys, artist+":"+file.Album)
-	}
-
-	slices.SortFunc(albumKeys, func(a string, b string) int {
-		return strings.Compare(albumDisplayName(a), albumDisplayName(b))
-	})
-
-	return albumKeys
-}
-
-// sortFiles returns the files sorted by track number compared numerically, then title, then path.
-// TODO: shouldn't this be under core/audio?
-func sortFiles(files []*audio.AudioFile) []*audio.AudioFile {
-	sortedFiles := slices.Clone(files)
-
-	slices.SortFunc(sortedFiles, func(a *audio.AudioFile, b *audio.AudioFile) int {
-		if c := compareTrackNumbers(a.Track, b.Track); c != 0 {
-			return c
-		}
-
-		if c := strings.Compare(a.Title, b.Title); c != 0 {
-			return c
-		}
-
-		return strings.Compare(a.Path, b.Path)
-	})
-
-	return sortedFiles
-}
-
-// compareTrackNumbers compares track strings numerically, falling back to a plain string compare when either side is not a number.
-// TODO: shouldn't this be under core/audio?
-func compareTrackNumbers(a string, b string) int {
-	aTrack, aErr := strconv.Atoi(strings.TrimSpace(a))
-	bTrack, bErr := strconv.Atoi(strings.TrimSpace(b))
-	if aErr != nil || bErr != nil {
-		return strings.Compare(a, b)
-	}
-
-	return aTrack - bTrack
-}
-
-// sortedRows returns the rows' keys in sorted order.
-// TODO: introduce sort asc/desc modes.
-func sortedRows(rows map[string][]*audio.AudioFile) []string {
-	keys := make([]string, 0, len(rows))
-	for key := range rows {
-		keys = append(keys, key)
-	}
-
-	slices.Sort(keys)
-
-	return keys
 }

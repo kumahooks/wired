@@ -130,7 +130,6 @@ func TestApplyThemeChangesRenderColors(t *testing.T) {
 
 	model := New()
 	model.SetRows([]Row{{Text: "Autechre"}})
-	model.SetFocused(true)
 	defaultRender := model.Render(22, 5)
 
 	model.ApplyTheme(testutil.CustomTheme())
@@ -157,16 +156,16 @@ func TestApplyThemeUsesRequestedColor(t *testing.T) {
 	)
 }
 
-func TestRowStateStyleSelection(t *testing.T) {
+func TestRowStyleSelection(t *testing.T) {
 	t.Parallel()
 
 	style := newStyle(testutil.DefaultTheme())
 
-	assert.Equal(t, style.rowNormal, style.row(RowNormal), "RowNormal must use the normal row style")
-	assert.Equal(t, style.rowFocused, style.row(RowFocused), "RowFocused must use the focused row style")
+	assert.Equal(t, style.rowNormal, style.row(rowStateNormal), "rowStateNormal must use the normal row style")
+	assert.Equal(t, style.rowFocused, style.row(rowStateFocused), "rowStateFocused must use the focused row style")
 }
 
-func TestRowStateZeroValueIsNormal(t *testing.T) {
+func TestRowZeroValueRendersAsOrdinaryLine(t *testing.T) {
 	t.Parallel()
 
 	// Row{} zero value must render as a normal row, not panic or fall into the focused style.

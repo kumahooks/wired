@@ -28,18 +28,14 @@ type AudioFile struct {
 	SizeBytes  int64
 }
 
-// Library holds every known audio file, indexed by their path, and by their artist and album.
+// Library holds every known audio file, indexed by their path.
 type Library struct {
-	File     map[string]*AudioFile   // all files are loaded in a map keyed by their full filepath.
-	ByAlbum  map[string][]*AudioFile // keyed by "artist:album", references a file within File.
-	ByArtist map[string][]*AudioFile // keyed by "artist", references a file within File.
+	File map[string]*AudioFile // all files are loaded in a map keyed by their full filepath.
 }
 
 func NewLibrary() *Library {
 	return &Library{
-		File:     make(map[string]*AudioFile),
-		ByAlbum:  make(map[string][]*AudioFile),
-		ByArtist: make(map[string][]*AudioFile),
+		File: make(map[string]*AudioFile),
 	}
 }
 
@@ -205,27 +201,6 @@ func (library *Library) UntaggedFiles() []*AudioFile {
 	}
 
 	return untaggedFiles
-}
-
-// BuildLibraryIndexes creates the ByAlbum and ByArtist indexes from the parsed files.
-func BuildLibraryIndexes(library *Library) {
-	library.ByAlbum = make(map[string][]*AudioFile)
-	library.ByArtist = make(map[string][]*AudioFile)
-
-	for _, audioFile := range library.File {
-		if audioFile == nil || audioFile.Artist == "" {
-			continue
-		}
-
-		library.ByArtist[audioFile.Artist] = append(library.ByArtist[audioFile.Artist], audioFile)
-
-		if audioFile.Album == "" {
-			continue
-		}
-
-		albumKey := audioFile.Artist + ":" + audioFile.Album
-		library.ByAlbum[albumKey] = append(library.ByAlbum[albumKey], audioFile)
-	}
 }
 
 // TODO: can't I retrieve through taglib whether a file is an audiofile without having to map like this...?
