@@ -11,9 +11,9 @@ Completely unorganized and without a deep thought behind.
 - [x] Refactor `assertSnapshot` and the `-update` golden flag into shared `testutil`.
 - [x] Notification system to send messages to the user. (especially useful for debugging)
 - [ ] View: Application layout design.
-- [ ] View: Library.
-	- [ ] View: Currently selected album.
-	- [ ] View: Currently selected artist.
+- [X] View: Library.
+	- [X] View: Currently selected album.
+	- [X] View: Currently selected artist.
 - [ ] View: Playlist.
 	- [ ] View: Currently playing track visualization, including spectrum, cover if any, lyrics if any.
 	- [ ] Introduce complex tag visualization in wiretag (to view cover art etc).

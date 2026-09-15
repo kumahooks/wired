@@ -205,15 +205,18 @@ func resolveCursorByKey(cursorKey string, rows []card.Row) int {
 	return -1
 }
 
-// pushCards pushes both cards' rows and focus state into their card models for rendering.
+// pushCards pushes both cards' rows and focus state into their card models for rendering. The main card's cursor always
+// renders, focused or not. The second card's cursor only is rendered when the second card is focused.
 func (model *Model) pushCards() {
 	model.mainCard().card.SetRows(model.mainCard().rows)
 	model.mainCard().card.SetFocusedRow(model.mainCard().cursor)
 	model.mainCard().card.SetFocused(model.focusedCard == 0)
+	model.mainCard().card.SetAlwaysRenderCursor(true)
 
 	model.secondCard().card.SetRows(model.secondCard().rows)
 	model.secondCard().card.SetFocusedRow(model.secondCard().cursor)
 	model.secondCard().card.SetFocused(model.focusedCard == 1)
+	model.secondCard().card.SetAlwaysRenderCursor(false)
 }
 
 // rowKeyAt returns the key of the row at the given index, or "" when the index holds no row.
@@ -258,11 +261,12 @@ func (model *Model) changeCardMode() {
 		model.mode = albumList
 	}
 
-	// the second card's content changes entirely between modes, so its expansion state resets and its selection clears.
+	// the second card's content changes entirely between modes, so its expansion state resets, and its selection clears.
 	secondCard := model.secondCard()
 	secondCard.expanded = map[string]bool{}
 	secondCard.cursor = -1
 	secondCard.cursorKey = ""
+	model.focusedCard = 0
 
 	// the main card's cursorKey no longer exists in the new mode's rows, so rebuildCards re-seeds it onto the first row.
 	model.mainCard().cursorKey = ""

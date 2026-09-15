@@ -324,25 +324,46 @@ func TestRenderStampsHighlightOnlyOnFocusedRow(t *testing.T) {
 	)
 }
 
-func TestRenderUnfocusedCardNeverStampsHighlight(t *testing.T) {
+func TestRenderUnfocusedCardCursorRenderingIsOptIn(t *testing.T) {
 	t.Parallel()
 
-	// an unfocused card renders where its cursor is but without the highlight, so focus shows only on the focused card.
+	// an unfocused card by default renders no cursor highlight. with SetAlwaysRenderCursor it renders where its cursor is.
 	model := New()
 	model.SetRows([]Row{
 		{Text: "Autechre"},
 		{Text: "Aphex Twin"},
 	})
 	model.SetFocusedRow(0)
-	model.SetFocused(false)
 
-	rendered := model.Render(22, 5)
+	// the default opt-out: the stored cursor does not render.
+	unfocusedRendered := model.Render(22, 5)
 	assert.NotContains(
 		t,
-		rendered,
+		unfocusedRendered,
 		"\x1b[1;",
-		"an unfocused card must render no row highlight, render output:\n%s",
-		rendered,
+		"an unfocused card must not render the cursor's highlight by default, render output:\n%s",
+		unfocusedRendered,
+	)
+
+	// the opt-in: the cursor's row highlight renders while the card stays unfocused.
+	model.SetAlwaysRenderCursor(true)
+	assert.Contains(
+		t,
+		model.Render(22, 5),
+		"\x1b[1;",
+		"an unfocused card opting into cursor rendering must highlight the cursor's row, render output:\n%s",
+		model.Render(22, 5),
+	)
+
+	// the stored cursor is never lost either way: focusing the card highlights the same row again.
+	model.SetAlwaysRenderCursor(false)
+	model.SetFocused(true)
+	assert.Contains(
+		t,
+		model.Render(22, 5),
+		"\x1b[1;",
+		"focusing the card must highlight the stored cursor's row, render output:\n%s",
+		model.Render(22, 5),
 	)
 }
 
@@ -355,6 +376,7 @@ func TestRenderIndentedRowWithoutSelection(t *testing.T) {
 		{Text: "- Album"},
 		{Text: "First Song", Indent: 1},
 	})
+	model.SetFocusedRow(-1)
 
 	rendered := model.Render(24, 5)
 	assert.NotContains(

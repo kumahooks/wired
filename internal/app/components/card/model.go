@@ -10,6 +10,7 @@ import (
 type Model struct {
 	focused              bool                       // whether the card is the focused card on screen.
 	focusedRow           int                        // the highlighted row index.
+	alwaysRenderCursor   bool                       // whether the cursor's row highlight renders while the card is unfocused.
 	rows                 []Row                      // the card's inner content, in render order.
 	bottomTexts          []string                   // the texts embedded in the bottom border, in render order.
 	bottomTextsDirection BottomBorderTextsDirection // which corner the bottom border's texts fill from.
@@ -45,6 +46,11 @@ func (model *Model) SetFocusedRow(index int) {
 // SetFocused stores whether the card is the focused card on screen.
 func (model *Model) SetFocused(focused bool) {
 	model.focused = focused
+}
+
+// SetRenderCursorUnfocused stores whether the cursor's row highlight renders while the card is unfocused.
+func (model *Model) SetAlwaysRenderCursor(alwaysRenderCursor bool) {
+	model.alwaysRenderCursor = alwaysRenderCursor
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.

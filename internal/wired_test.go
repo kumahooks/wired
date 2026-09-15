@@ -37,7 +37,7 @@ func TestNewDoesNotCallConfigLoad(t *testing.T) {
 
 	configFile := filepath.Join(configHome, "wire_d", "config.toml")
 	_, statErr := os.Stat(configFile)
-	assert.True(t, os.IsNotExist(statErr), "config file was created at %q; New should not call config.Load", configFile)
+	assert.True(t, os.IsNotExist(statErr), "config file was created at %q. New should not call config.Load", configFile)
 }
 
 func TestShutdownCancelsContext(t *testing.T) {

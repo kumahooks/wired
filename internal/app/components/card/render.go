@@ -114,7 +114,8 @@ func (model *Model) renderRows(width int, innerHeight int) string {
 		}
 
 		rowState := rowStateNormal
-		if model.focused && model.focusedRow == model.scrollOffset+index {
+		// the cursor's highlight renders when the card is focused, or when the card opts into keeping it visible while unfocused.
+		if model.focusedRow == model.scrollOffset+index && (model.focused || model.alwaysRenderCursor) {
 			rowState = rowStateFocused
 		}
 
