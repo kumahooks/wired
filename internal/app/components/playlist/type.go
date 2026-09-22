@@ -1,0 +1,34 @@
+package playlist
+
+import (
+	"wired/internal/app/components/card"
+	"wired/internal/core/audio"
+	"wired/internal/core/keymap"
+)
+
+// listCard holds the state of one card in the playlist view's card grid.
+type listCard struct {
+	card      *card.Model // the rendered card box.
+	rows      []card.Row  // rows is the card's logical row list, the source of truth for navigation.
+	cursor    int         // cursor is the focused row index within rows, -1 for no selection.
+	cursorKey string      // cursorKey is the key of the row under the cursor.
+}
+
+type trackEntry struct {
+	indexInLibrary int
+	audioFile      audio.AudioFile
+}
+
+type Model struct {
+	playlistQueue []trackEntry // current playlist queue.
+	isPlaying     bool         // whether the playlist is playing.
+
+	// the card that renders the playlist queue rows.
+	playlistCard listCard
+
+	// keymap is used to properly map actions.
+	keyMap keymap.KeyMap
+
+	// style is the styles (such as lipgloss colors) used in the view rendering.
+	style Style
+}

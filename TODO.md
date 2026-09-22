@@ -11,14 +11,15 @@ Completely unorganized and without a deep thought behind.
 - [x] Refactor `assertSnapshot` and the `-update` golden flag into shared `testutil`.
 - [x] Notification system to send messages to the user. (especially useful for debugging)
 - [ ] View: Application layout design.
+	- [ ] A bottom bar with the current state of the app would make sense.
 - [X] View: Library.
 	- [X] View: Currently selected album.
 	- [X] View: Currently selected artist.
 - [ ] View: Playlist.
 	- [ ] View: Currently playing track visualization, including spectrum, cover if any, lyrics if any.
 	- [ ] Introduce complex tag visualization in wiretag (to view cover art etc).
-- [ ] Playing system with playlist, queue, stats, etc.
-- [ ] Revisit the idea of using SQLite instead of JSON.
+	- [ ] Playing system with playlist, queue, stats, etc.
+- [ ] Revisit the idea of using SQLite instead of JSON for the cache.
 - [ ] Last.fm scrobbling.
 - [ ] Radio integration.
 - [ ] Metatag editing

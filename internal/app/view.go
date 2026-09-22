@@ -1,11 +1,6 @@
 package ui
 
-import (
-	"fmt"
-
-	"charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
-)
+import "charm.land/bubbletea/v2"
 
 func (model *UIModel) View() tea.View {
 	view := tea.NewView(model.viewContent())
@@ -35,20 +30,10 @@ func (model *UIModel) baseView() string {
 	case uiLibrary:
 		return model.libraryModel.Render(model.windowWidth, model.windowHeight)
 	case uiPlaylist:
-		return model.mockedTODOScreen("Playlist UI")
+		return model.playlistModel.Render(model.windowWidth, model.windowHeight)
 	case uiLibraryStats:
 		return model.libraryStatsModel.Render(model.windowWidth, model.windowHeight)
 	default:
 		return ""
 	}
-}
-
-func (model *UIModel) mockedTODOScreen(screen string) string {
-	return lipgloss.Place(
-		model.windowWidth,
-		model.windowHeight,
-		lipgloss.Center,
-		lipgloss.Center,
-		fmt.Sprintf("TODO: this screen %s is mocked", screen),
-	)
 }

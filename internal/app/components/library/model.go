@@ -190,21 +190,6 @@ func (model *Model) buildSecondCardRows() []card.Row {
 	return rows
 }
 
-// resolveCursorByKey resolves a cursor that must land on the row carrying cursorKey. An empty cursorKey deselects.
-func resolveCursorByKey(cursorKey string, rows []card.Row) int {
-	if cursorKey == "" {
-		return -1
-	}
-
-	for index, row := range rows {
-		if row.Key == cursorKey {
-			return index
-		}
-	}
-
-	return -1
-}
-
 // pushCards pushes both cards' rows and focus state into their card models for rendering. The main card's cursor always
 // renders, focused or not. The second card's cursor only is rendered when the second card is focused.
 func (model *Model) pushCards() {
@@ -217,15 +202,6 @@ func (model *Model) pushCards() {
 	model.secondCard().card.SetFocusedRow(model.secondCard().cursor)
 	model.secondCard().card.SetFocused(model.focusedCard == 1)
 	model.secondCard().card.SetAlwaysRenderCursor(false)
-}
-
-// rowKeyAt returns the key of the row at the given index, or "" when the index holds no row.
-func rowKeyAt(rows []card.Row, index int) string {
-	if index < 0 || index >= len(rows) {
-		return ""
-	}
-
-	return rows[index].Key
 }
 
 func (model *Model) mainCard() *listCard {
@@ -310,4 +286,28 @@ func (model *Model) rowTitle(file *audio.AudioFile) string {
 	}
 
 	return file.Title
+}
+
+// resolveCursorByKey resolves a cursor that must land on the row carrying cursorKey. An empty cursorKey deselects.
+func resolveCursorByKey(cursorKey string, rows []card.Row) int {
+	if cursorKey == "" {
+		return -1
+	}
+
+	for index, row := range rows {
+		if row.Key == cursorKey {
+			return index
+		}
+	}
+
+	return -1
+}
+
+// rowKeyAt returns the key of the row at the given index, or "" when the index holds no row.
+func rowKeyAt(rows []card.Row, index int) string {
+	if index < 0 || index >= len(rows) {
+		return ""
+	}
+
+	return rows[index].Key
 }

@@ -12,6 +12,7 @@ import (
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/librarystats"
 	"wired/internal/app/components/notification"
+	"wired/internal/app/components/playlist"
 	"wired/internal/app/components/whichkey"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
@@ -56,6 +57,7 @@ type UIModel struct {
 	// Components models.
 	initializationModel *initializing.Model
 	libraryModel        *library.Model
+	playlistModel       *playlist.Model
 	libraryStatsModel   *librarystats.Model
 	whichkeyModel       *whichkey.Model
 	notificationModel   *notification.Model
@@ -82,6 +84,7 @@ func New(
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),
+		playlistModel:       playlist.New(defaultKeyMap),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
