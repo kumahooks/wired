@@ -54,6 +54,40 @@ func (model *Model) Catalog() *audio.Catalog {
 	return model.catalog
 }
 
+// SelectedTrackPath returns the file path under the second card's cursor.
+func (model *Model) SelectedTrackPath() (string, bool) {
+	secondCard := model.secondCard()
+	if model.focusedCard != 1 || secondCard.cursor < 0 || secondCard.cursor >= len(secondCard.rows) {
+		return "", false
+	}
+
+	row := secondCard.rows[secondCard.cursor]
+	if model.mode == artistList && row.Indent == 0 {
+		return "", false
+	}
+
+	return row.Key, true
+}
+
+// SelectedAlbumKey returns the album key under the cursor.
+func (model *Model) SelectedAlbumKey() (string, bool) {
+	secondCard := model.secondCard()
+	if model.mode == artistList {
+		if model.focusedCard != 1 || secondCard.cursor < 0 || secondCard.cursor >= len(secondCard.rows) {
+			return "", false
+		}
+
+		return model.albumKeyAtRow()
+	}
+
+	mainCard := model.mainCard()
+	if mainCard.cursor < 0 || mainCard.cursor >= len(mainCard.rows) {
+		return "", false
+	}
+
+	return mainCard.rows[mainCard.cursor].Key, true
+}
+
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
@@ -153,7 +187,7 @@ func (model *Model) buildSecondCardRows() []card.Row {
 
 		rows := make([]card.Row, 0, len(albumEntry.Files))
 		for _, file := range albumEntry.Files {
-			rows = append(rows, card.Row{Text: model.rowTitle(file), Key: file.Path})
+			rows = append(rows, card.Row{Text: audio.TrackTitle(file), Key: file.Path})
 		}
 
 		return rows
@@ -183,7 +217,7 @@ func (model *Model) buildSecondCardRows() []card.Row {
 
 		// an expanded album renders its files inline, one indented row per file.
 		for _, file := range albumEntry.Files {
-			rows = append(rows, card.Row{Text: model.rowTitle(file), Key: file.Path, Indent: 1})
+			rows = append(rows, card.Row{Text: audio.TrackTitle(file), Key: file.Path, Indent: 1})
 		}
 	}
 
@@ -277,15 +311,6 @@ func (model *Model) findArtist(artistKey string) *audio.ArtistEntry {
 	}
 
 	return nil
-}
-
-// rowTitle returns the file's display title, falling back to its path when the title metatag is empty.
-func (model *Model) rowTitle(file *audio.AudioFile) string {
-	if file.Title == "" {
-		return file.Path
-	}
-
-	return file.Title
 }
 
 // resolveCursorByKey resolves a cursor that must land on the row carrying cursorKey. An empty cursorKey deselects.

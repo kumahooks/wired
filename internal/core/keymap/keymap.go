@@ -11,6 +11,9 @@ import (
 
 type ActionsKeyMap struct {
 	ReloadConfig key.Binding
+	EnqueueTrack key.Binding
+	EnqueueAlbum key.Binding
+	PopTrack     key.Binding
 }
 
 type KeyMap struct {
@@ -53,9 +56,12 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	viewPlaylistKeys := canonicalTeaKeyNames(bindings.ViewPlaylist)
 	viewLibraryStatsKeys := canonicalTeaKeyNames(bindings.ViewLibraryStats)
 
-	// Action keybinds.
+	// Action keybinds (triggered through the whichkey flow).
 	openActionsKeys := canonicalTeaKeyNames(bindings.OpenActions)
 	reloadConfigKeys := canonicalTeaKeyNames(bindings.Actions.ReloadConfig)
+	enqueueTrackKeys := canonicalTeaKeyNames(bindings.Actions.EnqueueTrack)
+	enqueueAlbumKeys := canonicalTeaKeyNames(bindings.Actions.EnqueueAlbum)
+	popTrackKeys := canonicalTeaKeyNames(bindings.Actions.PopTrack)
 
 	if len(bindings.MoveLeft) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] move_left must have at least one binding")
@@ -106,6 +112,15 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.Actions.ReloadConfig) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] reload_config must have at least one binding")
 	}
+	if len(bindings.Actions.EnqueueTrack) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] enqueue_track must have at least one binding")
+	}
+	if len(bindings.Actions.EnqueueAlbum) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] enqueue_album must have at least one binding")
+	}
+	if len(bindings.Actions.PopTrack) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] pop_track must have at least one binding")
+	}
 
 	generalKeys := [][]string{
 		moveLeftKeys,
@@ -128,6 +143,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	}
 	actionKeys := [][]string{
 		reloadConfigKeys,
+		enqueueTrackKeys,
+		enqueueAlbumKeys,
+		popTrackKeys,
 	}
 
 	if err := rejectDuplicateKeys(generalKeys); err != nil {
@@ -157,6 +175,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 
 		Actions: ActionsKeyMap{
 			ReloadConfig: newBinding(reloadConfigKeys, "reload config"),
+			EnqueueTrack: newBinding(enqueueTrackKeys, "enqueue the selected track"),
+			EnqueueAlbum: newBinding(enqueueAlbumKeys, "enqueue the selected album"),
+			PopTrack:     newBinding(popTrackKeys, "pop the track under the cursor"),
 		},
 	}, nil
 }

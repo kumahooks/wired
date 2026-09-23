@@ -28,6 +28,15 @@ type AudioFile struct {
 	SizeBytes  int64
 }
 
+// TrackTitle returns the file's display title, falling back to its path when the title metatag is empty.
+func TrackTitle(file *AudioFile) string {
+	if file.Title == "" {
+		return file.Path
+	}
+
+	return file.Title
+}
+
 // Library holds every known audio file, indexed by their path.
 type Library struct {
 	File map[string]*AudioFile // all files are loaded in a map keyed by their full filepath.

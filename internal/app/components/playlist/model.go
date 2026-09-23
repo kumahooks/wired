@@ -31,22 +31,55 @@ func New(defaultKeyMap keymap.KeyMap) *Model {
 }
 
 // Push appends a track to the end of the playlist queue.
-func (model *Model) Push(audioFile audio.AudioFile, libraryIndex int) {
-	model.playlistQueue = append(model.playlistQueue, trackEntry{indexInLibrary: libraryIndex, audioFile: audioFile})
-	model.rebuildCard()
+func (model *Model) Push(audioFile audio.AudioFile) bool {
+	accepted, _ := model.PushBatch([]audio.AudioFile{audioFile})
+
+	return accepted == 1
 }
 
-// Pop removes and returns the track at the head of the queue. An empty queue returns false and leaves the model untouched.
-func (model *Model) Pop() (trackEntry, bool) {
-	if len(model.playlistQueue) == 0 {
-		return trackEntry{}, false
+// PushBatch appends every track to the end of the playlist queue.
+func (model *Model) PushBatch(audioFiles []audio.AudioFile) (accepted int, rejected int) {
+	queuedPaths := make(map[string]bool, len(model.playlistQueue))
+	for _, trackEntry := range model.playlistQueue {
+		queuedPaths[trackEntry.audioFile.Path] = true
 	}
 
-	firstElement := model.playlistQueue[0]
-	model.playlistQueue = model.playlistQueue[1:]
+	for _, audioFile := range audioFiles {
+		if queuedPaths[audioFile.Path] {
+			rejected++
+			continue
+		}
 
+		queuedPaths[audioFile.Path] = true
+		model.playlistQueue = append(model.playlistQueue, trackEntry{audioFile: audioFile})
+		accepted++
+	}
+
+	if accepted > 0 {
+		model.rebuildCard()
+	}
+
+	return accepted, rejected
+}
+
+// PopUnderCursor pops the track under the queue card's cursor from the queue and returns its audio file.
+func (model *Model) PopUnderCursor() (audio.AudioFile, bool) {
+	playlistCard := &model.playlistCard
+	if playlistCard.cursor < 0 || playlistCard.cursor >= len(model.playlistQueue) {
+		return audio.AudioFile{}, false
+	}
+
+	poppedTrack := model.playlistQueue[playlistCard.cursor]
+	model.playlistQueue = append(
+		model.playlistQueue[:playlistCard.cursor],
+		model.playlistQueue[playlistCard.cursor+1:]...,
+	)
+
+	playlistCard.cursor = min(playlistCard.cursor, len(model.playlistQueue)-1)
+	playlistCard.cursorKey = rowKeyAt(model.buildRows(), playlistCard.cursor)
 	model.rebuildCard()
-	return firstElement, true
+
+	return poppedTrack.audioFile, true
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
@@ -93,6 +126,7 @@ func (model *Model) rebuildCard() {
 	playlistCard.card.SetFocusedRow(playlistCard.cursor)
 	playlistCard.card.SetFocused(true)
 	playlistCard.card.SetAlwaysRenderCursor(true)
+	playlistCard.card.SetEmptyText(emptyQueueHint)
 	playlistCard.card.SetBottomTexts([]string{queueLabel(len(model.playlistQueue))}, card.RightToLeft)
 }
 
@@ -100,7 +134,7 @@ func (model *Model) rebuildCard() {
 func (model *Model) buildRows() []card.Row {
 	rows := make([]card.Row, 0, len(model.playlistQueue))
 	for _, trackEntry := range model.playlistQueue {
-		rows = append(rows, card.Row{Text: rowTitle(trackEntry.audioFile), Key: trackEntry.audioFile.Path})
+		rows = append(rows, card.Row{Text: audio.TrackTitle(&trackEntry.audioFile), Key: trackEntry.audioFile.Path})
 	}
 
 	return rows
@@ -133,13 +167,4 @@ func rowKeyAt(rows []card.Row, index int) string {
 // queueLabel returns the queue card's bottom border label carrying the queued track count.
 func queueLabel(trackCount int) string {
 	return "queue · " + strconv.Itoa(trackCount) + " tracks"
-}
-
-// rowTitle returns the track's display title, falling back to its path when the title metatag is empty.
-func rowTitle(file audio.AudioFile) string {
-	if file.Title == "" {
-		return file.Path
-	}
-
-	return file.Title
 }

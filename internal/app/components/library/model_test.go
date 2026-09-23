@@ -14,7 +14,7 @@ import (
 )
 
 // testFiles is a small deterministic library fixture: two artists, two albums each, two files per album. One file has
-// an empty title to exercise the path fallback in rowTitle.
+// an empty title to exercise the path fallback in TrackTitle.
 func testFiles() map[string]*audio.AudioFile {
 	files := map[string]*audio.AudioFile{}
 	artists := []string{"artist a", "artist b"}
@@ -230,16 +230,14 @@ func TestChangeCardModeResetsSecondCardAndLabels(t *testing.T) {
 	assert.Equal(t, 0, model.mainCard().cursor)
 }
 
-func TestRowTitleFallsBackToPath(t *testing.T) {
+func TestTrackTitleFallsBackToPath(t *testing.T) {
 	t.Parallel()
 
-	model := newPopulatedTestModel(t)
-
 	titledFile := &audio.AudioFile{Path: "/music/a.flac", Title: "a song"}
-	assert.Equal(t, "a song", model.rowTitle(titledFile))
+	assert.Equal(t, "a song", audio.TrackTitle(titledFile))
 
 	untitledFile := &audio.AudioFile{Path: "/music/b.flac"}
-	assert.Equal(t, "/music/b.flac", model.rowTitle(untitledFile))
+	assert.Equal(t, "/music/b.flac", audio.TrackTitle(untitledFile))
 }
 
 func TestFindAlbumAndFindArtistUnknownKeysReturnNil(t *testing.T) {

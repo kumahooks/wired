@@ -47,6 +47,9 @@ func Defaults() Config {
 			OpenActions: []string{"space"},
 			Actions: ActionsMapping{
 				ReloadConfig: []string{"R"},
+				EnqueueTrack: []string{"p"},
+				EnqueueAlbum: []string{"P"},
+				PopTrack:     []string{"x"},
 			},
 		},
 	}

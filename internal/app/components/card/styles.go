@@ -21,6 +21,8 @@ type Style struct {
 
 	rowNormal  lipgloss.Style // renders an unfocused, ordinary row.
 	rowFocused lipgloss.Style // renders the row the cursor is on.
+
+	emptyText lipgloss.Style // renders the muted hint shown when the card holds no rows.
 }
 
 func newStyle(resolvedTheme theme.Theme) Style {
@@ -39,6 +41,9 @@ func newStyle(resolvedTheme theme.Theme) Style {
 			Foreground(resolvedTheme.TextStrong).
 			Background(resolvedTheme.AccentInteractive).
 			Bold(true),
+
+		// the hint a card shows when it holds no rows.
+		emptyText: lipgloss.NewStyle().Foreground(resolvedTheme.TextMuted).Italic(true),
 	}
 }
 

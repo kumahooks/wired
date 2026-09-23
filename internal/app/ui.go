@@ -133,11 +133,14 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 		bindings = append(
 			bindings,
 			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
+			action.Binding{Keys: model.keyMap.Actions.EnqueueTrack, Action: action.EnqueueTrackAction{}},
+			action.Binding{Keys: model.keyMap.Actions.EnqueueAlbum, Action: action.EnqueueAlbumAction{}},
 		)
 	case uiPlaylist:
 		bindings = append(
 			bindings,
 			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
+			action.Binding{Keys: model.keyMap.Actions.PopTrack, Action: action.PopTrackAction{}},
 		)
 	case uiLibraryStats:
 		bindings = append(

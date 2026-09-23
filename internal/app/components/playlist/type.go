@@ -15,8 +15,7 @@ type listCard struct {
 }
 
 type trackEntry struct {
-	indexInLibrary int
-	audioFile      audio.AudioFile
+	audioFile audio.AudioFile
 }
 
 type Model struct {

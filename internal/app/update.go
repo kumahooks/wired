@@ -114,6 +114,10 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(model.libraryModel.HandleMessage(message))
 	}
 
+	if model.state == uiPlaylist {
+		return model.handleComponentAction(model.playlistModel.HandleMessage(message))
+	}
+
 	if model.state == uiLibraryStats {
 		return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
 	}
@@ -124,7 +128,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 // handleComponentAction dispatches an action returned by a component.
 func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	switch act := act.(type) {
-	// Librarystats screen actions
+	// Librarystats screen actions.
 	case action.DiscoverLibraryFullAction:
 		model.cancelCurrentLibraryDiscovery()
 
@@ -156,7 +160,7 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 			true,
 		)
 
-	// Initialization screen actions
+	// Initialization screen actions.
 	case action.ReloadConfigFromInitAction:
 		model.cancelCurrentLibraryDiscovery()
 
@@ -174,7 +178,7 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		model.setState(uiPlaylist)
 		return nil
 
-	// UI movement actions
+	// UI movement actions.
 	case action.OpenLibraryAction:
 		model.setState(uiLibrary)
 		return nil
@@ -185,7 +189,29 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		model.setState(uiLibraryStats)
 		return nil
 
-	// Whichkey specific actions
+	// Playlist enqueue and pop actions.
+	case action.EnqueueTrackAction:
+		filePath, isTrackSelected := model.libraryModel.SelectedTrackPath()
+		if !isTrackSelected {
+			model.PushNotification("there is no track under the cursor w_w")
+
+			return nil
+		}
+
+		return model.handleEnqueueTrackAction(filePath)
+	case action.EnqueueAlbumAction:
+		albumKey, isAlbumSelected := model.libraryModel.SelectedAlbumKey()
+		if !isAlbumSelected {
+			model.PushNotification("there is no album under the cursor w_w")
+
+			return nil
+		}
+
+		return model.handleEnqueueAlbumAction(albumKey)
+	case action.PopTrackAction:
+		return model.handlePopTrackAction()
+
+	// Whichkey specific actions.
 	case action.ReloadConfigAction:
 		model.cancelCurrentLibraryDiscovery()
 
@@ -196,7 +222,7 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 
 		return configLoadCommand(configLoadOriginUser)
 
-	// Miscellaneous
+	// Miscellaneous stuff.
 	case nil, action.NoAction:
 		return nil
 	case action.QuitAction:

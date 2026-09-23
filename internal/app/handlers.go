@@ -108,6 +108,7 @@ func (model *UIModel) applyThemeToComponents() {
 	model.initializationModel.ApplyTheme(model.theme)
 	model.libraryStatsModel.ApplyTheme(model.theme)
 	model.libraryModel.ApplyTheme(model.theme)
+	model.playlistModel.ApplyTheme(model.theme)
 	model.whichkeyModel.ApplyTheme(model.theme)
 	model.notificationModel.ApplyTheme(model.theme)
 	model.dialogModel.ApplyTheme(model.theme)
@@ -141,6 +142,7 @@ func (model *UIModel) applyKeyMapToComponents() {
 	model.initializationModel.ApplyKeyMap(model.keyMap)
 	model.libraryStatsModel.ApplyKeyMap(model.keyMap)
 	model.libraryModel.ApplyKeyMap(model.keyMap)
+	model.playlistModel.ApplyKeyMap(model.keyMap)
 	model.dialogModel.ApplyKeyMap(model.keyMap)
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
 	model.whichkeyModel.ApplyCloseKeybinding(model.keyMap.GoBack)
@@ -309,6 +311,89 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 	model.PushNotification(
 		fmt.Sprintf("%d files have been discovered and parsed successfully", message.parsedCount),
 	)
+
+	return nil
+}
+
+// handleEnqueueTrackAction appends the track at the given path to the playlist queue.
+func (model *UIModel) handleEnqueueTrackAction(filePath string) tea.Cmd {
+	audioFile, isKnownTrack := model.library.File[filePath]
+	if !isKnownTrack {
+		model.PushNotification("the track under the cursor is not in the library w_w")
+
+		return nil
+	}
+
+	copiedAudioFile := *audioFile
+	if !model.playlistModel.Push(copiedAudioFile) {
+		model.PushNotification(fmt.Sprintf("%s is already in the queue", audio.TrackTitle(audioFile)))
+
+		return nil
+	}
+
+	model.PushNotification(fmt.Sprintf("queued %s", audio.TrackTitle(audioFile)))
+
+	return nil
+}
+
+// handleEnqueueAlbumAction appends every track of the album addressed by the given key to the playlist queue.
+func (model *UIModel) handleEnqueueAlbumAction(albumKey string) tea.Cmd {
+	albumEntry := model.findCatalogAlbum(albumKey)
+	if albumEntry == nil {
+		model.PushNotification("the album under the cursor is not in the library w_w")
+
+		return nil
+	}
+
+	if len(albumEntry.Files) == 0 {
+		model.PushNotification(fmt.Sprintf("%s has no tracks to queue", albumEntry.Name))
+
+		return nil
+	}
+
+	audioFiles := make([]audio.AudioFile, 0, len(albumEntry.Files))
+	for _, audioFile := range albumEntry.Files {
+		audioFiles = append(audioFiles, *audioFile)
+	}
+
+	accepted, rejected := model.playlistModel.PushBatch(audioFiles)
+	switch {
+	case accepted == 0:
+		model.PushNotification(fmt.Sprintf("every track from %s is already in the queue", albumEntry.Name))
+	case rejected > 0:
+		model.PushNotification(
+			fmt.Sprintf("queued %d tracks from %s, %d were already in the queue", accepted, albumEntry.Name, rejected),
+		)
+	default:
+		model.PushNotification(
+			fmt.Sprintf("queued %d tracks from %s", accepted, albumEntry.Name),
+		)
+	}
+
+	return nil
+}
+
+// handlePopTrackAction pops the track under the playlist queue's cursor from the queue.
+func (model *UIModel) handlePopTrackAction() tea.Cmd {
+	poppedAudioFile, wasPopped := model.playlistModel.PopUnderCursor()
+	if !wasPopped {
+		return nil
+	}
+
+	model.PushNotification(fmt.Sprintf("popped %s", audio.TrackTitle(&poppedAudioFile)))
+
+	return nil
+}
+
+// findCatalogAlbum returns the catalog's album entry with the given key, or nil.
+// TODO: this is O(n), in case this doesn't scale well, it's better to design this either against a map or use the fact
+// the albums are sorted by name and do a binary search.
+func (model *UIModel) findCatalogAlbum(albumKey string) *audio.AlbumEntry {
+	for _, albumEntry := range model.libraryModel.Catalog().Albums {
+		if albumEntry.Key == albumKey {
+			return albumEntry
+		}
+	}
 
 	return nil
 }

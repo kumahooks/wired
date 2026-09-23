@@ -12,6 +12,7 @@ type Model struct {
 	focusedRow           int                        // the highlighted row index.
 	alwaysRenderCursor   bool                       // whether the cursor's row highlight renders while the card is unfocused.
 	rows                 []Row                      // the card's inner content, in render order.
+	emptyText            string                     // the muted hint rendered inside the card when rows is empty.
 	bottomTexts          []string                   // the texts embedded in the bottom border, in render order.
 	bottomTextsDirection BottomBorderTextsDirection // which corner the bottom border's texts fill from.
 	scrollOffset         int                        // the first row index rendered when the rows overflow the card's inner height.
@@ -36,6 +37,11 @@ func (model *Model) SetBottomTexts(texts []string, direction BottomBorderTextsDi
 // SetRows stores the card's inner content, in render order.
 func (model *Model) SetRows(rows []Row) {
 	model.rows = append([]Row(nil), rows...)
+}
+
+// SetEmptyText stores the muted hint rendered inside the card when it holds no rows.
+func (model *Model) SetEmptyText(text string) {
+	model.emptyText = text
 }
 
 // SetFocusedRow stores the highlighted row index.

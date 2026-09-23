@@ -43,6 +43,9 @@ type ThemeConfig struct {
 
 type ActionsMapping struct {
 	ReloadConfig []string `toml:"reload_config"`
+	EnqueueTrack []string `toml:"enqueue_track"`
+	EnqueueAlbum []string `toml:"enqueue_album"`
+	PopTrack     []string `toml:"pop_track"`
 }
 
 type KeybindMapping struct {
@@ -158,12 +161,16 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
 	nonEmptyArray("keybinds.change_mode", config.Keybinds.ChangeMode)
 
+	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
+	nonEmptyArray("keybinds.actions.enqueue_track", config.Keybinds.Actions.EnqueueTrack)
+	nonEmptyArray("keybinds.actions.enqueue_album", config.Keybinds.Actions.EnqueueAlbum)
+	nonEmptyArray("keybinds.actions.pop_track", config.Keybinds.Actions.PopTrack)
+
 	nonEmptyArray("keybinds.view_library", config.Keybinds.ViewLibrary)
 	nonEmptyArray("keybinds.view_playlist", config.Keybinds.ViewPlaylist)
 	nonEmptyArray("keybinds.view_library_stats", config.Keybinds.ViewLibraryStats)
 
 	nonEmptyArray("keybinds.open_actions", config.Keybinds.OpenActions)
-	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
 
 	hexColor("theme.surface", config.Theme.Surface)
 	hexColor("theme.surface_alt", config.Theme.SurfaceAlt)

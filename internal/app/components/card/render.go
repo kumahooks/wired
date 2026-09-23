@@ -18,7 +18,7 @@ func (model *Model) Render(width int, height int) string {
 		Width(width - borderWidth).
 		Height(height - borderHeight).
 		AlignVertical(lipgloss.Top).
-		Render(model.renderRows(width, height-borderHeight))
+		Render(model.renderContent(width, height-borderHeight))
 
 	if model.focused {
 		return model.style.cardFocused.Border(cardBorder).Render(content)
@@ -89,7 +89,20 @@ func renderBottomTexts(texts []string) []string {
 	return renderedTexts
 }
 
-// renderRows draws the card's inner content, one line per row, within a render window of the given inner height.
+// renderContent draws the card's inner content: either its rows, or the empty-text hint when the card holds no rows.
+func (model *Model) renderContent(width int, innerHeight int) string {
+	if len(model.rows) == 0 {
+		if model.emptyText == "" {
+			return ""
+		}
+
+		return model.style.emptyText.Render(ansi.Wordwrap(model.emptyText, max(width-borderWidth, 0), " "))
+	}
+
+	return model.renderRows(width, innerHeight)
+}
+
+// renderRows draws the card's row lines, one per row, within a render window of the given inner height.
 func (model *Model) renderRows(width int, innerHeight int) string {
 	if len(model.rows) == 0 || innerHeight <= 0 {
 		return ""

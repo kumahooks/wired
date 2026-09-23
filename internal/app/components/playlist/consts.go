@@ -24,4 +24,7 @@ const (
 
 	// the fallback message rendered on tiny windows.
 	smallWindowText = "the window is too small to render the playlist."
+
+	// the hint rendered inside the queue card when the queue holds no tracks.
+	emptyQueueHint = "the queue is empty. enqueue tracks from the library."
 )
