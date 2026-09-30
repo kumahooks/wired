@@ -424,10 +424,10 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 
 	if message.isPaused {
 		model.PushNotification(fmt.Sprintf("paused %s", message.trackTitle))
-		return nil
+	} else {
+		model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
 	}
 
-	model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
 	return nil
 }
 

@@ -20,6 +20,9 @@ Completely unorganized and without a deep thought behind.
 	- [ ] Introduce complex tag visualization in wiretag (to view cover art etc).
 	- [ ] Playing system with playlist, queue, stats, etc.
 - [ ] Revisit the idea of using SQLite instead of JSON for the cache.
+- [ ] Playback: formats without a pure-Go decoder (m4a, aac, opus, wma, alac, ape, etc.) are rejected with a notification. Long term, bind libmpv for full codec coverage and an established playback engine.
+- [ ] Playback: gapless queue transitions (preloaded next track streamed in the same audio buffer).
+- [ ] Playback: spectrum/waveform visualizer from a tap streamer in the beep chain, or from libmpv once bound.
 - [ ] Last.fm scrobbling.
 - [ ] Radio integration.
 - [ ] Metatag editing

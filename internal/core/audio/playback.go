@@ -1,138 +1,86 @@
 package audio
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/sys/unix"
+	"github.com/gopxl/beep/v2"
+	"github.com/gopxl/beep/v2/speaker"
 )
 
-// Player drives audio playback through an external mpv process over its JSON IPC protocol.
-// TODO: this is actually not an ideal solution... as per mpv own words:
-// "This is not intended to be a secure network protocol. ... the run command ... can run arbitrary system commands."
-// it's fine for now, but maybe CGo bindings for something like the Bass library is a better approach eventually for playback.
+// Player drives the beep engine. The speaker plays the track the player holds (trackStream) under a pause switch (ctrl),
+// and silence fills the gaps whenever nothing plays.
 type Player struct {
-	ipcConnection  *os.File         // the app's end of the pipe to mpv.
-	process        *exec.Cmd        // the spawned mpv process.
-	commandChannel chan playRequest // where Play hands its requests over to the ipc goroutine.
+	speakerSampleRate beep.SampleRate     // the rate the speaker was initialized with.
+	ctrl              *beep.Ctrl          // the pause switch over the playing track, wired once when the speaker starts.
+	source            *trackStream        // holds the playing track.
+	ended             chan *trackPipeline // tracks that ran out report through it.
+	drainDone         chan struct{}       // closes when the ended drain goroutine has stopped.
+	cancelContext     context.Context     // derives from the orchestrator context.
+	cancelFunction    context.CancelFunc  // cancels cancelContext.
 
-	playedPath string // the track mpv is believed to have loaded.
+	playedPath string // the track believed to be loaded.
 	isPaused   bool   // whether that track is believed to be paused.
+	mutex      sync.Mutex
 
-	isToggleInFlight atomic.Bool        // makes a second Play while one is still running fail with ErrBusy.
-	closeOnce        sync.Once          // makes Close safe to call twice.
-	cancelFunction   context.CancelFunc // stops the ipc loop and with it mpv.
-	terminated       chan struct{}      // closes when the ipc loop is done tidying up.
+	suspendMutex sync.Mutex // guards suspended and the speaker suspend/resume calls.
+	isSuspended  bool       // true when speaker.Suspend() has been called.
 
-	// why the connection died, if it did.
+	hasSpeakerStarted bool          // true once this player ran speaker.Play.
+	isToggleInFlight  atomic.Bool   // makes a second Play while one is still running fail with ErrBusy.
+	closeOnce         sync.Once     // makes Close safe to call twice.
+	terminated        chan struct{} // closes when Close has detached the source from the speaker.
+
+	// why the engine died, if it did.
 	terminatedErrMu sync.Mutex
 	terminatedErr   error
-}
-
-// playRequest asks the ipc goroutine to play or pause a track.
-type playRequest struct {
-	filePath      string
-	resultChannel chan playResult
-}
-
-// playResult tells the caller whether the track ended up paused.
-type playResult struct {
-	isPaused bool
-	err      error
-}
-
-// ipcRequest is one command line on its way to mpv.
-type ipcRequest struct {
-	Command   []string `json:"command"`
-	RequestID int64    `json:"request_id,omitempty"`
-}
-
-// ipcMessage is any line coming back from the IPC socket.
-type ipcMessage struct {
-	Event     string `json:"event"`
-	RequestID int64  `json:"request_id"`
-	Error     string `json:"error"`
-	Reason    string `json:"reason"`
 }
 
 // ErrBusy is returned by Play when another play or pause call is still in flight.
 var ErrBusy = errors.New("another play or pause call is in flight")
 
-// errTransport marks an error as the connection itself being broken, not just a failed command.
-var errTransport = errors.New("ipc transport failure")
+// startPlayerMutex serializes speaker.Init across StartPlayer calls.
+var startPlayerMutex sync.Mutex
 
-// lookupMpv finds the mpv binary.
-var lookupMpv = func() (string, error) {
-	return exec.LookPath("mpv")
-}
-
-// StartPlayer finds mpv, spawns it with the child end of a socketpair handed over as its IPC fd, and starts the loop
-// that talks to it. Any setup failure yields a dead player instead of a nil one.
+// StartPlayer initializes the speaker and starts it playing silence behind a closed pause switch.
 func StartPlayer(parent context.Context) *Player {
-	mpvPath, err := lookupMpv()
-	if err != nil {
-		return terminatedPlayer(fmt.Errorf("[audio:StartPlayer] mpv binary not found: %w", err))
-	}
+	cancelContext, cancelFunction := context.WithCancel(parent)
 
-	socketpairFDs, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC|unix.SOCK_NONBLOCK, 0)
-	if err != nil {
-		return terminatedPlayer(fmt.Errorf("[audio:StartPlayer] create socketpair: %w", err))
-	}
+	startPlayerMutex.Lock()
+	defer startPlayerMutex.Unlock()
 
-	ipcConnection := os.NewFile(uintptr(socketpairFDs[0]), "mpv-ipc-parent")
-	childEnd := os.NewFile(uintptr(socketpairFDs[1]), "mpv-ipc-child")
-
-	if err = unix.SetNonblock(socketpairFDs[1], false); err != nil {
-		_ = childEnd.Close()
-		_ = ipcConnection.Close()
-
-		return terminatedPlayer(fmt.Errorf("[audio:StartPlayer] set child fd blocking: %w", err))
-	}
-
-	playerContext, cancelFunction := context.WithCancel(parent)
-
-	process := exec.CommandContext(
-		playerContext,
-		mpvPath,
-		"--no-config",
-		"--no-video",
-		"--no-terminal",
-		"--idle=yes",
-		"--load-scripts=no",
-		"--ytdl=no",
-		"--access-references=no",
-		"--autoload-files=no",
-		"--input-ipc-client=fd://3",
-	)
-	process.ExtraFiles = []*os.File{childEnd}
-
-	if err = process.Start(); err != nil {
+	outputSampleRate := beep.SampleRate(speakerSampleRate)
+	outputSampleBufferSize := outputSampleRate.N(speakerBufferMs * time.Millisecond)
+	if err := speaker.Init(outputSampleRate, outputSampleBufferSize); err != nil {
 		cancelFunction()
-
-		_ = childEnd.Close()
-		_ = ipcConnection.Close()
-
-		return terminatedPlayer(fmt.Errorf("[audio:StartPlayer] spawn mpv: %w", err))
+		return terminatedPlayer(fmt.Errorf("[audio:StartPlayer] init speaker: %w", err))
 	}
 
-	_ = childEnd.Close()
+	if suspendErr := speaker.Suspend(); suspendErr != nil {
+		cancelFunction()
+		return terminatedPlayer(fmt.Errorf("[audio:StartPlayer] open audio output: %w", suspendErr))
+	}
 
 	player := &Player{
-		ipcConnection:  ipcConnection,
-		process:        process,
-		commandChannel: make(chan playRequest, playerCommandBuffer),
-		cancelFunction: cancelFunction,
-		terminated:     make(chan struct{}),
+		speakerSampleRate: outputSampleRate,
+		ended:             make(chan *trackPipeline, 1),
+		drainDone:         make(chan struct{}),
+		cancelContext:     cancelContext,
+		cancelFunction:    cancelFunction,
+		terminated:        make(chan struct{}),
+		isSuspended:       true,
+		hasSpeakerStarted: true,
 	}
-	go player.runIpcLoop(playerContext, ipcConnection)
+	player.source = newTrackStream(player.ended)
+	player.ctrl = &beep.Ctrl{Streamer: player.source}
+
+	go player.drainEnded()
+
+	speaker.Play(player.ctrl)
 
 	return player
 }
@@ -155,28 +103,48 @@ func (player *Player) Err() error {
 	}
 }
 
-// Close stops the ipc loop and waits a moment for it to shutdown.
+// Close stops the speaker, drops the playing track, and shuts the ended channel, waiting for the drain.
 func (player *Player) Close() {
 	player.closeOnce.Do(func() {
 		if player.cancelFunction != nil {
 			player.cancelFunction()
 		}
+
+		if player.ctrl != nil {
+			speaker.Lock()
+			player.ctrl.Streamer = nil
+			speaker.Unlock()
+		}
+
+		if player.source != nil {
+			if pipeline := player.source.swap(nil); pipeline != nil {
+				_ = pipeline.decoder.Close()
+			}
+		}
+
+		if player.ctrl != nil {
+			player.suspendSpeaker()
+		}
+
+		if player.ended != nil {
+			close(player.ended)
+		}
+
+		if player.drainDone != nil {
+			<-player.drainDone
+		}
+
+		if player.terminated != nil {
+			select {
+			case <-player.terminated:
+			default:
+				close(player.terminated)
+			}
+		}
 	})
-
-	if player.terminated == nil {
-		return
-	}
-
-	waitTimer := time.NewTimer(closeProcessTimeout)
-	defer waitTimer.Stop()
-
-	select {
-	case <-player.terminated:
-	case <-waitTimer.C:
-	}
 }
 
-// Play starts playing the track at filePath. Playing the already loaded track toggles its pause instead.
+// Play starts playing the track at filePath. Playing the currently held track toggles its pause instead.
 func (player *Player) Play(filePath string) (isPaused bool, err error) {
 	if !player.isToggleInFlight.CompareAndSwap(false, true) {
 		return false, fmt.Errorf("[audio:Play] %w", ErrBusy)
@@ -184,38 +152,135 @@ func (player *Player) Play(filePath string) (isPaused bool, err error) {
 
 	defer player.isToggleInFlight.Store(false)
 
+	if player.terminated == nil {
+		return false, fmt.Errorf("[audio:Play] player is not initialized")
+	}
+
 	select {
 	case <-player.terminated:
 		return false, player.closingError("[audio:Play]")
 	default:
 	}
 
-	if player.commandChannel == nil {
-		return false, fmt.Errorf("[audio:Play] player is not initialized")
+	player.mutex.Lock()
+	sameTrack := filePath != "" && filePath == player.playedPath && player.source.loaded()
+	player.mutex.Unlock()
+
+	if sameTrack {
+		return player.togglePause()
 	}
 
-	request := playRequest{filePath: filePath, resultChannel: make(chan playResult, 1)}
-
-	select {
-	case player.commandChannel <- request:
-	case <-player.terminated:
-		return false, player.closingError("[audio:Play]")
-	}
-
-	waitTimer := time.NewTimer(commandWaitTimeout)
-	defer waitTimer.Stop()
-
-	select {
-	case result := <-request.resultChannel:
-		return result.isPaused, result.err
-	case <-player.terminated:
-		return false, player.closingError("[audio:Play]")
-	case <-waitTimer.C:
-		return false, fmt.Errorf("[audio:Play] command did not complete within %s", commandWaitTimeout)
-	}
+	return player.loadTrack(filePath)
 }
 
-// terminatedCause reads the death reason.
+// drainEnded closes the decoder of every naturally finished track, one at a time.
+func (player *Player) drainEnded() {
+	for pipeline := range player.ended {
+		_ = pipeline.decoder.Close()
+	}
+
+	close(player.drainDone)
+}
+
+// togglePause flips the pause switch of the held track.
+func (player *Player) togglePause() (isPaused bool, err error) {
+	player.mutex.Lock()
+	targetPause := !player.isPaused
+	player.isPaused = targetPause
+	player.mutex.Unlock()
+
+	speaker.Lock()
+	player.ctrl.Paused = targetPause
+	speaker.Unlock()
+
+	if targetPause {
+		player.suspendSpeaker()
+	} else {
+		player.resumeSpeaker()
+	}
+
+	return targetPause, nil
+}
+
+// loadTrack decodes the track and hands it to the speaker.
+func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
+	select {
+	case stale, ok := <-player.ended:
+		if ok {
+			_ = stale.decoder.Close()
+		}
+	default:
+	}
+
+	decoder, format, decodeErr := openDecoder(filePath)
+	if decodeErr != nil {
+		return false, fmt.Errorf("[audio:Play] open decoder: %w", decodeErr)
+	}
+
+	stream := beep.Resample(resampleQuality, format.SampleRate, player.speakerSampleRate, decoder)
+
+	speaker.Lock()
+	select {
+	case <-player.terminated:
+		speaker.Unlock()
+		_ = decoder.Close()
+
+		return false, player.closingError("[audio:Play]")
+	default:
+	}
+
+	replaced := player.source.swap(&trackPipeline{streamer: stream, decoder: decoder, filePath: filePath})
+
+	player.ctrl.Paused = false
+	speaker.Unlock()
+
+	player.mutex.Lock()
+	player.playedPath = filePath
+	player.isPaused = false
+	player.mutex.Unlock()
+
+	if replaced != nil {
+		_ = replaced.decoder.Close()
+	}
+
+	player.resumeSpeaker()
+
+	return false, nil
+}
+
+// suspendSpeaker suspends the audio callback goroutine.
+func (player *Player) suspendSpeaker() {
+	player.suspendMutex.Lock()
+	defer player.suspendMutex.Unlock()
+
+	if player.isSuspended || !player.hasSpeakerStarted {
+		return
+	}
+
+	if err := speaker.Suspend(); err != nil {
+		return
+	}
+
+	player.isSuspended = true
+}
+
+// resumeSpeaker wakes the audio callback up.
+func (player *Player) resumeSpeaker() {
+	player.suspendMutex.Lock()
+	defer player.suspendMutex.Unlock()
+
+	if !player.isSuspended || !player.hasSpeakerStarted {
+		return
+	}
+
+	if err := speaker.Resume(); err != nil {
+		return
+	}
+
+	player.isSuspended = false
+}
+
+// terminatedCause reads the player's death reason.
 func (player *Player) terminatedCause() error {
 	player.terminatedErrMu.Lock()
 	defer player.terminatedErrMu.Unlock()
@@ -223,7 +288,7 @@ func (player *Player) terminatedCause() error {
 	return player.terminatedErr
 }
 
-// setTerminatedErr stores the death reason.
+// setTerminatedErr stores the player's death reason.
 func (player *Player) setTerminatedErr(reason error) {
 	player.terminatedErrMu.Lock()
 	defer player.terminatedErrMu.Unlock()
@@ -240,277 +305,6 @@ func (player *Player) closingError(prefix string) error {
 	return fmt.Errorf("%s player is closed", prefix)
 }
 
-// runIpcLoop owns the mpv IPC connection and the lifecycle of the spawned process. A transport failure in a command is
-// fatal to the loop.
-func (player *Player) runIpcLoop(
-	playerContext context.Context,
-	ipcConnection *os.File,
-) {
-	defer func() {
-		if cause := player.terminatedCause(); cause == nil {
-			player.setTerminatedErr(context.Cause(playerContext))
-		}
-
-		if player.process != nil {
-			_ = player.process.Wait()
-		}
-
-		_ = ipcConnection.Close()
-
-		close(player.terminated)
-	}()
-
-	reader := bufio.NewReaderSize(ipcConnection, ipcReadBufferSize)
-	if probeErr := player.runStartupProbe(ipcConnection, reader); probeErr != nil {
-		player.setTerminatedErr(probeErr)
-		player.cancelFunction()
-
-		return
-	}
-
-	// The probe's reply carries request id 1, so the user commands count from 2.
-	nextRequestID := int64(1)
-
-	for {
-		select {
-		case <-playerContext.Done():
-			return
-		case request := <-player.commandChannel:
-			if fatalErr := player.runCommand(ipcConnection, reader, &nextRequestID, &request); fatalErr != nil {
-				player.setTerminatedErr(fatalErr)
-				player.cancelFunction()
-
-				return
-			}
-		}
-	}
-}
-
-// runCommand answers one queued play request, returning an error only when the connection is broken.
-func (player *Player) runCommand(
-	ipcConnection *os.File,
-	reader *bufio.Reader,
-	nextRequestID *int64,
-	request *playRequest,
-) error {
-	if request.filePath == player.playedPath {
-		if player.playedPath == "" {
-			request.resultChannel <- playResult{
-				err: fmt.Errorf("[audio:runCommand] no track path was provided"),
-			}
-
-			return nil
-		}
-
-		targetPause := !player.isPaused
-		if err := player.transact(
-			ipcConnection,
-			reader,
-			nextRequestID,
-			[]string{"set", "pause", pauseValue(targetPause)},
-		); err != nil {
-			if errors.Is(err, errTransport) {
-				return fmt.Errorf("[audio:runCommand] set pause: %w", err)
-			}
-
-			player.forgetLoadedTrack()
-
-			request.resultChannel <- playResult{err: fmt.Errorf("[audio:runCommand] set pause: %w", err)}
-
-			return nil
-		}
-
-		player.isPaused = targetPause
-		request.resultChannel <- playResult{isPaused: targetPause}
-
-		return nil
-	}
-
-	if err := player.transact(
-		ipcConnection, reader, nextRequestID,
-		[]string{"loadfile", request.filePath, "replace"},
-	); err != nil {
-		if errors.Is(err, errTransport) {
-			return fmt.Errorf("[audio:runCommand] load file: %w", err)
-		}
-
-		player.forgetLoadedTrack()
-
-		request.resultChannel <- playResult{err: fmt.Errorf("[audio:runCommand] load file: %w", err)}
-
-		return nil
-	}
-
-	if err := player.transact(
-		ipcConnection, reader, nextRequestID,
-		[]string{"set", "pause", "no"},
-	); err != nil {
-		if errors.Is(err, errTransport) {
-			return fmt.Errorf("[audio:runCommand] unpause: %w", err)
-		}
-
-		player.forgetLoadedTrack()
-
-		request.resultChannel <- playResult{err: fmt.Errorf("[audio:runCommand] unpause: %w", err)}
-
-		return nil
-	}
-
-	player.playedPath = request.filePath
-	player.isPaused = false
-
-	request.resultChannel <- playResult{}
-
-	return nil
-}
-
-// forgetLoadedTrack unlearns the cached track, so the next Play loads it fresh.
-func (player *Player) forgetLoadedTrack() {
-	player.playedPath = ""
-	player.isPaused = false
-}
-
-// observeEvent is the event side of the loadfile cache: end-file and idle mean the cached track is no longer playing,
-// so it is forgotten.
-func (player *Player) observeEvent(message ipcMessage) {
-	if message.Event != "end-file" && message.Event != "idle" {
-		return
-	}
-
-	if message.Event == "end-file" && message.Reason != "eof" {
-		return
-	}
-
-	player.forgetLoadedTrack()
-}
-
-// runStartupProbe sends an mpv-version request and waits for its reply, reading past any event lines mpv sent first.
-func (player *Player) runStartupProbe(ipcConnection *os.File, reader *bufio.Reader) error {
-	if err := ipcConnection.SetDeadline(time.Now().Add(startupProbeTimeout)); err != nil {
-		return fmt.Errorf("[audio:runStartupProbe] set deadline: %w", err)
-	}
-
-	if _, err := ipcConnection.Write(
-		[]byte(`{"command":["get_property","mpv-version"],"request_id":1}` + "\n"),
-	); err != nil {
-		return fmt.Errorf("[audio:runStartupProbe] write probe: %w", err)
-	}
-
-	for {
-		line, err := reader.ReadBytes('\n')
-		if err != nil {
-			return fmt.Errorf("[audio:runStartupProbe] read probe: %w", err)
-		}
-
-		var message ipcMessage
-		if err = json.Unmarshal(line, &message); err != nil {
-			continue
-		}
-
-		if message.Event != "" {
-			player.observeEvent(message)
-			continue
-		}
-
-		if message.RequestID != 1 {
-			continue
-		}
-
-		if probeErr := ipcErrorOrNil(message); probeErr != nil {
-			return fmt.Errorf("[audio:runStartupProbe] mpv rejected the probe: %w", probeErr)
-		}
-
-		break
-	}
-
-	// Hand the deadline back so the transactions set their own.
-	return ipcConnection.SetDeadline(time.Time{})
-}
-
-// transact sends one command under a fresh request id and waits for its reply, skipping past event lines on the way.
-// A timeout means the outcome is unknown and returns an error, never success.
-func (player *Player) transact(
-	ipcConnection *os.File,
-	reader *bufio.Reader,
-	nextRequestID *int64,
-	command []string,
-) error {
-	*nextRequestID++
-	requestID := *nextRequestID
-
-	payload, _ := json.Marshal(ipcRequest{Command: command, RequestID: requestID})
-	payload = append(payload, '\n')
-
-	if err := ipcConnection.SetDeadline(time.Now().Add(sendTimeout)); err != nil {
-		return fmt.Errorf("[audio:transact] %w: set deadline: %w", errTransport, err)
-	}
-
-	if _, err := ipcConnection.Write(payload); err != nil {
-		return fmt.Errorf("[audio:transact] %w: write: %w", errTransport, err)
-	}
-
-	for {
-		line, err := reader.ReadBytes('\n')
-		if err != nil {
-			if errors.Is(err, os.ErrDeadlineExceeded) {
-				player.resyncReplyFraming(ipcConnection, reader)
-
-				return fmt.Errorf("[audio:transact] reply did not arrive within %s", sendTimeout)
-			}
-
-			return fmt.Errorf("[audio:transact] %w: read: %w", errTransport, err)
-		}
-
-		var message ipcMessage
-		if err = json.Unmarshal(line, &message); err != nil {
-			continue
-		}
-
-		if message.Event != "" {
-			player.observeEvent(message)
-			continue
-		}
-
-		if message.RequestID != requestID {
-			continue
-		}
-
-		return ipcErrorOrNil(message)
-	}
-}
-
-// resyncReplyFraming reads one line off the socket after a timeout. Event and garbage lines get consumed so the next reply
-// is not read mid-line, but the first reply-shaped line with an event-less request_id is left on the wire, for it is either
-// the late reply of the timed-out command or the next command's reply.
-func (player *Player) resyncReplyFraming(ipcConnection *os.File, reader *bufio.Reader) {
-	if err := ipcConnection.SetDeadline(time.Now().Add(resyncTimeout)); err != nil {
-		return
-	}
-
-	line, err := reader.ReadBytes('\n')
-	if err != nil {
-		return
-	}
-
-	var message ipcMessage
-	if jsonErr := json.Unmarshal(line, &message); jsonErr != nil {
-		return
-	}
-
-	if message.Event != "" {
-		player.observeEvent(message)
-	}
-}
-
-// pauseValue spells a pause target the way mpv wants it.
-func pauseValue(pause bool) string {
-	if pause {
-		return "yes"
-	}
-
-	return "no"
-}
-
 // terminatedPlayer builds an already dead player, carrying its cause.
 func terminatedPlayer(reason error) *Player {
 	player := &Player{
@@ -521,13 +315,4 @@ func terminatedPlayer(reason error) *Player {
 	close(player.terminated)
 
 	return player
-}
-
-// ipcErrorOrNil turns mpv's error field into a Go error.
-func ipcErrorOrNil(message ipcMessage) error {
-	if message.Error == "success" {
-		return nil
-	}
-
-	return fmt.Errorf("[audio:ipcErrorOrNil] mpv error: %s", message.Error)
 }

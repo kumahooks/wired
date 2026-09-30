@@ -42,6 +42,11 @@ jobs:
           echo "PKG_CONFIG_PATH=/opt/taglib/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=/opt/taglib/lib" >> "$GITHUB_ENV"
 
+      - name: Install ALSA headers (necessary for oto/v3 linux build)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev
+
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -60,4 +65,3 @@ jobs:
         with:
           name: wired (linux, amd64)
           path: wired-linux-amd64.tar.gz
-

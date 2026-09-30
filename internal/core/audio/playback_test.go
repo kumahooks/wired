@@ -2,87 +2,71 @@ package audio
 
 import (
 	"fmt"
+	"os"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/gopxl/beep/v2"
+	"github.com/gopxl/beep/v2/speaker"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestPauseValue(t *testing.T) {
-	tests := map[string]struct {
-		pause       bool
-		expectedMpv string
-	}{
-		"pause requests yes":  {pause: true, expectedMpv: "yes"},
-		"unpause requests no": {pause: false, expectedMpv: "no"},
-	}
+const testTone = "testdata/test_tone.wav"
 
-	for name, test := range tests {
-		t.Run(name, func(t *testing.T) {
-			assert.Equal(t, test.expectedMpv, pauseValue(test.pause))
-		})
-	}
+// closingDecoder counts Close calls so decoder lifecycle assertions can observe them.
+type closingDecoder struct {
+	beep.StreamSeekCloser
+	closeCount atomic.Int64
 }
 
-func TestIpcErrorOrNil(t *testing.T) {
-	tests := map[string]struct {
-		mpvError    string
-		expectError bool
-	}{
-		"success is nil":       {mpvError: "success", expectError: false},
-		"empty is an error":    {mpvError: "", expectError: true},
-		"mpv error is carried": {mpvError: "error loading file", expectError: true},
-	}
-
-	for name, test := range tests {
-		t.Run(name, func(t *testing.T) {
-			err := ipcErrorOrNil(ipcMessage{Error: test.mpvError})
-
-			if test.expectError {
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), test.mpvError)
-			} else {
-				assert.NoError(t, err)
-			}
-		})
-	}
+func (decoder *closingDecoder) Close() error {
+	decoder.closeCount.Add(1)
+	return decoder.StreamSeekCloser.Close()
 }
 
-func TestObserveEventDropsCache(t *testing.T) {
-	tests := map[string]struct {
-		event      string
-		reason     string
-		dropsCache bool
-	}{
-		"end file with eof drops the cache":   {event: "end-file", reason: "eof", dropsCache: true},
-		"end file with error keeps the cache": {event: "end-file", reason: "error"},
-		"end file with stop keeps the cache":  {event: "end-file", reason: "stop"},
-		"end file without a reason keeps it":  {event: "end-file", dropsCache: false},
-		"idle drops the cache":                {event: "idle", dropsCache: true},
-		"unrelated events keep the cache":     {event: "pause"},
-		"unknown events keep the cache":       {event: "something-custom"},
-		"missing event field keeps the cache": {},
+// failingStreamer refuses every Stream.
+type failingStreamer struct{}
+
+func (streamer failingStreamer) Stream(samples [][2]float64) (int, bool) { return 0, false }
+
+func (streamer failingStreamer) Err() error { return nil }
+
+// drainPipeline Streams the playing track until it runs out, which clears the trackStream.
+func drainPipeline(t *testing.T, stream *trackStream) {
+	t.Helper()
+
+	samples := make([][2]float64, 64)
+
+	speaker.Lock()
+	for stream.loaded() {
+		stream.Stream(samples)
 	}
+	speaker.Unlock()
+}
 
-	for name, test := range tests {
-		t.Run(name, func(t *testing.T) {
-			player := &Player{playedPath: "/music/track.flac", isPaused: true}
+// newPlayerForTest returns a "mute" live player.
+func newPlayerForTest(t *testing.T) *Player {
+	t.Helper()
 
-			player.observeEvent(ipcMessage{Event: test.event, Reason: test.reason})
-
-			if test.dropsCache {
-				assert.Empty(t, player.playedPath, "playedPath should be forgotten")
-				assert.False(t, player.isPaused, "isPaused should be reset")
-			} else {
-				assert.Equal(t, "/music/track.flac", player.playedPath, "playedPath should be kept")
-				assert.True(t, player.isPaused, "isPaused should be kept")
-			}
-		})
+	player := &Player{
+		speakerSampleRate: beep.SampleRate(speakerSampleRate),
+		ended:             make(chan *trackPipeline, 1),
+		drainDone:         make(chan struct{}),
+		terminated:        make(chan struct{}),
 	}
+	player.source = newTrackStream(player.ended)
+	player.ctrl = &beep.Ctrl{Streamer: player.source}
+	go player.drainEnded()
+
+	speaker.Play(player.ctrl)
+
+	return player
 }
 
 func TestTerminatedPlayerIsDeadOnArrival(t *testing.T) {
-	cause := fmt.Errorf("spawn failed")
+	cause := fmt.Errorf("speaker dead")
 	player := terminatedPlayer(cause)
 
 	require.NotNil(t, player)
@@ -98,15 +82,15 @@ func TestTerminatedPlayerIsDeadOnArrival(t *testing.T) {
 }
 
 func TestClosingErrorWording(t *testing.T) {
-	withCause := &Player{}
-	withCause.setTerminatedErr(fmt.Errorf("probe failed"))
+	withCause := &Player{terminated: make(chan struct{})}
+	withCause.setTerminatedErr(fmt.Errorf("speaker failed"))
 
 	err := withCause.closingError("[audio:Play]")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "player terminated")
-	assert.Contains(t, err.Error(), "probe failed")
+	assert.Contains(t, err.Error(), "speaker failed")
 
-	withoutCause := &Player{}
+	withoutCause := &Player{terminated: make(chan struct{})}
 	err = withoutCause.closingError("[audio:Play]")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "player is closed")
@@ -123,4 +107,218 @@ func TestZeroValuePlayerIsSafe(t *testing.T) {
 	assert.Contains(t, err.Error(), "not initialized")
 
 	assert.NotPanics(t, player.Close, "Close on an uninitialized player must not panic")
+}
+
+func TestPlayLoadsAndThenTogglesPauseOnTheSamePath(t *testing.T) {
+	player := newPlayerForTest(t)
+	defer player.Close()
+
+	trackPath := testTone
+
+	// Fresh path loads the track.
+	isPaused, err := player.Play(trackPath)
+	require.NoError(t, err)
+	assert.False(t, isPaused)
+	assert.True(t, player.source.loaded())
+
+	// The load sets the pipeline path.
+	pipeline := player.source.pipeline.Load()
+	require.NotNil(t, pipeline)
+	assert.Equal(t, trackPath, pipeline.filePath)
+
+	// Same path while still playing toggles pause instead of reloading.
+	isPaused, err = player.Play(trackPath)
+	require.NoError(t, err)
+	assert.True(t, isPaused)
+
+	isPaused, err = player.Play(trackPath)
+	require.NoError(t, err)
+	assert.False(t, isPaused)
+}
+
+func TestPlayAfterNaturalEndLoadsFresh(t *testing.T) {
+	player := newPlayerForTest(t)
+	defer player.Close()
+
+	trackPath := testTone
+	_, err := player.Play(trackPath)
+	require.NoError(t, err)
+	require.True(t, player.source.loaded())
+
+	drainPipeline(t, player.source)
+
+	// The track ended, so replaying the same path is a fresh load, not a pause toggle.
+	assert.False(t, player.source.loaded())
+
+	isPaused, err := player.Play(trackPath)
+	require.NoError(t, err)
+	assert.False(t, isPaused, "replay after end must load fresh, not toggle pause")
+}
+
+func TestFreshPlayDropsStaleEndedEvent(t *testing.T) {
+	player := newPlayerForTest(t)
+	defer player.Close()
+
+	decoder, _, err := openDecoder(testTone)
+	require.NoError(t, err)
+	player.ended <- &trackPipeline{streamer: decoder, decoder: decoder, filePath: testTone}
+
+	trackPath := testTone
+	_, playErr := player.Play(trackPath)
+	require.NoError(t, playErr)
+
+	select {
+	case <-player.ended:
+		t.Fatal("a fresh play must drop the stale end event")
+	default:
+	}
+}
+
+func TestPlayOnClosedPlayerReturnsClosingError(t *testing.T) {
+	player := newPlayerForTest(t)
+
+	trackPath := testTone
+	_, err := player.Play(trackPath)
+	require.NoError(t, err)
+
+	player.Close()
+
+	isPaused, err := player.Play(trackPath)
+	assert.False(t, isPaused)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "player is closed")
+}
+
+func TestPlayOnClosedEndedChannelDoesNotPanic(t *testing.T) {
+	player := newPlayerForTest(t)
+
+	close(player.ended)
+
+	_, err := player.Play("testdata/gone.wav")
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrUnsupportedFormat)
+	assert.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestTrackStreamEmptyIsSilence(t *testing.T) {
+	stream := newTrackStream(make(chan *trackPipeline, 1))
+
+	samples := make([][2]float64, 64)
+	n, ok := stream.Stream(samples)
+
+	assert.Equal(t, len(samples), n)
+	assert.True(t, ok, "an empty trackStream must keep the speaker alive")
+	for _, sample := range samples {
+		assert.Zero(t, sample)
+	}
+}
+
+func TestTrackStreamExhaustedTrackReportsEndAndClears(t *testing.T) {
+	decoder, format, err := openDecoder(testTone)
+	require.NoError(t, err)
+
+	// A decoder at its last sample reports ok=false on the next Stream, which drives the ended report.
+	require.NoError(t, decoder.Seek(decoder.Len()-1))
+
+	ended := make(chan *trackPipeline, 1)
+	stream := newTrackStream(ended)
+	stream.pipeline.Store(&trackPipeline{streamer: decoder, decoder: decoder, filePath: testTone})
+
+	samples := make([][2]float64, 4)
+
+	for stream.loaded() {
+		stream.Stream(samples)
+	}
+
+	select {
+	case exhausted := <-ended:
+		assert.Equal(t, testTone, exhausted.filePath)
+		require.NoError(t, exhausted.decoder.Err())
+	default:
+		t.Fatal("the exhausted track must report its end")
+	}
+
+	assert.Equal(t, beep.SampleRate(speakerSampleRate), format.SampleRate)
+}
+
+func TestTrackStreamDropsASecondEndWhenUnconsumed(t *testing.T) {
+	ended := make(chan *trackPipeline, 1)
+
+	firstDecoder, _, err := openDecoder(testTone)
+	require.NoError(t, err)
+
+	countingFirst := &closingDecoder{StreamSeekCloser: firstDecoder}
+	stream := newTrackStream(ended)
+	stream.ended <- &trackPipeline{streamer: countingFirst, decoder: countingFirst, filePath: "first"}
+
+	secondDecoder, _, err := openDecoder(testTone)
+	require.NoError(t, err)
+
+	countingSecond := &closingDecoder{StreamSeekCloser: secondDecoder}
+	stream.pipeline.Store(&trackPipeline{streamer: failingStreamer{}, decoder: countingSecond, filePath: "second"})
+
+	samples := make([][2]float64, 4)
+	for stream.loaded() {
+		stream.Stream(samples)
+	}
+
+	received := <-ended
+	assert.Equal(t, "first", received.filePath, "the buffered end is kept and the new one is dropped")
+
+	assert.Eventually(t, func() bool {
+		return countingSecond.closeCount.Load() == 1
+	}, 2*time.Second, 10*time.Millisecond, "the dropped end event must close its decoder")
+}
+
+func TestCloseDetachesSourceAndClosesEndedChannel(t *testing.T) {
+	player := newPlayerForTest(t)
+
+	trackPath := testTone
+	_, err := player.Play(trackPath)
+	require.NoError(t, err)
+
+	player.Close()
+
+	assert.Nil(t, player.source.pipeline.Load(), "Close must clear the playing track")
+
+	select {
+	case _, ok := <-player.ended:
+		assert.False(t, ok, "the ended channel must read as closed right after Close")
+	default:
+		t.Fatal("the drained wake-up path must already be closed")
+	}
+
+	select {
+	case <-player.drainDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the drain goroutine must stop with Close")
+	}
+
+	assert.Error(t, player.Err(), "Close must terminate the player")
+}
+
+func TestDrainEndedClosesTheDecoder(t *testing.T) {
+	decoder, _, err := openDecoder(testTone)
+	require.NoError(t, err)
+
+	countingDecoder := &closingDecoder{StreamSeekCloser: decoder}
+	ended := make(chan *trackPipeline, 1)
+
+	stream := newTrackStream(ended)
+	player := &Player{ended: ended, drainDone: make(chan struct{})}
+	player.source = stream
+
+	go player.drainEnded()
+
+	defer func() {
+		close(player.ended)
+		<-player.drainDone
+	}()
+
+	ended <- &trackPipeline{streamer: countingDecoder, decoder: countingDecoder, filePath: testTone}
+
+	assert.Eventually(t, func() bool {
+		return countingDecoder.closeCount.Load() == 1
+	}, 2*time.Second, 10*time.Millisecond, "the drain must close the finished decoder")
 }

@@ -33,7 +33,7 @@ type WiredOrchestrator struct {
 	// library holds the reference to the user's loaded audio files, and is shared with uiModel.
 	library *audio.Library
 
-	// player is the audio player, piping the playback through mpv.
+	// player is the audio player, running the in-process beep engine.
 	player *audio.Player
 }
 
@@ -99,7 +99,7 @@ func (orchestrator *WiredOrchestrator) NotifyTea(message tea.Msg) {
 	orchestrator.teaProgram.Send(message)
 }
 
-// Shutdown cancels the orchestrator context, then closes the player and waits for its teardown up to closeProcessTimeout.
+// Shutdown cancels the orchestrator context, then closes the player.
 func (orchestrator *WiredOrchestrator) Shutdown() {
 	if orchestrator.cancelFunction != nil {
 		orchestrator.cancelFunction()

@@ -48,7 +48,7 @@ type UIModel struct {
 	// libraryDiscoveryCancel aborts the current discovery, if any.
 	libraryDiscoveryCancel context.CancelFunc
 
-	// player is a pointer to the orchestrator's owned mpv-backed audio player.
+	// player is a pointer to the orchestrator's owned audio player.
 	player *audio.Player
 
 	// isConfigLoading guards against double-triggering a config load while one is already in flight.
