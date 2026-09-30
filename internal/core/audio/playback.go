@@ -31,7 +31,10 @@ type Player struct {
 	closeOnce        sync.Once          // makes Close safe to call twice.
 	cancelFunction   context.CancelFunc // stops the ipc loop and with it mpv.
 	terminated       chan struct{}      // closes when the ipc loop is done tidying up.
-	terminatedErr    error              // why the connection died, if it did.
+
+	// why the connection died, if it did.
+	terminatedErrMu sync.Mutex
+	terminatedErr   error
 }
 
 // playRequest asks the ipc goroutine to play or pause a track.
@@ -66,10 +69,15 @@ var ErrBusy = errors.New("another play or pause call is in flight")
 // errTransport marks an error as the connection itself being broken, not just a failed command.
 var errTransport = errors.New("ipc transport failure")
 
+// lookupMpv finds the mpv binary.
+var lookupMpv = func() (string, error) {
+	return exec.LookPath("mpv")
+}
+
 // StartPlayer finds mpv, spawns it with the child end of a socketpair handed over as its IPC fd, and starts the loop
 // that talks to it. Any setup failure yields a dead player instead of a nil one.
 func StartPlayer(parent context.Context) *Player {
-	mpvPath, err := exec.LookPath("mpv")
+	mpvPath, err := lookupMpv()
 	if err != nil {
 		return terminatedPlayer(fmt.Errorf("[audio:StartPlayer] mpv binary not found: %w", err))
 	}
@@ -137,7 +145,11 @@ func (player *Player) Err() error {
 
 	select {
 	case <-player.terminated:
-		return player.terminatedErr
+		if cause := player.terminatedCause(); cause != nil {
+			return cause
+		}
+
+		return fmt.Errorf("[audio:Err] player terminated")
 	default:
 		return nil
 	}
@@ -172,6 +184,12 @@ func (player *Player) Play(filePath string) (isPaused bool, err error) {
 
 	defer player.isToggleInFlight.Store(false)
 
+	select {
+	case <-player.terminated:
+		return false, player.closingError("[audio:Play]")
+	default:
+	}
+
 	if player.commandChannel == nil {
 		return false, fmt.Errorf("[audio:Play] player is not initialized")
 	}
@@ -197,10 +215,26 @@ func (player *Player) Play(filePath string) (isPaused bool, err error) {
 	}
 }
 
+// terminatedCause reads the death reason.
+func (player *Player) terminatedCause() error {
+	player.terminatedErrMu.Lock()
+	defer player.terminatedErrMu.Unlock()
+
+	return player.terminatedErr
+}
+
+// setTerminatedErr stores the death reason.
+func (player *Player) setTerminatedErr(reason error) {
+	player.terminatedErrMu.Lock()
+	defer player.terminatedErrMu.Unlock()
+
+	player.terminatedErr = reason
+}
+
 // closingError explains to a caller that the player gave up mid-command.
 func (player *Player) closingError(prefix string) error {
-	if player.terminatedErr != nil {
-		return fmt.Errorf("%s player terminated: %w", prefix, player.terminatedErr)
+	if cause := player.terminatedCause(); cause != nil {
+		return fmt.Errorf("%s player terminated: %w", prefix, cause)
 	}
 
 	return fmt.Errorf("%s player is closed", prefix)
@@ -213,11 +247,14 @@ func (player *Player) runIpcLoop(
 	ipcConnection *os.File,
 ) {
 	defer func() {
-		if player.terminatedErr == nil {
-			player.terminatedErr = context.Cause(playerContext)
+		if cause := player.terminatedCause(); cause == nil {
+			player.setTerminatedErr(context.Cause(playerContext))
 		}
 
-		_ = player.process.Wait()
+		if player.process != nil {
+			_ = player.process.Wait()
+		}
+
 		_ = ipcConnection.Close()
 
 		close(player.terminated)
@@ -225,7 +262,7 @@ func (player *Player) runIpcLoop(
 
 	reader := bufio.NewReaderSize(ipcConnection, ipcReadBufferSize)
 	if probeErr := player.runStartupProbe(ipcConnection, reader); probeErr != nil {
-		player.terminatedErr = probeErr
+		player.setTerminatedErr(probeErr)
 		player.cancelFunction()
 
 		return
@@ -240,7 +277,7 @@ func (player *Player) runIpcLoop(
 			return
 		case request := <-player.commandChannel:
 			if fatalErr := player.runCommand(ipcConnection, reader, &nextRequestID, &request); fatalErr != nil {
-				player.terminatedErr = fatalErr
+				player.setTerminatedErr(fatalErr)
 				player.cancelFunction()
 
 				return
@@ -259,7 +296,7 @@ func (player *Player) runCommand(
 	if request.filePath == player.playedPath {
 		if player.playedPath == "" {
 			request.resultChannel <- playResult{
-				err: fmt.Errorf("[audio:runCommand] no track was ever loaded"),
+				err: fmt.Errorf("[audio:runCommand] no track path was provided"),
 			}
 
 			return nil
@@ -442,29 +479,26 @@ func (player *Player) transact(
 	}
 }
 
-// resyncReplyFraming best-effort reads one line off the socket after a timeout, feeding it through observeEvent first,
-// so the next reply is not read mid-line.
+// resyncReplyFraming reads one line off the socket after a timeout. Event and garbage lines get consumed so the next reply
+// is not read mid-line, but the first reply-shaped line with an event-less request_id is left on the wire, for it is either
+// the late reply of the timed-out command or the next command's reply.
 func (player *Player) resyncReplyFraming(ipcConnection *os.File, reader *bufio.Reader) {
 	if err := ipcConnection.SetDeadline(time.Now().Add(resyncTimeout)); err != nil {
 		return
 	}
 
-	for {
-		line, err := reader.ReadBytes('\n')
-		if err != nil {
-			return
-		}
-
-		var message ipcMessage
-		if jsonErr := json.Unmarshal(line, &message); jsonErr != nil {
-			continue
-		}
-
-		if message.Event != "" {
-			player.observeEvent(message)
-		}
-
+	line, err := reader.ReadBytes('\n')
+	if err != nil {
 		return
+	}
+
+	var message ipcMessage
+	if jsonErr := json.Unmarshal(line, &message); jsonErr != nil {
+		return
+	}
+
+	if message.Event != "" {
+		player.observeEvent(message)
 	}
 }
 
@@ -480,10 +514,10 @@ func pauseValue(pause bool) string {
 // terminatedPlayer builds an already dead player, carrying its cause.
 func terminatedPlayer(reason error) *Player {
 	player := &Player{
-		terminated:    make(chan struct{}),
-		terminatedErr: reason,
+		terminated: make(chan struct{}),
 	}
 
+	player.setTerminatedErr(reason)
 	close(player.terminated)
 
 	return player
