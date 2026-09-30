@@ -17,6 +17,8 @@ func TestNewReturnsOrchestrator(t *testing.T) {
 
 	orchestrator, err := New(context.Background())
 	require.NoError(t, err)
+	t.Cleanup(orchestrator.Shutdown)
+
 	require.NotNil(t, orchestrator)
 
 	require.NotNil(t, orchestrator.Config())
@@ -32,8 +34,9 @@ func TestNewDoesNotCallConfigLoad(t *testing.T) {
 	configHome := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", configHome)
 
-	_, err := New(context.Background())
+	orchestrator, err := New(context.Background())
 	require.NoError(t, err)
+	t.Cleanup(orchestrator.Shutdown)
 
 	configFile := filepath.Join(configHome, "wire_d", "config.toml")
 	_, statErr := os.Stat(configFile)
@@ -68,6 +71,7 @@ func TestNotifyTeaNilProgramIsNoOp(t *testing.T) {
 
 	orchestrator, err := New(context.Background())
 	require.NoError(t, err)
+	t.Cleanup(orchestrator.Shutdown)
 
 	assert.NotPanics(t, func() { orchestrator.NotifyTea(nil) })
 }
@@ -77,6 +81,7 @@ func TestConfigReturnsSharedPointer(t *testing.T) {
 
 	orchestrator, err := New(context.Background())
 	require.NoError(t, err)
+	t.Cleanup(orchestrator.Shutdown)
 
 	assert.Equal(t, orchestrator.config, orchestrator.Config())
 }

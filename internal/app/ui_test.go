@@ -22,7 +22,7 @@ func newTestUI(t *testing.T) *UIModel {
 	configValue := config.Defaults()
 	audioLibrary := audio.NewLibrary()
 
-	model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audioLibrary)
+	model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audioLibrary, &audio.Player{})
 	require.NoError(t, err)
 
 	updatedModel, _ := model.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
@@ -39,7 +39,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 	keyMap := testutil.DefaultKeyMap(t)
 	audioLibrary := audio.NewLibrary()
 
-	model, err := New(context.Background(), keyMap, &configValue, audioLibrary)
+	model, err := New(context.Background(), keyMap, &configValue, audioLibrary, &audio.Player{})
 	require.NoError(t, err)
 	require.NotNil(t, model)
 
@@ -54,7 +54,7 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 	t.Parallel()
 
 	configValue := config.Defaults()
-	model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audio.NewLibrary())
+	model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audio.NewLibrary(), &audio.Player{})
 	require.NoError(t, err)
 
 	// Init returns configLoadCommand, which calls config.Load against the real user config dir.
@@ -115,7 +115,7 @@ func TestBindingsForState(t *testing.T) {
 			t.Parallel()
 
 			configValue := config.Defaults()
-			model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audio.NewLibrary())
+			model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audio.NewLibrary(), &audio.Player{})
 			require.NoError(t, err)
 
 			bindings := model.commandBindingsFor(test.state)
@@ -137,7 +137,7 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 	t.Parallel()
 
 	configValue := config.Defaults()
-	model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audio.NewLibrary())
+	model, err := New(context.Background(), testutil.DefaultKeyMap(t), &configValue, audio.NewLibrary(), &audio.Player{})
 	require.NoError(t, err)
 	model.setState(uiLibraryStats)
 

@@ -32,6 +32,9 @@ type WiredOrchestrator struct {
 
 	// library holds the reference to the user's loaded audio files, and is shared with uiModel.
 	library *audio.Library
+
+	// player is the audio player, piping the playback through mpv.
+	player *audio.Player
 }
 
 // New initializes the WiredOrchestrator structure.
@@ -49,11 +52,24 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	}
 	orchestrator.config = &configDefaults
 	orchestrator.library = audio.NewLibrary()
+	orchestrator.player = audio.StartPlayer(orchestrator.cancelContext)
 
 	// UI's model is created as per bubbletea pattern. It includes a reference to every UI component in the application.
 	// The orchestrator is passed down in order for background operations the UI spawns to be canceled elegantly.
-	uiModel, err := ui.New(orchestrator.cancelContext, defaultKeyMap, orchestrator.config, orchestrator.library)
+	uiModel, err := ui.New(
+		orchestrator.cancelContext,
+		defaultKeyMap,
+		orchestrator.config,
+		orchestrator.library,
+		orchestrator.player,
+	)
 	if err != nil {
+		orchestrator.cancelFunction()
+		orchestrator.cancelFunction = nil
+
+		orchestrator.player.Close()
+		orchestrator.player = nil
+
 		return nil, err
 	}
 	orchestrator.uiModel = uiModel
@@ -83,9 +99,14 @@ func (orchestrator *WiredOrchestrator) NotifyTea(message tea.Msg) {
 	orchestrator.teaProgram.Send(message)
 }
 
-// Shutdown cancels the orchestrator context and stops the tea program.
+// Shutdown cancels the orchestrator context, then closes the player and waits for its teardown up to closeProcessTimeout.
 func (orchestrator *WiredOrchestrator) Shutdown() {
 	if orchestrator.cancelFunction != nil {
 		orchestrator.cancelFunction()
+	}
+
+	if orchestrator.player != nil {
+		orchestrator.player.Close()
+		orchestrator.player = nil
 	}
 }

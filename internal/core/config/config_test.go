@@ -143,6 +143,15 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "keybinds.change_mode must have at least one binding",
 		},
 		{
+			name: "empty play_pause fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.PlayPause = []string{}
+				return config
+			}(),
+			wantError: "keybinds.play_pause must have at least one binding",
+		},
+		{
 			name: "empty view_library fails",
 			config: func() Config {
 				config := Defaults()
@@ -222,6 +231,7 @@ func TestValidateConfigValuesMultipleErrorsJoined(t *testing.T) {
 	config.Theme.Surface = "bad"
 	config.Keybinds.Quit = []string{}
 	config.Keybinds.ChangeMode = []string{}
+	config.Keybinds.PlayPause = []string{}
 
 	err := config.validateConfigValues()
 	require.Error(t, err)
@@ -232,6 +242,7 @@ func TestValidateConfigValuesMultipleErrorsJoined(t *testing.T) {
 		"theme.surface must be a #RRGGBB hex color",
 		"keybinds.quit must have at least one binding",
 		"keybinds.change_mode must have at least one binding",
+		"keybinds.play_pause must have at least one binding",
 	} {
 		assert.Contains(t, joined, want)
 	}

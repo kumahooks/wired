@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -382,6 +383,51 @@ func (model *UIModel) handlePopTrackAction() tea.Cmd {
 
 	model.PushNotification(fmt.Sprintf("popped %s", audio.TrackTitle(&poppedAudioFile)))
 
+	return nil
+}
+
+// handlePlayOrPauseAction resolves the playlist's current track and hands the actual playback call to playbackToggleCommand.
+func (model *UIModel) handlePlayOrPauseAction() tea.Cmd {
+	trackPath, hasTrack := model.playlistModel.SelectedTrackPath()
+	if !hasTrack {
+		trackPath, hasTrack = model.playlistModel.FirstTrackPath()
+		if !hasTrack {
+			model.PushNotification("the queue is empty, nothing to play w_w")
+			return nil
+		}
+	}
+
+	audioFile, isKnownTrack := model.library.File[trackPath]
+	if !isKnownTrack {
+		model.PushNotification("the selected track is not in the library w_w")
+		return nil
+	}
+
+	if playerError := model.player.Err(); playerError != nil {
+		model.PushNotification(fmt.Sprintf("playback is unavailable x_x: %v", playerError))
+		return nil
+	}
+
+	return playbackToggleCommand(model.player, trackPath, audio.TrackTitle(audioFile))
+}
+
+// handlePlaybackResultMessage surfaces the play or pause result as a notification.
+func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage) tea.Cmd {
+	if errors.Is(message.err, audio.ErrBusy) {
+		return nil
+	}
+
+	if message.err != nil {
+		model.PushNotification(fmt.Sprintf("playback did not respond x_x: %v", message.err))
+		return nil
+	}
+
+	if message.isPaused {
+		model.PushNotification(fmt.Sprintf("paused %s", message.trackTitle))
+		return nil
+	}
+
+	model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
 	return nil
 }
 

@@ -40,6 +40,8 @@ func Defaults() Config {
 			GoBack:     []string{"escape"},
 			ChangeMode: []string{"tab"},
 
+			PlayPause: []string{"p"},
+
 			ViewLibrary:      []string{"1"},
 			ViewPlaylist:     []string{"2"},
 			ViewLibraryStats: []string{"3"},

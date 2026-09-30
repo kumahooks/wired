@@ -48,6 +48,9 @@ type UIModel struct {
 	// libraryDiscoveryCancel aborts the current discovery, if any.
 	libraryDiscoveryCancel context.CancelFunc
 
+	// player is a pointer to the orchestrator's owned mpv-backed audio player.
+	player *audio.Player
+
 	// isConfigLoading guards against double-triggering a config load while one is already in flight.
 	isConfigLoading bool
 
@@ -72,6 +75,7 @@ func New(
 	defaultKeyMap keymap.KeyMap,
 	config *config.Config,
 	audioLibrary *audio.Library,
+	player *audio.Player,
 ) (*UIModel, error) {
 	model := &UIModel{
 		state:               uiBootstrapping,
@@ -81,6 +85,7 @@ func New(
 		orchestratorContext: orchestratorCtx,
 
 		library: audioLibrary,
+		player:  player,
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),

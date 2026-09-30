@@ -30,6 +30,7 @@ Completely unorganized and without a deep thought behind.
 - [ ] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).
 	- [ ] Maybe it's better to have a dedicated logger service as a core to be used in many different places?
 - [ ] Once views are done and a PoC of the application is finished, it's important to revisit the UI/UX.
+- [ ] Notifications should push older notifications as new ones are pushed.
 
 ? - Maybe this is a bad idea. Needs more thought.
 

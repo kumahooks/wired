@@ -20,7 +20,6 @@ type trackEntry struct {
 
 type Model struct {
 	playlistQueue []trackEntry // current playlist queue.
-	isPlaying     bool         // whether the playlist is playing.
 
 	// the card that renders the playlist queue rows.
 	playlistCard listCard

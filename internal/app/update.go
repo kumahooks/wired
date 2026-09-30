@@ -42,6 +42,10 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case notificationExpireMessage:
 		model.notificationModel.PruneExpired()
 
+	// Playback: the play or pause call answered by the player.
+	case playbackResultMessage:
+		commands = append(commands, model.handlePlaybackResultMessage(message))
+
 	// Tea commands are below.
 	case tea.WindowSizeMsg:
 		if command := model.handleWindowResize(message); command != nil {
@@ -210,6 +214,10 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return model.handleEnqueueAlbumAction(albumKey)
 	case action.PopTrackAction:
 		return model.handlePopTrackAction()
+
+	// Playback actions.
+	case action.PlayOrPauseAction:
+		return model.handlePlayOrPauseAction()
 
 	// Whichkey specific actions.
 	case action.ReloadConfigAction:

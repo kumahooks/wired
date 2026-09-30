@@ -55,6 +55,9 @@ type EnqueueAlbumAction struct{}
 // PopTrackAction requests the track under the playlist queue's cursor to be popped from the queue.
 type PopTrackAction struct{}
 
+// PlayOrPauseAction requests the playlist's current track to play, or toggle pause when it is the one already loaded.
+type PlayOrPauseAction struct{}
+
 // DiscoverLibraryFullAction requests a full re-discovery of the known library paths.
 type DiscoverLibraryFullAction struct{}
 

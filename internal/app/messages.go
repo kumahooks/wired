@@ -77,3 +77,10 @@ type metatagParseResultMessage struct {
 
 // notificationExpireMessage is produced by notificationExpireCommand after a notification's lifetime ends.
 type notificationExpireMessage struct{}
+
+// playbackResultMessage is produced by playbackToggleCommand once the player answers a play or pause request.
+type playbackResultMessage struct {
+	trackTitle string
+	err        error
+	isPaused   bool
+}

@@ -18,7 +18,6 @@ import (
 func New(defaultKeyMap keymap.KeyMap) *Model {
 	model := &Model{
 		playlistQueue: []trackEntry{},
-		isPlaying:     false,
 		playlistCard:  listCard{card: card.New(), cursor: -1},
 		keyMap:        defaultKeyMap,
 		style:         newStyle(theme.Default()),
@@ -82,6 +81,25 @@ func (model *Model) PopUnderCursor() (audio.AudioFile, bool) {
 	return poppedTrack.audioFile, true
 }
 
+// SelectedTrackPath returns the file path under the queue card's cursor.
+func (model *Model) SelectedTrackPath() (string, bool) {
+	playlistCard := &model.playlistCard
+	if playlistCard.cursor < 0 || playlistCard.cursor >= len(model.playlistQueue) {
+		return "", false
+	}
+
+	return model.playlistQueue[playlistCard.cursor].audioFile.Path, true
+}
+
+// FirstTrackPath returns the queue head's file path, or false when the queue is empty.
+func (model *Model) FirstTrackPath() (string, bool) {
+	if len(model.playlistQueue) == 0 {
+		return "", false
+	}
+
+	return model.playlistQueue[0].audioFile.Path, true
+}
+
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
@@ -93,7 +111,7 @@ func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 	model.keyMap = resolvedKeyMap
 }
 
-// HandleMessage handles keyboard navigation and actions for the queue card.
+// HandleMessage handles keyboard navigation and the play or pause key for the queue card.
 func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	keyPress, ok := message.(tea.KeyPressMsg)
 	if !ok {
@@ -101,12 +119,13 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	}
 
 	switch {
+	case key.Matches(keyPress, model.keyMap.PlayPause):
+		return action.PlayOrPauseAction{}
 	case key.Matches(keyPress, model.keyMap.MoveUp):
 		model.moveCursorVertically(-1)
 	case key.Matches(keyPress, model.keyMap.MoveDown):
 		model.moveCursorVertically(1)
 	}
-
 	return action.NoAction{}
 }
 

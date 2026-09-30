@@ -76,6 +76,13 @@ func TestNewHappyPath(t *testing.T) {
 			wantKeys: bindings.ChangeMode,
 		},
 		{
+			name:     "play pause",
+			binding:  func() string { return keyMap.PlayPause.Help().Key },
+			keys:     func() []string { return keyMap.PlayPause.Keys() },
+			wantKey:  bindings.PlayPause[0],
+			wantKeys: bindings.PlayPause,
+		},
+		{
 			name:     "actions reload config",
 			binding:  func() string { return keyMap.Actions.ReloadConfig.Help().Key },
 			keys:     func() []string { return keyMap.Actions.ReloadConfig.Keys() },
@@ -157,6 +164,14 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 				return bindings
 			},
 			wantError: "[keymap:New] change_mode must have at least one binding",
+		},
+		{
+			name: "empty play_pause fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.PlayPause = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] play_pause must have at least one binding",
 		},
 		{
 			name: "empty view_library fails",
