@@ -37,7 +37,7 @@ func (model *Model) Render(windowWidth int) string {
 
 // renderMode renders the left corner mode text.
 func (model *Model) renderMode() string {
-	return model.style.mode.Render(model.modeText)
+	return model.style.mode.Render(model.mode.modeText())
 }
 
 // renderMiddle renders the middle text.
@@ -47,6 +47,10 @@ func (model *Model) renderMiddle() string {
 
 // renderAppName renders the right corner app text.
 func (model *Model) renderAppName() string {
+	if model.appNameText == "" {
+		return ""
+	}
+
 	return model.style.appName.Render(model.appNameText)
 }
 

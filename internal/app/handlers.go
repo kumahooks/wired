@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"wired/internal/app/components/footer"
 	"wired/internal/app/components/initializing"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
@@ -58,6 +59,7 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	// Publish the loaded config through the shared pointer so the orchestrator and the UI see the same values.
 	*model.config = *message.config
 	model.libraryStatsModel.SetLibraryPaths(model.config.LibrariesPaths)
+	model.footerModel.SetAppName(model.config.Title)
 	feedback("config loaded successfully~", initializing.LogNormal)
 
 	// Load and apply the config's loaded theme.
@@ -424,8 +426,11 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 	}
 
 	if message.isPaused {
+		model.footerModel.SetMode(footer.ModePaused)
 		model.PushNotification(fmt.Sprintf("paused %s", message.trackTitle))
 	} else {
+		model.footerModel.SetMode(footer.ModePlaying)
+		model.footerModel.SetTrackTitle(message.trackTitle)
 		model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
 	}
 
