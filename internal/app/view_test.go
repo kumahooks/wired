@@ -71,6 +71,56 @@ func TestViewContentUnknownState(t *testing.T) {
 	assert.Empty(t, model.viewContent())
 }
 
+func TestViewContentLibraryRendersFooter(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+
+	rendered := testutil.StripANSI(model.viewContent())
+	lines := strings.Split(strings.TrimRight(rendered, "\n"), "\n")
+
+	footerLine := lines[len(lines)-1]
+	assert.Len(t, []rune(footerLine), model.windowWidth, "footer line is not full width:\n%s", rendered)
+	assert.True(t, strings.HasPrefix(footerLine, "   Idle "), "footer line missing the mode item:\n%s", rendered)
+	assert.True(
+		t,
+		strings.HasSuffix(footerLine, " wire_d   "),
+		"footer line missing the app name item:\n%s",
+		rendered,
+	)
+}
+
+func TestViewContentPlaylistRendersFooter(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiPlaylist)
+
+	rendered := testutil.StripANSI(model.viewContent())
+	lines := strings.Split(strings.TrimRight(rendered, "\n"), "\n")
+
+	footerLine := lines[len(lines)-1]
+	assert.Len(t, []rune(footerLine), model.windowWidth, "footer line is not full width:\n%s", rendered)
+	assert.True(
+		t,
+		strings.HasSuffix(footerLine, " wire_d   "),
+		"footer line missing the app name item:\n%s",
+		rendered,
+	)
+}
+
+func TestViewContentInitializingHasNoFooter(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiInitializing)
+
+	rendered := testutil.StripANSI(model.viewContent())
+
+	assert.NotContains(t, rendered, "wire_d ", "initializing view should not render the footer:\n%s", rendered)
+}
+
 func TestView(t *testing.T) {
 	t.Parallel()
 

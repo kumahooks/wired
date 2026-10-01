@@ -19,18 +19,18 @@ func (model *UIModel) composeOverlays(base string) string {
 	// whichkey is the "command palette" overlay. it basically maps all the currently available commands.
 	if model.state != uiBootstrapping && model.state != uiInitializing && model.whichkeyModel.IsVisible() {
 		baseLayer.AddLayers(whichkey.Anchor(
-			model.whichkeyModel.Render(model.windowWidth, model.windowHeight),
+			model.whichkeyModel.Render(model.windowWidth, model.overlayWindowHeight()),
 			model.windowWidth,
-			model.windowHeight,
+			model.overlayWindowHeight(),
 		))
 	}
 
 	// notifications is a FIFO queue where UIModel can push notifications to and show to the user in an overlay.
 	if model.notificationModel.HasActiveNotifications() {
 		baseLayer.AddLayers(notification.Anchor(
-			model.notificationModel.Render(model.windowWidth, model.windowHeight),
+			model.notificationModel.Render(model.windowWidth, model.overlayWindowHeight()),
 			model.windowWidth,
-			model.windowHeight,
+			model.overlayWindowHeight(),
 		))
 	}
 
@@ -44,4 +44,18 @@ func (model *UIModel) composeOverlays(base string) string {
 	}
 
 	return lipgloss.NewCompositor(baseLayer).Render()
+}
+
+// overlayWindowHeight is the height the bottom-anchored overlays live in, minus the footer's lines.
+func (model *UIModel) overlayWindowHeight() int {
+	if model.isFooterVisible() {
+		return model.windowHeight - model.footerModel.Height()
+	}
+
+	return model.windowHeight
+}
+
+// isFooterVisible reports whether the active state renders the footer bar.
+func (model *UIModel) isFooterVisible() bool {
+	return model.state == uiLibrary || model.state == uiPlaylist
 }

@@ -113,6 +113,7 @@ func (model *UIModel) applyThemeToComponents() {
 	model.whichkeyModel.ApplyTheme(model.theme)
 	model.notificationModel.ApplyTheme(model.theme)
 	model.dialogModel.ApplyTheme(model.theme)
+	model.footerModel.ApplyTheme(model.theme)
 }
 
 // handleConfigLoadedKeymapError handles keymap.New failing during a config load. Initialization logs the failure and

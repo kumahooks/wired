@@ -1,6 +1,9 @@
 package ui
 
-import "charm.land/bubbletea/v2"
+import (
+	"charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+)
 
 func (model *UIModel) View() tea.View {
 	view := tea.NewView(model.viewContent())
@@ -28,12 +31,17 @@ func (model *UIModel) baseView() string {
 	case uiInitializing:
 		return model.initializationModel.Render(model.windowWidth, model.windowHeight)
 	case uiLibrary:
-		return model.libraryModel.Render(model.windowWidth, model.windowHeight)
+		return model.joinWithFooter(model.libraryModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()))
 	case uiPlaylist:
-		return model.playlistModel.Render(model.windowWidth, model.windowHeight)
+		return model.joinWithFooter(model.playlistModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()))
 	case uiLibraryStats:
 		return model.libraryStatsModel.Render(model.windowWidth, model.windowHeight)
 	default:
 		return ""
 	}
+}
+
+// joinWithFooter shrinks the content one line and stacks the footer below it.
+func (model *UIModel) joinWithFooter(content string) string {
+	return lipgloss.JoinVertical(lipgloss.Left, content, model.footerModel.Render(model.windowWidth))
 }

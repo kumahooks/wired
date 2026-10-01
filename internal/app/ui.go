@@ -8,6 +8,7 @@ import (
 
 	"wired/internal/app/action"
 	"wired/internal/app/components/dialog"
+	"wired/internal/app/components/footer"
 	"wired/internal/app/components/initializing"
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/librarystats"
@@ -65,6 +66,7 @@ type UIModel struct {
 	whichkeyModel       *whichkey.Model
 	notificationModel   *notification.Model
 	dialogModel         *dialog.Model
+	footerModel         *footer.Model
 }
 
 // New initializes the UIModel, which is basically the UI orchestrator of the application. It starts with the state
@@ -94,6 +96,7 @@ func New(
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),
+		footerModel:         footer.New(),
 	}
 
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
