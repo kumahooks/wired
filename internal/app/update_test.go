@@ -19,6 +19,7 @@ import (
 	"wired/internal/app/action"
 	"wired/internal/app/components/dialog"
 	"wired/internal/app/components/initializing"
+	"wired/internal/app/components/playlist"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
@@ -1589,4 +1590,532 @@ func TestHandleDiscoverFilesResultMessageDoesNotLogErrors(t *testing.T) {
 
 	assert.Nil(t, command)
 	assert.Empty(t, model.initializationModel.LogLines(), "cancellation should not log an error")
+}
+
+// seedLibraryTrack inserts a track into the test model's library, keyed by path.
+func seedLibraryTrack(model *UIModel, path string) {
+	model.library.File[path] = &audio.AudioFile{
+		Path:   path,
+		Title:  "title of " + path,
+		Artist: "artist",
+		Album:  "album",
+	}
+}
+
+// newLivePlayerForTest attaches a real mute player to the speaker.
+func newLivePlayerForTest(t *testing.T) *audio.Player {
+	t.Helper()
+
+	player := audio.StartPlayer(context.Background())
+	if playerError := player.Err(); playerError != nil {
+		t.Skipf("no audio device in this environment: %v", playerError)
+	}
+
+	t.Cleanup(player.Close)
+
+	return player
+}
+
+func TestHandleEnqueueTrackAction(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		seedLibrary     bool
+		seedQueuePath   string
+		wantQueued      int
+		wantLastMessage string
+	}{
+		{
+			name:            "unknown track reports and queues nothing",
+			seedLibrary:     false,
+			wantQueued:      0,
+			wantLastMessage: "the track under the cursor is not in the library w_w",
+		},
+		{
+			name:            "known track queues and reports",
+			seedLibrary:     true,
+			wantQueued:      1,
+			wantLastMessage: "queued title of /track.flac",
+		},
+		{
+			name:            "already queued track reports the duplicate",
+			seedLibrary:     true,
+			seedQueuePath:   "/track.flac",
+			wantQueued:      1,
+			wantLastMessage: "title of /track.flac is already in the queue",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+
+			if test.seedLibrary {
+				seedLibraryTrack(model, "/track.flac")
+			}
+			if test.seedQueuePath != "" {
+				seedLibraryTrack(model, test.seedQueuePath)
+				model.playlistModel.Push(audio.AudioFile{Path: test.seedQueuePath})
+			}
+
+			model.handleEnqueueTrackAction("/track.flac")
+
+			queuedPath, hasQueuedTrack := model.playlistModel.FirstTrackPath()
+			if test.wantQueued == 0 {
+				assert.False(t, hasQueuedTrack, "the queue must stay empty")
+			} else {
+				require.True(t, hasQueuedTrack)
+				assert.Equal(t, "/track.flac", queuedPath)
+			}
+
+			assert.True(
+				t,
+				model.notificationModel.HasActiveNotifications(),
+				"the action must report through a notification",
+			)
+
+			renderedNotifications := model.notificationModel.Render(80, 24)
+			assert.Contains(t, flattenRender(testutil.StripANSI(renderedNotifications)), test.wantLastMessage)
+		})
+	}
+}
+
+func TestHandleEnqueueAlbumActionFromLibrary(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	// a library built through the catalog: two tracks of one album, the album key joins artist and album name.
+	for _, path := range []string{"/music/album/01.flac", "/music/album/02.flac"} {
+		model.library.File[path] = &audio.AudioFile{
+			Path:   path,
+			Title:  "track " + path,
+			Artist: "artist a",
+			Album:  "album x",
+		}
+	}
+	catalog := audio.BuildCatalog(model.library)
+	model.libraryModel.SetCatalog(catalog)
+	require.Len(t, catalog.Albums, 1)
+	albumKey := catalog.Albums[0].Key
+
+	// queue the album, then requeue the same one: the second pass reports the partial reject.
+	model.handleEnqueueAlbumAction(albumKey)
+
+	queuedPath, hasQueuedTrack := model.playlistModel.FirstTrackPath()
+	require.True(t, hasQueuedTrack, "a library album must enqueue")
+	assert.Equal(t, "/music/album/01.flac", queuedPath)
+
+	model.handleEnqueueAlbumAction(albumKey)
+	flattened := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Contains(
+		t,
+		flattened,
+		"every track from album x is already in the queue",
+		"the requeue must be rejected wholesale, notifications: %s",
+		flattened,
+	)
+}
+
+func TestHandleEnqueueUnknownAlbumAction(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	model.handleEnqueueAlbumAction("gone artist/album gone")
+
+	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
+	assert.False(t, hasQueuedTrack, "an unknown album must enqueue nothing")
+
+	renderedNotifications := model.notificationModel.Render(80, 24)
+	assert.Contains(
+		t,
+		flattenRender(testutil.StripANSI(renderedNotifications)),
+		"the album under the cursor is not in the library w_w",
+	)
+}
+
+func TestHandlePopTrackAction(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	// popping from an empty queue reports nothing.
+	model.handlePopTrackAction()
+	assert.False(t, model.notificationModel.HasActiveNotifications())
+
+	seedLibraryTrack(model, "/track.flac")
+	model.handleEnqueueTrackAction("/track.flac")
+	model.handlePopTrackAction()
+
+	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
+	assert.False(t, hasQueuedTrack, "the popped track must leave the queue")
+
+	renderedNotifications := model.notificationModel.Render(80, 24)
+	assert.Contains(t, flattenRender(testutil.StripANSI(renderedNotifications)), "popped title of /track.flac")
+}
+
+func TestHandlePlayOrPauseActionEmptyQueue(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	command := model.handlePlayOrPauseAction()
+	assert.Nil(t, command)
+
+	renderedNotifications := model.notificationModel.Render(80, 24)
+	assert.Contains(
+		t,
+		flattenRender(testutil.StripANSI(renderedNotifications)),
+		"the queue is empty, nothing to play w_w",
+	)
+}
+
+func TestHandlePlayOrPauseActionUsesSelectionOverHead(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	for _, path := range []string{"/a.flac", "/b.flac"} {
+		seedLibraryTrack(model, path)
+		model.handleEnqueueTrackAction(path)
+	}
+
+	model.playlistModel.HandleMessage(tea.KeyPressMsg{Code: 'j', Text: "j"})
+
+	command := model.handlePlayOrPauseAction()
+	require.NotNil(t, command)
+
+	message := executeCmd(t, command)
+	result, ok := message.(playbackResultMessage)
+
+	require.True(t, ok, "the play command must surface a playbackResultMessage, got %T", message)
+	assert.Equal(t, "/b.flac", result.filePath)
+	assert.False(t, result.isNextTrack, "a manual play is not an automatic advance")
+}
+
+func TestHandlePlayOrPauseActionWithTerminatedPlayer(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	seedLibraryTrack(model, "/a.flac")
+	model.handleEnqueueTrackAction("/a.flac")
+	model.playlistModel.SetPlayingTrack("/a.flac")
+
+	command := model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
+	assert.Nil(t, command, "a dead player must not spawn a play command")
+
+	renderedNotifications := model.notificationModel.Render(80, 24)
+	assert.Contains(t, flattenRender(testutil.StripANSI(renderedNotifications)), "playback is unavailable x_x")
+}
+
+func TestHandlePopTrackActionRemovesThePlayingTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	for _, path := range []string{"/a.flac", "/b.flac"} {
+		seedLibraryTrack(model, path)
+		model.handleEnqueueTrackAction(path)
+	}
+	model.playlistModel.SetPlayingTrack("/a.flac")
+
+	// the cursor sits on the head, the played track.
+	model.handlePopTrackAction()
+
+	_, hasTrack := model.playlistModel.AdvancePlayingTrack()
+	assert.False(t, hasTrack, "advancing from a popped played track must stop instead of skipping")
+}
+
+func TestHandlePlaybackResultMessage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name                 string
+		message              playbackResultMessage
+		wantFooterText       string
+		wantFooterTitle      string
+		wantNotification     bool
+		wantNotificationText string
+	}{
+		{
+			name:             "busy errors are swallowed",
+			message:          playbackResultMessage{err: fmt.Errorf("[audio:Play] %w", audio.ErrBusy)},
+			wantFooterText:   "Idle",
+			wantNotification: false,
+		},
+		{
+			name:                 "play errors idle the footer and notify",
+			message:              playbackResultMessage{err: errors.New("decoder exploded")},
+			wantFooterText:       "Idle",
+			wantNotification:     true,
+			wantNotificationText: "playback did not respond x_x: decoder exploded",
+		},
+		{
+			name:                 "manual play plays the footer and notifies",
+			message:              playbackResultMessage{trackTitle: "song", filePath: "/a.flac"},
+			wantFooterText:       "Playing",
+			wantFooterTitle:      "song",
+			wantNotification:     true,
+			wantNotificationText: "playing song",
+		},
+		{
+			name:             "automatic advance plays the footer without notifying",
+			message:          playbackResultMessage{trackTitle: "song", filePath: "/a.flac", isNextTrack: true},
+			wantFooterText:   "Playing",
+			wantFooterTitle:  "song",
+			wantNotification: false,
+		},
+		{
+			name:                 "pause marks the footer paused and notifies",
+			message:              playbackResultMessage{trackTitle: "song", filePath: "/a.flac", isPaused: true},
+			wantFooterText:       "Paused",
+			wantNotification:     true,
+			wantNotificationText: "paused song",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			model.handlePlaybackResultMessage(test.message)
+
+			assert.Contains(
+				t,
+				testutil.StripANSI(model.footerModel.Render(80)),
+				test.wantFooterText,
+				"footer mode text mismatch",
+			)
+			assert.Contains(
+				t,
+				testutil.StripANSI(model.footerModel.Render(80)),
+				test.wantFooterTitle,
+				"footer title mismatch",
+			)
+			assert.Equal(t, test.wantNotification, model.notificationModel.HasActiveNotifications())
+
+			if test.wantNotification {
+				renderedNotifications := model.notificationModel.Render(80, 24)
+				assert.Contains(t, flattenRender(testutil.StripANSI(renderedNotifications)), test.wantNotificationText)
+			}
+		})
+	}
+}
+
+func TestHandlePlaybackResultMessageRecordsPlayedTrackOnlyForManualPlays(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	model.handlePlaybackResultMessage(playbackResultMessage{filePath: "/manual.flac"})
+	path, hasPlayed := model.playlistModel.PlayingTrackPath()
+
+	require.True(t, hasPlayed)
+	assert.Equal(t, "/manual.flac", path)
+
+	model.handlePlaybackResultMessage(playbackResultMessage{filePath: "/auto.flac", isNextTrack: true})
+
+	path, _ = model.playlistModel.PlayingTrackPath()
+	assert.Equal(t, "/manual.flac", path, "an automatic advance must not re-record the played track")
+}
+
+func TestHandleTrackEndedMessage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name           string
+		playMode       string
+		repeatMode     string
+		message        trackEndedMessage
+		wantCommand    bool
+		wantFooterIdle bool
+	}{
+		{
+			name:           "a stale path is dropped",
+			playMode:       "sequential",
+			repeatMode:     "all",
+			message:        trackEndedMessage{trackPath: "/stale.flac"},
+			wantFooterIdle: false,
+		},
+		{
+			name:           "advancing past the tail idles the footer",
+			playMode:       "sequential",
+			repeatMode:     "off",
+			message:        trackEndedMessage{trackPath: "/a.flac"},
+			wantFooterIdle: true,
+		},
+		{
+			name:        "advance chains the next play command and does not notify",
+			playMode:    "sequential",
+			repeatMode:  "all",
+			message:     trackEndedMessage{trackPath: "/a.flac"},
+			wantCommand: true,
+		},
+		{
+			name:        "single mode with repeat replays the same track",
+			playMode:    "single",
+			repeatMode:  "all",
+			message:     trackEndedMessage{trackPath: "/a.flac"},
+			wantCommand: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			model.player = newLivePlayerForTest(t)
+
+			for _, path := range []string{"/a.flac", "/b.flac"} {
+				seedLibraryTrack(model, path)
+				model.handleEnqueueTrackAction(path)
+			}
+
+			model.playlistModel.SetPlayingTrack("/a.flac")
+			applyModesToPlaylist(t, model.playlistModel, test.playMode, test.repeatMode)
+
+			command := model.handleTrackEndedMessage(test.message)
+
+			if !test.wantCommand {
+				assert.Nil(t, command)
+			} else {
+				require.NotNil(t, command)
+
+				message := unwrapBatchMsg(executeCmd(t, command))
+				result, ok := message.(playbackResultMessage)
+
+				require.True(t, ok, "the advance command must surface a playbackResultMessage, got %T", message)
+				assert.True(t, result.isNextTrack, "an automatic advance must tag its result")
+			}
+
+			if test.wantFooterIdle {
+				assert.Contains(t, testutil.StripANSI(model.footerModel.Render(80)), "Idle")
+				assert.NotContains(t, testutil.StripANSI(model.footerModel.Render(80)), "song")
+			}
+		})
+	}
+}
+
+func TestHandleTrackEndedMessageQueueWithoutRepeatDoesNotAdvance(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	seedLibraryTrack(model, "/a.flac")
+	model.handleEnqueueTrackAction("/a.flac")
+	model.playlistModel.SetPlayingTrack("/a.flac")
+	model.playlistModel.HandleMessage(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
+
+	command := model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
+	assert.Nil(t, command)
+	assert.Contains(t, testutil.StripANSI(model.footerModel.Render(80)), "Idle")
+}
+
+func TestTrackEndedMessageRoundsTripThroughUpdate(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	for _, path := range []string{"/a.flac", "/b.flac"} {
+		seedLibraryTrack(model, path)
+		model.handleEnqueueTrackAction(path)
+	}
+	model.playlistModel.SetPlayingTrack("/a.flac")
+
+	updatedModel, command := model.Update(trackEndedMessage{trackPath: "/a.flac"})
+	require.NotNil(t, command, "a live advance must return a command")
+
+	_, ok := updatedModel.(*UIModel)
+	require.True(t, ok, "Update returned %T, want *UIModel", updatedModel)
+
+	message := unwrapBatchMsg(executeCmd(t, command))
+	result, ok := message.(playbackResultMessage)
+
+	require.True(t, ok, "the advance command must surface a playbackResultMessage, got %T", message)
+	assert.Equal(t, "/b.flac", result.filePath)
+	assert.True(t, result.isNextTrack)
+}
+
+func applyModesToPlaylist(t *testing.T, playlistModel *playlist.Model, playMode string, repeatMode string) {
+	t.Helper()
+
+	pressMode := map[string]int{"sequential": 0, "shuffle": 1, "single": 2}
+	pressRepeat := map[string]int{"all": 0, "off": 1}
+	repeatLabels := map[string]string{"all": "repeat", "off": "no repeat"}
+
+	for range pressMode[playMode] {
+		playlistModel.HandleMessage(tea.KeyPressMsg{Code: tea.KeyTab})
+	}
+
+	for range pressRepeat[repeatMode] {
+		playlistModel.HandleMessage(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
+	}
+
+	require.Contains(t, renderPlaylistCard(t, playlistModel), playMode, "play mode label mismatch after cycling")
+	require.Contains(
+		t,
+		renderPlaylistCard(t, playlistModel),
+		repeatLabels[repeatMode],
+		"repeat mode label mismatch after cycling",
+	)
+}
+
+func renderPlaylistCard(t *testing.T, playlistModel *playlist.Model) string {
+	t.Helper()
+	return testutil.StripANSI(playlistModel.Render(80, 24))
+}
+
+func TestWhichkeyBindingsForPlaylistState(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	bindings := model.commandBindingsFor(uiPlaylist)
+
+	var popTrackBound bool
+	var reloadConfigBound bool
+	for _, binding := range bindings {
+		if _, isPopTrack := binding.Action.(action.PopTrackAction); isPopTrack {
+			popTrackBound = true
+		}
+
+		if _, isReloadConfig := binding.Action.(action.ReloadConfigAction); isReloadConfig {
+			reloadConfigBound = true
+		}
+	}
+
+	assert.True(t, popTrackBound, "the playlist state must bind pop_track")
+	assert.True(t, reloadConfigBound, "the playlist state must bind reload_config")
+}
+
+func unwrapBatchMsg(message tea.Msg) tea.Msg {
+	for {
+		batch, isBatch := message.(tea.BatchMsg)
+		if !isBatch {
+			return message
+		}
+
+		batchCommands := []tea.Cmd(batch)
+		if len(batchCommands) == 0 {
+			return nil
+		}
+
+		message = batchCommands[0]()
+	}
+}
+
+func flattenRender(rendered string) string {
+	stripped := testutil.StripANSI(rendered)
+	borders := strings.NewReplacer("╭", "", "─", "", "╮", "", "│", "", "╰", "", "╯", "", "┤", "", "├", "")
+	return strings.Join(strings.Fields(borders.Replace(stripped)), " ")
 }
