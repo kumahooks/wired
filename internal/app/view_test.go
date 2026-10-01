@@ -75,6 +75,7 @@ func TestViewContentLibraryRendersFooter(t *testing.T) {
 	t.Parallel()
 
 	model := newTestUI(t)
+	model.footerModel.SetAppName(model.config.Title)
 	model.setState(uiLibrary)
 
 	rendered := testutil.StripANSI(model.viewContent())
@@ -95,6 +96,7 @@ func TestViewContentPlaylistRendersFooter(t *testing.T) {
 	t.Parallel()
 
 	model := newTestUI(t)
+	model.footerModel.SetAppName(model.config.Title)
 	model.setState(uiPlaylist)
 
 	rendered := testutil.StripANSI(model.viewContent())

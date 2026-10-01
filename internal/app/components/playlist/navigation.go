@@ -25,7 +25,24 @@ func (model *Model) moveCursorVertically(delta int) {
 func (model *Model) cyclePlayMode() {
 	model.playMode = playMode((int(model.playMode) + 1) % playModeCount)
 	model.playlistCard.card.SetBottomTexts(
-		[]string{playModeLabel(model.playMode), queueLabel(len(model.playlistQueue))},
+		[]string{
+			playModeLabel(model.playMode),
+			repeatModeLabel(model.repeatMode),
+			queueLabel(len(model.playlistQueue)),
+		},
+		card.RightToLeft,
+	)
+}
+
+// cycleRepeatMode advances the repeat mode to the next one.
+func (model *Model) cycleRepeatMode() {
+	model.repeatMode = repeatMode((int(model.repeatMode) + 1) % repeatModeCount)
+	model.playlistCard.card.SetBottomTexts(
+		[]string{
+			playModeLabel(model.playMode),
+			repeatModeLabel(model.repeatMode),
+			queueLabel(len(model.playlistQueue)),
+		},
 		card.RightToLeft,
 	)
 }

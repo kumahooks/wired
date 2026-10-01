@@ -60,6 +60,7 @@ type KeybindMapping struct {
 	Quit       []string `toml:"quit"`
 	GoBack     []string `toml:"go_back"`
 	ChangeMode []string `toml:"change_mode"`
+	RepeatMode []string `toml:"repeat_mode"`
 
 	PlayPause []string `toml:"play_pause"`
 
@@ -162,6 +163,7 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.quit", config.Keybinds.Quit)
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
 	nonEmptyArray("keybinds.change_mode", config.Keybinds.ChangeMode)
+	nonEmptyArray("keybinds.repeat_mode", config.Keybinds.RepeatMode)
 
 	nonEmptyArray("keybinds.play_pause", config.Keybinds.PlayPause)
 

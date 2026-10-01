@@ -28,6 +28,7 @@ type KeyMap struct {
 	Quit       key.Binding
 	GoBack     key.Binding
 	ChangeMode key.Binding
+	RepeatMode key.Binding
 
 	PlayPause key.Binding
 
@@ -53,6 +54,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	quitKeys := canonicalTeaKeyNames(bindings.Quit)
 	goBackKeys := canonicalTeaKeyNames(bindings.GoBack)
 	changeModeKeys := canonicalTeaKeyNames(bindings.ChangeMode)
+	repeatModeKeys := canonicalTeaKeyNames(bindings.RepeatMode)
 
 	playPauseKeys := canonicalTeaKeyNames(bindings.PlayPause)
 
@@ -97,6 +99,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	}
 	if len(bindings.ChangeMode) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] change_mode must have at least one binding")
+	}
+	if len(bindings.RepeatMode) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] repeat_mode must have at least one binding")
 	}
 
 	if len(bindings.PlayPause) == 0 {
@@ -143,6 +148,8 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		goBackKeys,
 		changeModeKeys,
 
+		repeatModeKeys,
+
 		playPauseKeys,
 
 		viewLibraryKeys,
@@ -178,6 +185,8 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		GoBack:      newBinding(goBackKeys, "go back"),
 		OpenActions: newBinding(openActionsKeys, "open actions"),
 		ChangeMode:  newBinding(changeModeKeys, "change mode"),
+
+		RepeatMode: newBinding(repeatModeKeys, "change repeat mode"),
 
 		PlayPause: newBinding(playPauseKeys, "play or pause"),
 

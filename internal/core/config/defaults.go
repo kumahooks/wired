@@ -39,6 +39,7 @@ func Defaults() Config {
 			Quit:       []string{"ctrl+d"},
 			GoBack:     []string{"escape"},
 			ChangeMode: []string{"tab"},
+			RepeatMode: []string{"ctrl+r"},
 
 			PlayPause: []string{"p"},
 

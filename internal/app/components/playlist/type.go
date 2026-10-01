@@ -20,10 +20,22 @@ type playMode uint8
 const (
 	PlayModeSequential playMode = iota // tracks play in queue order.
 	PlayModeShuffle                    // tracks play in random order.
+	PlayModeSingle                     // only the current track plays.
 )
 
 // playModeCount is the number of play modes.
-const playModeCount = int(PlayModeShuffle) + 1
+const playModeCount = int(PlayModeSingle) + 1
+
+// repeatMode is the queue's repeat behavior.
+type repeatMode uint8
+
+const (
+	RepeatModeAll repeatMode = iota // the queue restarts from its head after the last track.
+	RepeatModeOff                   // the queue does not repeat.
+)
+
+// repeatModeCount is the number of repeat modes.
+const repeatModeCount = int(RepeatModeOff) + 1
 
 type trackEntry struct {
 	audioFile audio.AudioFile
@@ -32,6 +44,7 @@ type trackEntry struct {
 type Model struct {
 	playlistQueue []trackEntry // current playlist queue.
 	playMode      playMode     // the playback order the queue follows.
+	repeatMode    repeatMode   // the queue's repeat behavior.
 
 	// the card that renders the playlist queue rows.
 	playlistCard listCard

@@ -30,4 +30,8 @@ const (
 
 	sequentialModeLabel = "sequential" // the label of the sequential play mode.
 	shuffleModeLabel    = "shuffle"    // the label of the shuffle play mode.
+	singleModeLabel     = "single"     // the label of the single play mode.
+
+	repeatAllModeLabel = "repeat"    // the label of the repeat all mode.
+	repeatOffModeLabel = "no repeat" // the label of the repeat off mode.
 )

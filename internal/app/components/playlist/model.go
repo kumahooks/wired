@@ -20,11 +20,19 @@ func New(defaultKeyMap keymap.KeyMap) *Model {
 		playlistQueue: []trackEntry{},
 		playlistCard:  listCard{card: card.New(), cursor: -1},
 		playMode:      PlayModeSequential,
+		repeatMode:    RepeatModeAll,
 		keyMap:        defaultKeyMap,
 		style:         newStyle(theme.Default()),
 	}
 
-	model.playlistCard.card.SetBottomTexts([]string{queueLabel(0)}, card.RightToLeft)
+	model.playlistCard.card.SetBottomTexts(
+		[]string{
+			playModeLabel(model.playMode),
+			repeatModeLabel(model.repeatMode),
+			queueLabel(0),
+		},
+		card.RightToLeft,
+	)
 	model.rebuildCard()
 
 	return model
@@ -106,6 +114,11 @@ func (model *Model) PlayMode() playMode {
 	return model.playMode
 }
 
+// RepeatMode returns the queue's current repeat mode.
+func (model *Model) RepeatMode() repeatMode {
+	return model.repeatMode
+}
+
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
@@ -127,6 +140,8 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	switch {
 	case key.Matches(keyPress, model.keyMap.ChangeMode):
 		model.cyclePlayMode()
+	case key.Matches(keyPress, model.keyMap.RepeatMode):
+		model.cycleRepeatMode()
 	case key.Matches(keyPress, model.keyMap.PlayPause):
 		return action.PlayOrPauseAction{}
 	case key.Matches(keyPress, model.keyMap.MoveUp):
@@ -155,7 +170,11 @@ func (model *Model) rebuildCard() {
 	playlistCard.card.SetAlwaysRenderCursor(true)
 	playlistCard.card.SetEmptyText(emptyQueueHint)
 	playlistCard.card.SetBottomTexts(
-		[]string{playModeLabel(model.playMode), queueLabel(len(model.playlistQueue))},
+		[]string{
+			playModeLabel(model.playMode),
+			repeatModeLabel(model.repeatMode),
+			queueLabel(len(model.playlistQueue)),
+		},
 		card.RightToLeft,
 	)
 }
@@ -199,8 +218,20 @@ func playModeLabel(mode playMode) string {
 	switch mode {
 	case PlayModeShuffle:
 		return shuffleModeLabel
+	case PlayModeSingle:
+		return singleModeLabel
 	default:
 		return sequentialModeLabel
+	}
+}
+
+// repeatModeLabel returns the queue card's bottom border label with the current repeat mode label.
+func repeatModeLabel(mode repeatMode) string {
+	switch mode {
+	case RepeatModeAll:
+		return repeatAllModeLabel
+	default:
+		return repeatOffModeLabel
 	}
 }
 
