@@ -14,12 +14,24 @@ type listCard struct {
 	cursorKey string      // cursorKey is the key of the row under the cursor.
 }
 
+// playMode is the playback order the queue follows.
+type playMode uint8
+
+const (
+	PlayModeSequential playMode = iota // tracks play in queue order.
+	PlayModeShuffle                    // tracks play in random order.
+)
+
+// playModeCount is the number of play modes.
+const playModeCount = int(PlayModeShuffle) + 1
+
 type trackEntry struct {
 	audioFile audio.AudioFile
 }
 
 type Model struct {
 	playlistQueue []trackEntry // current playlist queue.
+	playMode      playMode     // the playback order the queue follows.
 
 	// the card that renders the playlist queue rows.
 	playlistCard listCard

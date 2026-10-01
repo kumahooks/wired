@@ -19,6 +19,7 @@ func New(defaultKeyMap keymap.KeyMap) *Model {
 	model := &Model{
 		playlistQueue: []trackEntry{},
 		playlistCard:  listCard{card: card.New(), cursor: -1},
+		playMode:      PlayModeSequential,
 		keyMap:        defaultKeyMap,
 		style:         newStyle(theme.Default()),
 	}
@@ -100,6 +101,11 @@ func (model *Model) FirstTrackPath() (string, bool) {
 	return model.playlistQueue[0].audioFile.Path, true
 }
 
+// PlayMode returns the queue's current play mode.
+func (model *Model) PlayMode() playMode {
+	return model.playMode
+}
+
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
@@ -119,6 +125,8 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	}
 
 	switch {
+	case key.Matches(keyPress, model.keyMap.ChangeMode):
+		model.cyclePlayMode()
 	case key.Matches(keyPress, model.keyMap.PlayPause):
 		return action.PlayOrPauseAction{}
 	case key.Matches(keyPress, model.keyMap.MoveUp):
@@ -146,7 +154,10 @@ func (model *Model) rebuildCard() {
 	playlistCard.card.SetFocused(true)
 	playlistCard.card.SetAlwaysRenderCursor(true)
 	playlistCard.card.SetEmptyText(emptyQueueHint)
-	playlistCard.card.SetBottomTexts([]string{queueLabel(len(model.playlistQueue))}, card.RightToLeft)
+	playlistCard.card.SetBottomTexts(
+		[]string{playModeLabel(model.playMode), queueLabel(len(model.playlistQueue))},
+		card.RightToLeft,
+	)
 }
 
 // buildRows builds the queue card's rows from the playlist queue.
@@ -181,6 +192,16 @@ func rowKeyAt(rows []card.Row, index int) string {
 	}
 
 	return rows[index].Key
+}
+
+// playModeLabel returns the queue card's bottom border label with the current play mode label.
+func playModeLabel(mode playMode) string {
+	switch mode {
+	case PlayModeShuffle:
+		return shuffleModeLabel
+	default:
+		return sequentialModeLabel
+	}
 }
 
 // queueLabel returns the queue card's bottom border label carrying the queued track count.

@@ -1,5 +1,7 @@
 package playlist
 
+import "wired/internal/app/components/card"
+
 // moveCursorVertically moves the queue card's cursor by delta rows, wrapping within the card's rows.
 func (model *Model) moveCursorVertically(delta int) {
 	playlistCard := &model.playlistCard
@@ -17,4 +19,13 @@ func (model *Model) moveCursorVertically(delta int) {
 	playlistCard.cursorKey = rowKeyAt(playlistCard.rows, playlistCard.cursor)
 
 	playlistCard.card.SetFocusedRow(playlistCard.cursor)
+}
+
+// cyclePlayMode advances the play mode to the next one.
+func (model *Model) cyclePlayMode() {
+	model.playMode = playMode((int(model.playMode) + 1) % playModeCount)
+	model.playlistCard.card.SetBottomTexts(
+		[]string{playModeLabel(model.playMode), queueLabel(len(model.playlistQueue))},
+		card.RightToLeft,
+	)
 }

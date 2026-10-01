@@ -27,4 +27,7 @@ const (
 
 	// the hint rendered inside the queue card when the queue holds no tracks.
 	emptyQueueHint = "the queue is empty. enqueue tracks from the library."
+
+	sequentialModeLabel = "sequential" // the label of the sequential play mode.
+	shuffleModeLabel    = "shuffle"    // the label of the shuffle play mode.
 )
