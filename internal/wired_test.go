@@ -26,7 +26,7 @@ func TestNewReturnsOrchestrator(t *testing.T) {
 
 	assert.NotNil(t, orchestrator.cancelContext, "cancelContext = nil, want non-nil")
 	assert.NotNil(t, orchestrator.cancelFunction, "cancelFunction = nil, want non-nil")
-	assert.Nil(t, orchestrator.teaProgram, "teaProgram = non-nil, want nil before Run")
+	assert.Nil(t, orchestrator.teaProgram.Load(), "teaProgram = non-nil, want nil before Run")
 	assert.NotNil(t, orchestrator.uiModel, "uiModel = nil, want non-nil")
 }
 
@@ -66,14 +66,15 @@ func TestShutdownIsIdempotent(t *testing.T) {
 	assert.ErrorIs(t, orchestrator.cancelContext.Err(), context.Canceled)
 }
 
-func TestNotifyTeaNilProgramIsNoOp(t *testing.T) {
+func TestPublishBeforeRunIsNoOp(t *testing.T) {
 	t.Parallel()
 
 	orchestrator, err := New(context.Background())
 	require.NoError(t, err)
 	t.Cleanup(orchestrator.Shutdown)
 
-	assert.NotPanics(t, func() { orchestrator.NotifyTea(nil) })
+	// no tea program runs yet so the publish must not panic.
+	assert.NotPanics(t, func() { orchestrator.Publish(nil) })
 }
 
 func TestConfigReturnsSharedPointer(t *testing.T) {

@@ -46,6 +46,15 @@ type Model struct {
 	playMode      playMode     // the playback order the queue follows.
 	repeatMode    repeatMode   // the queue's repeat behavior.
 
+	playedPath          string // the track currently or last played. It's the base AdvancePlayingTrack advances from.
+	shuffleOrder        []int  // indices into playlistQueue for the current shuffle pass.
+	shufflePosition     int    // the position the pass last returned. It's -1 before the pass's first track.
+	shuffleQueueVersion uint64 // the queueVersion the current shuffle pass was seeded against.
+	queueVersion        uint64 // bumped on every queue mutation.
+
+	// publishTrackEnded is where the playlist publishes a naturally finished track's file path.
+	publishTrackEnded func(trackPath string)
+
 	// the card that renders the playlist queue rows.
 	playlistCard listCard
 

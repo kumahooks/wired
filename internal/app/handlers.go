@@ -411,7 +411,7 @@ func (model *UIModel) handlePlayOrPauseAction() tea.Cmd {
 		return nil
 	}
 
-	return playbackToggleCommand(model.player, trackPath, audio.TrackTitle(audioFile))
+	return playbackToggleCommand(model.player, trackPath, audio.TrackTitle(audioFile), false)
 }
 
 // handlePlaybackResultMessage surfaces the play or pause result as a notification.
@@ -422,7 +422,13 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 
 	if message.err != nil {
 		model.PushNotification(fmt.Sprintf("playback did not respond x_x: %v", message.err))
+		model.footerModel.SetMode(footer.ModeIdle)
+
 		return nil
+	}
+
+	if !message.isNextTrack {
+		model.playlistModel.SetPlayingTrack(message.filePath)
 	}
 
 	if message.isPaused {
@@ -431,10 +437,38 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 	} else {
 		model.footerModel.SetMode(footer.ModePlaying)
 		model.footerModel.SetTrackTitle(message.trackTitle)
-		model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
+
+		// only notify play when the user triggered the action manually.
+		if !message.isNextTrack {
+			model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
+		}
 	}
 
 	return nil
+}
+
+// handleTrackEndedMessage advances to the track after the finished one under the queue's play and repeat modes.
+func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd {
+	playedPath, _ := model.playlistModel.PlayingTrackPath()
+	if message.trackPath != playedPath {
+		return nil
+	}
+
+	nextTrack, hasTrack := model.playlistModel.AdvancePlayingTrack()
+	if !hasTrack {
+		model.footerModel.SetMode(footer.ModeIdle)
+		model.footerModel.SetTrackTitle("")
+
+		return nil
+	}
+
+	if playerError := model.player.Err(); playerError != nil {
+		model.PushNotification(fmt.Sprintf("playback is unavailable x_x: %v", playerError))
+
+		return nil
+	}
+
+	return playbackToggleCommand(model.player, nextTrack.Path, audio.TrackTitle(&nextTrack), true)
 }
 
 // findCatalogAlbum returns the catalog's album entry with the given key, or nil.

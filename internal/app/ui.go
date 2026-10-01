@@ -42,12 +42,9 @@ type UIModel struct {
 	// orchestratorContext is the application's context, used to propagate cancel everywhere else.
 	orchestratorContext context.Context
 
-	// library is a pointer to the orchestrator's owned library data structure.
-	library *audio.Library
-	// libraryDiscoveryGeneration tags the in-flight library discovery phase, incremented each time a phase starts.
-	libraryDiscoveryGeneration uint64
-	// libraryDiscoveryCancel aborts the current discovery, if any.
-	libraryDiscoveryCancel context.CancelFunc
+	library                    *audio.Library     // a pointer to the orchestrator's owned library data structure.
+	libraryDiscoveryGeneration uint64             // tags the in-flight library discovery phase, incremented each time a phase starts.
+	libraryDiscoveryCancel     context.CancelFunc // aborts the current discovery, if any.
 
 	// player is a pointer to the orchestrator's owned audio player.
 	player *audio.Player
@@ -78,6 +75,7 @@ func New(
 	config *config.Config,
 	audioLibrary *audio.Library,
 	player *audio.Player,
+	publishMessage func(msg tea.Msg),
 ) (*UIModel, error) {
 	model := &UIModel{
 		state:               uiBootstrapping,
@@ -91,12 +89,14 @@ func New(
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),
-		playlistModel:       playlist.New(defaultKeyMap),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),
 		footerModel:         footer.New(),
+		playlistModel: playlist.New(defaultKeyMap, player, func(finishedTrackPath string) {
+			publishMessage(trackEndedMessage{trackPath: finishedTrackPath})
+		}),
 	}
 
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))

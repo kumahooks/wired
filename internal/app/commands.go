@@ -148,9 +148,16 @@ func notificationExpireCommand() tea.Cmd {
 }
 
 // playbackToggleCommand runs the player's play or pause call off the tea goroutine.
-func playbackToggleCommand(player *audio.Player, filePath string, trackTitle string) tea.Cmd {
+func playbackToggleCommand(player *audio.Player, filePath string, trackTitle string, isNextTrack bool) tea.Cmd {
 	return func() tea.Msg {
 		isPaused, err := player.Play(filePath)
-		return playbackResultMessage{trackTitle: trackTitle, err: err, isPaused: isPaused}
+
+		return playbackResultMessage{
+			trackTitle:  trackTitle,
+			filePath:    filePath,
+			err:         err,
+			isPaused:    isPaused,
+			isNextTrack: isNextTrack,
+		}
 	}
 }

@@ -4,11 +4,13 @@ package wired
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app"
 	"wired/internal/core/audio"
+	"wired/internal/core/broker"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
 )
@@ -21,7 +23,10 @@ type WiredOrchestrator struct {
 	cancelFunction context.CancelFunc
 
 	// teaProgram is a reference to the tea program, a result from `tea.NewProgram`.
-	teaProgram *tea.Program
+	teaProgram atomic.Pointer[tea.Program]
+
+	// events carries tea.Msg values to the running tea program.
+	events *broker.Broker[tea.Msg]
 
 	// uiModel is the tea's UI, which has it's own lifecycle methods (Init, Update, View) following bubbletea Elm architecture.
 	uiModel *ui.UIModel
@@ -53,15 +58,25 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	orchestrator.config = &configDefaults
 	orchestrator.library = audio.NewLibrary()
 	orchestrator.player = audio.StartPlayer(orchestrator.cancelContext)
+	orchestrator.events = broker.New[tea.Msg]()
+
+	// This is the event draining goroutine, responsible for forwarding every published message into the program's Send.
+	go func() {
+		for message := range orchestrator.events.Subscribe(orchestrator.cancelContext) {
+			if teaProgram := orchestrator.teaProgram.Load(); teaProgram != nil {
+				teaProgram.Send(message)
+			}
+		}
+	}()
 
 	// UI's model is created as per bubbletea pattern. It includes a reference to every UI component in the application.
-	// The orchestrator is passed down in order for background operations the UI spawns to be canceled elegantly.
 	uiModel, err := ui.New(
 		orchestrator.cancelContext,
 		defaultKeyMap,
 		orchestrator.config,
 		orchestrator.library,
 		orchestrator.player,
+		orchestrator.Publish,
 	)
 	if err != nil {
 		orchestrator.cancelFunction()
@@ -79,9 +94,9 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 
 // Run creates and runs the bubbletea terminal program based on the initialized UIModel.
 func (orchestrator *WiredOrchestrator) Run() (tea.Model, error) {
-	orchestrator.teaProgram = tea.NewProgram(orchestrator.uiModel, tea.WithContext(orchestrator.cancelContext))
+	orchestrator.teaProgram.Store(tea.NewProgram(orchestrator.uiModel, tea.WithContext(orchestrator.cancelContext)))
 
-	model, err := orchestrator.teaProgram.Run()
+	model, err := orchestrator.teaProgram.Load().Run()
 	return model, err
 }
 
@@ -90,19 +105,19 @@ func (orchestrator *WiredOrchestrator) Config() *config.Config {
 	return orchestrator.config
 }
 
-// NotifyTea sends to the already initialized bubbletea program a tea.Msg.
-func (orchestrator *WiredOrchestrator) NotifyTea(message tea.Msg) {
-	if orchestrator.teaProgram == nil {
-		return
-	}
-
-	orchestrator.teaProgram.Send(message)
+// Publish pushes a tea.Msg into the broker for its drain goroutine to forward to the running tea program.
+func (orchestrator *WiredOrchestrator) Publish(message tea.Msg) {
+	orchestrator.events.Publish(message)
 }
 
-// Shutdown cancels the orchestrator context, then closes the player.
+// Shutdown cancels the orchestrator context, shuts the event broker down, then closes the player.
 func (orchestrator *WiredOrchestrator) Shutdown() {
 	if orchestrator.cancelFunction != nil {
 		orchestrator.cancelFunction()
+	}
+
+	if orchestrator.events != nil {
+		orchestrator.events.Shutdown()
 	}
 
 	if orchestrator.player != nil {

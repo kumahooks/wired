@@ -80,7 +80,14 @@ type notificationExpireMessage struct{}
 
 // playbackResultMessage is produced by playbackToggleCommand once the player answers a play or pause request.
 type playbackResultMessage struct {
-	trackTitle string
-	err        error
-	isPaused   bool
+	trackTitle  string
+	filePath    string
+	err         error
+	isPaused    bool
+	isNextTrack bool
+}
+
+// trackEndedMessage is produced by the playlist's track-end routine when the player reports a track that finished naturally.
+type trackEndedMessage struct {
+	trackPath string
 }

@@ -14,15 +14,17 @@ import (
 	"wired/internal/core/theme"
 )
 
-// New returns a Model rendering an empty queue.
-func New(defaultKeyMap keymap.KeyMap) *Model {
+// New returns a Model rendering an initially empty queue. It spawns the goroutine that watches the track-end channel,
+// publishing every naturally finished track's file path through publishTrackEnded.
+func New(defaultKeyMap keymap.KeyMap, player *audio.Player, publishTrackEnded func(trackPath string)) *Model {
 	model := &Model{
-		playlistQueue: []trackEntry{},
-		playlistCard:  listCard{card: card.New(), cursor: -1},
-		playMode:      PlayModeSequential,
-		repeatMode:    RepeatModeAll,
-		keyMap:        defaultKeyMap,
-		style:         newStyle(theme.Default()),
+		playlistQueue:     []trackEntry{},
+		playlistCard:      listCard{card: card.New(), cursor: -1},
+		playMode:          PlayModeSequential,
+		repeatMode:        RepeatModeAll,
+		keyMap:            defaultKeyMap,
+		style:             newStyle(theme.Default()),
+		publishTrackEnded: publishTrackEnded,
 	}
 
 	model.playlistCard.card.SetBottomTexts(
@@ -34,6 +36,8 @@ func New(defaultKeyMap keymap.KeyMap) *Model {
 		card.RightToLeft,
 	)
 	model.rebuildCard()
+
+	go listenTrackEnded(model.publishTrackEnded, player.TrackEnded())
 
 	return model
 }
@@ -60,6 +64,8 @@ func (model *Model) PushBatch(audioFiles []audio.AudioFile) (accepted int, rejec
 
 		queuedPaths[audioFile.Path] = true
 		model.playlistQueue = append(model.playlistQueue, trackEntry{audioFile: audioFile})
+		model.queueVersion++
+
 		accepted++
 	}
 
@@ -82,6 +88,7 @@ func (model *Model) PopUnderCursor() (audio.AudioFile, bool) {
 		model.playlistQueue[:playlistCard.cursor],
 		model.playlistQueue[playlistCard.cursor+1:]...,
 	)
+	model.queueVersion++
 
 	playlistCard.cursor = min(playlistCard.cursor, len(model.playlistQueue)-1)
 	playlistCard.cursorKey = rowKeyAt(model.buildRows(), playlistCard.cursor)
@@ -149,6 +156,7 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	case key.Matches(keyPress, model.keyMap.MoveDown):
 		model.moveCursorVertically(1)
 	}
+
 	return action.NoAction{}
 }
 
@@ -187,6 +195,13 @@ func (model *Model) buildRows() []card.Row {
 	}
 
 	return rows
+}
+
+// listenTrackEnded publishes every naturally finished track's file path to the playlist's track-end subscriber.
+func listenTrackEnded(publishTrackEnded func(trackPath string), trackEnded <-chan string) {
+	for trackPath := range trackEnded {
+		publishTrackEnded(trackPath)
+	}
 }
 
 // resolveCursorByKey resolves a cursor that must land on the row carrying cursorKey. An empty cursorKey deselects.

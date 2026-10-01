@@ -42,9 +42,13 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case notificationExpireMessage:
 		model.notificationModel.PruneExpired()
 
-	// Playback: the play or pause call answered by the player.
+	// Playback:
+	// the play or pause call answered by the player.
 	case playbackResultMessage:
 		commands = append(commands, model.handlePlaybackResultMessage(message))
+	// the playlist's track-end routine reported a track finished playing.
+	case trackEndedMessage:
+		commands = append(commands, model.handleTrackEndedMessage(message))
 
 	// Tea commands are below.
 	case tea.WindowSizeMsg:

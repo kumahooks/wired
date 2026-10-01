@@ -18,9 +18,9 @@ const (
 
 // Decorative constants for the playlist view.
 const (
-	headerTitle     = "playlist"                                         // the screen's title line.
-	headerSeparator = " · "                                              // the screen's title separator, between the title and the subtitle.
-	headerSubtitle  = "I am my daddy's daughter, and I'm my mommy's son" // the subtitle next to the header title.
+	headerTitle     = "playlist"                                // the screen's title line.
+	headerSeparator = " · "                                     // the screen's title separator, between the title and the subtitle.
+	headerSubtitle  = "Alrighty then, picture this if you will" // the subtitle next to the header title.
 
 	// the fallback message rendered on tiny windows.
 	smallWindowText = "the window is too small to render the playlist."
@@ -35,3 +35,6 @@ const (
 	repeatAllModeLabel = "repeat"    // the label of the repeat all mode.
 	repeatOffModeLabel = "no repeat" // the label of the repeat off mode.
 )
+
+// noShufflePosition marks a pass that has not returned its first track yet.
+const noShufflePosition = -1

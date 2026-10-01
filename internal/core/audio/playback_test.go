@@ -52,11 +52,12 @@ func newPlayerForTest(t *testing.T) *Player {
 
 	player := &Player{
 		speakerSampleRate: beep.SampleRate(speakerSampleRate),
-		ended:             make(chan *trackPipeline, 1),
-		drainDone:         make(chan struct{}),
-		terminated:        make(chan struct{}),
+		endedChannel:      make(chan *trackPipeline, 1),
+		trackEndedChannel: make(chan string, 1),
+		drainDoneChannel:  make(chan struct{}),
+		terminatedChannel: make(chan struct{}),
 	}
-	player.source = newTrackStream(player.ended)
+	player.source = newTrackStream(player.endedChannel)
 	player.ctrl = &beep.Ctrl{Streamer: player.source}
 	go player.drainEnded()
 
@@ -82,7 +83,7 @@ func TestTerminatedPlayerIsDeadOnArrival(t *testing.T) {
 }
 
 func TestClosingErrorWording(t *testing.T) {
-	withCause := &Player{terminated: make(chan struct{})}
+	withCause := &Player{terminatedChannel: make(chan struct{})}
 	withCause.setTerminatedErr(fmt.Errorf("speaker failed"))
 
 	err := withCause.closingError("[audio:Play]")
@@ -90,7 +91,7 @@ func TestClosingErrorWording(t *testing.T) {
 	assert.Contains(t, err.Error(), "player terminated")
 	assert.Contains(t, err.Error(), "speaker failed")
 
-	withoutCause := &Player{terminated: make(chan struct{})}
+	withoutCause := &Player{terminatedChannel: make(chan struct{})}
 	err = withoutCause.closingError("[audio:Play]")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "player is closed")
@@ -161,14 +162,14 @@ func TestFreshPlayDropsStaleEndedEvent(t *testing.T) {
 
 	decoder, _, err := openDecoder(testTone)
 	require.NoError(t, err)
-	player.ended <- &trackPipeline{streamer: decoder, decoder: decoder, filePath: testTone}
+	player.endedChannel <- &trackPipeline{streamer: decoder, decoder: decoder, filePath: testTone}
 
 	trackPath := testTone
 	_, playErr := player.Play(trackPath)
 	require.NoError(t, playErr)
 
 	select {
-	case <-player.ended:
+	case <-player.endedChannel:
 		t.Fatal("a fresh play must drop the stale end event")
 	default:
 	}
@@ -192,7 +193,7 @@ func TestPlayOnClosedPlayerReturnsClosingError(t *testing.T) {
 func TestPlayOnClosedEndedChannelDoesNotPanic(t *testing.T) {
 	player := newPlayerForTest(t)
 
-	close(player.ended)
+	close(player.endedChannel)
 
 	_, err := player.Play("testdata/gone.wav")
 
@@ -283,14 +284,14 @@ func TestCloseDetachesSourceAndClosesEndedChannel(t *testing.T) {
 	assert.Nil(t, player.source.pipeline.Load(), "Close must clear the playing track")
 
 	select {
-	case _, ok := <-player.ended:
+	case _, ok := <-player.endedChannel:
 		assert.False(t, ok, "the ended channel must read as closed right after Close")
 	default:
 		t.Fatal("the drained wake-up path must already be closed")
 	}
 
 	select {
-	case <-player.drainDone:
+	case <-player.drainDoneChannel:
 	case <-time.After(2 * time.Second):
 		t.Fatal("the drain goroutine must stop with Close")
 	}
@@ -306,14 +307,14 @@ func TestDrainEndedClosesTheDecoder(t *testing.T) {
 	ended := make(chan *trackPipeline, 1)
 
 	stream := newTrackStream(ended)
-	player := &Player{ended: ended, drainDone: make(chan struct{})}
+	player := &Player{endedChannel: ended, drainDoneChannel: make(chan struct{})}
 	player.source = stream
 
 	go player.drainEnded()
 
 	defer func() {
-		close(player.ended)
-		<-player.drainDone
+		close(player.endedChannel)
+		<-player.drainDoneChannel
 	}()
 
 	ended <- &trackPipeline{streamer: countingDecoder, decoder: countingDecoder, filePath: testTone}
@@ -321,4 +322,47 @@ func TestDrainEndedClosesTheDecoder(t *testing.T) {
 	assert.Eventually(t, func() bool {
 		return countingDecoder.closeCount.Load() == 1
 	}, 2*time.Second, 10*time.Millisecond, "the drain must close the finished decoder")
+}
+
+func TestDrainEndedSignalsTrackEnded(t *testing.T) {
+	decoder, _, err := openDecoder(testTone)
+	require.NoError(t, err)
+
+	ended := make(chan *trackPipeline, 1)
+	trackEnded := make(chan string, 1)
+
+	player := &Player{endedChannel: ended, trackEndedChannel: trackEnded, drainDoneChannel: make(chan struct{})}
+	player.source = newTrackStream(ended)
+
+	go player.drainEnded()
+
+	defer func() {
+		close(player.endedChannel)
+		<-player.drainDoneChannel
+	}()
+
+	ended <- &trackPipeline{streamer: decoder, decoder: decoder, filePath: testTone}
+
+	select {
+	case trackPath := <-trackEnded:
+		assert.Equal(t, testTone, trackPath, "the drain must signal the finished track's file path")
+	case <-time.After(2 * time.Second):
+		t.Fatal("the drain must signal the track-end channel")
+	}
+}
+
+func TestCloseClosesTrackEndedAfterDrainExits(t *testing.T) {
+	player := newPlayerForTest(t)
+
+	_, err := player.Play(testTone)
+	require.NoError(t, err)
+
+	player.Close()
+
+	select {
+	case _, ok := <-player.trackEndedChannel:
+		assert.False(t, ok, "the track-end channel must read as closed right after Close")
+	default:
+		t.Fatal("Close must leave the track-end channel closed, after the drain has exited")
+	}
 }

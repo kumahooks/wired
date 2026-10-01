@@ -15,13 +15,16 @@ import (
 // Player drives the beep engine. The speaker plays the track the player holds (trackStream) under a pause switch (ctrl),
 // and silence fills the gaps whenever nothing plays.
 type Player struct {
-	speakerSampleRate beep.SampleRate     // the rate the speaker was initialized with.
-	ctrl              *beep.Ctrl          // the pause switch over the playing track, wired once when the speaker starts.
-	source            *trackStream        // holds the playing track.
-	ended             chan *trackPipeline // tracks that ran out report through it.
-	drainDone         chan struct{}       // closes when the ended drain goroutine has stopped.
-	cancelContext     context.Context     // derives from the orchestrator context.
-	cancelFunction    context.CancelFunc  // cancels cancelContext.
+	speakerSampleRate beep.SampleRate // the rate the speaker was initialized with.
+	ctrl              *beep.Ctrl      // the pause switch over the playing track, wired once when the speaker starts.
+	source            *trackStream    // holds the playing track.
+
+	endedChannel      chan *trackPipeline // tracks that ran out report through it.
+	trackEndedChannel chan string         // signals the app layer that a track ran out, carrying the track's file path.
+	drainDoneChannel  chan struct{}       // closes when the ended drain goroutine has stopped.
+
+	cancelContext  context.Context    // derives from the orchestrator context.
+	cancelFunction context.CancelFunc // cancels cancelContext.
 
 	playedPath string // the track believed to be loaded.
 	isPaused   bool   // whether that track is believed to be paused.
@@ -33,7 +36,7 @@ type Player struct {
 	hasSpeakerStarted bool          // true once this player ran speaker.Play.
 	isToggleInFlight  atomic.Bool   // makes a second Play while one is still running fail with ErrBusy.
 	closeOnce         sync.Once     // makes Close safe to call twice.
-	terminated        chan struct{} // closes when Close has detached the source from the speaker.
+	terminatedChannel chan struct{} // closes when Close has detached the source from the speaker.
 
 	// why the engine died, if it did.
 	terminatedErrMu sync.Mutex
@@ -67,15 +70,16 @@ func StartPlayer(parent context.Context) *Player {
 
 	player := &Player{
 		speakerSampleRate: outputSampleRate,
-		ended:             make(chan *trackPipeline, 1),
-		drainDone:         make(chan struct{}),
+		endedChannel:      make(chan *trackPipeline, 1),
+		trackEndedChannel: make(chan string, 1),
+		drainDoneChannel:  make(chan struct{}),
 		cancelContext:     cancelContext,
 		cancelFunction:    cancelFunction,
-		terminated:        make(chan struct{}),
+		terminatedChannel: make(chan struct{}),
 		isSuspended:       true,
 		hasSpeakerStarted: true,
 	}
-	player.source = newTrackStream(player.ended)
+	player.source = newTrackStream(player.endedChannel)
 	player.ctrl = &beep.Ctrl{Streamer: player.source}
 
 	go player.drainEnded()
@@ -85,14 +89,26 @@ func StartPlayer(parent context.Context) *Player {
 	return player
 }
 
+// TrackEnded returns the channel signalled with the finished track's file path every time a track exhausts naturally.
+func (player *Player) TrackEnded() <-chan string {
+	if player.trackEndedChannel == nil {
+		trackEnded := make(chan string)
+		close(trackEnded)
+
+		return trackEnded
+	}
+
+	return player.trackEndedChannel
+}
+
 // Err says why the player is dead, or nil while it is still alive.
 func (player *Player) Err() error {
-	if player.terminated == nil {
+	if player.terminatedChannel == nil {
 		return fmt.Errorf("[audio:Err] player is not initialized")
 	}
 
 	select {
-	case <-player.terminated:
+	case <-player.terminatedChannel:
 		if cause := player.terminatedCause(); cause != nil {
 			return cause
 		}
@@ -126,19 +142,23 @@ func (player *Player) Close() {
 			player.suspendSpeaker()
 		}
 
-		if player.ended != nil {
-			close(player.ended)
+		if player.endedChannel != nil {
+			close(player.endedChannel)
 		}
 
-		if player.drainDone != nil {
-			<-player.drainDone
+		if player.drainDoneChannel != nil {
+			<-player.drainDoneChannel
 		}
 
-		if player.terminated != nil {
+		if player.trackEndedChannel != nil {
+			close(player.trackEndedChannel)
+		}
+
+		if player.terminatedChannel != nil {
 			select {
-			case <-player.terminated:
+			case <-player.terminatedChannel:
 			default:
-				close(player.terminated)
+				close(player.terminatedChannel)
 			}
 		}
 	})
@@ -152,12 +172,12 @@ func (player *Player) Play(filePath string) (isPaused bool, err error) {
 
 	defer player.isToggleInFlight.Store(false)
 
-	if player.terminated == nil {
+	if player.terminatedChannel == nil {
 		return false, fmt.Errorf("[audio:Play] player is not initialized")
 	}
 
 	select {
-	case <-player.terminated:
+	case <-player.terminatedChannel:
 		return false, player.closingError("[audio:Play]")
 	default:
 	}
@@ -173,13 +193,26 @@ func (player *Player) Play(filePath string) (isPaused bool, err error) {
 	return player.loadTrack(filePath)
 }
 
-// drainEnded closes the decoder of every naturally finished track, one at a time.
+// drainEnded closes the decoder of every naturally finished track, one at a time, and signals the app layer.
 func (player *Player) drainEnded() {
-	for pipeline := range player.ended {
+	for pipeline := range player.endedChannel {
 		_ = pipeline.decoder.Close()
+
+		if player.trackEndedChannel != nil {
+			select {
+			case player.trackEndedChannel <- pipeline.filePath:
+			default:
+				select {
+				case <-player.trackEndedChannel:
+				default:
+				}
+
+				player.trackEndedChannel <- pipeline.filePath
+			}
+		}
 	}
 
-	close(player.drainDone)
+	close(player.drainDoneChannel)
 }
 
 // togglePause flips the pause switch of the held track.
@@ -205,7 +238,7 @@ func (player *Player) togglePause() (isPaused bool, err error) {
 // loadTrack decodes the track and hands it to the speaker.
 func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 	select {
-	case stale, ok := <-player.ended:
+	case stale, ok := <-player.endedChannel:
 		if ok {
 			_ = stale.decoder.Close()
 		}
@@ -221,7 +254,7 @@ func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 
 	speaker.Lock()
 	select {
-	case <-player.terminated:
+	case <-player.terminatedChannel:
 		speaker.Unlock()
 		_ = decoder.Close()
 
@@ -308,11 +341,11 @@ func (player *Player) closingError(prefix string) error {
 // terminatedPlayer builds an already dead player, carrying its cause.
 func terminatedPlayer(reason error) *Player {
 	player := &Player{
-		terminated: make(chan struct{}),
+		terminatedChannel: make(chan struct{}),
 	}
 
 	player.setTerminatedErr(reason)
-	close(player.terminated)
+	close(player.terminatedChannel)
 
 	return player
 }
