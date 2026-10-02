@@ -7,8 +7,6 @@ import (
 	"unicode"
 
 	"charm.land/lipgloss/v2"
-
-	"wired/internal/app/action"
 )
 
 // Render returns the whichkey card.
@@ -56,25 +54,32 @@ func (model *Model) mappedActions() []actionEntry {
 	entries := make([]actionEntry, 0, len(model.bindings))
 	for _, binding := range model.bindings {
 		help := binding.Keys.Help()
-		entries = append(entries, model.actionEntry(help.Key, model.annotateDescription(help.Desc, binding.Action)))
+		glyph, _ := actionGlyph(binding.Action)
+
+		entries = append(entries, model.actionEntry(help.Key, help.Desc, glyph))
 	}
 
 	return entries
 }
 
-// actionEntry renders one "{key} -> {description}" line together with its width.
-func (model *Model) actionEntry(key string, description string) actionEntry {
-	text := model.renderEntry(key, description)
+// actionEntry renders one "{key} -> [{glyph} ]{description}" line together with its width.
+func (model *Model) actionEntry(key string, description string, glyph string) actionEntry {
+	text := model.renderEntry(key, description, glyph)
 	return actionEntry{key: key, text: text, width: lipgloss.Width(text)}
 }
 
 // renderEntry formats a single command line in the "{key} -> {description}" form.
-func (model *Model) renderEntry(key string, description string) string {
+func (model *Model) renderEntry(key string, description string, glyph string) string {
 	parts := []string{
 		model.style.key.Render(key),
 		model.style.separator.Render("->"),
-		model.style.description.Render(description),
 	}
+
+	if glyph != "" {
+		parts = append(parts, model.style.glyph.Render(glyph))
+	}
+
+	parts = append(parts, description)
 
 	return strings.Join(parts, " ")
 }
@@ -136,20 +141,10 @@ func (model *Model) renderHint() string {
 	parts := []string{
 		model.style.key.Render(model.closeKey),
 		model.style.separator.Render("·"),
-		model.style.description.Render("close"),
+		"close",
 	}
 
 	return strings.Join(parts, " ")
-}
-
-// annotateDescription prefixes the description with the action's glyph when one exists.
-func (model *Model) annotateDescription(description string, element action.Action) string {
-	glyph, ok := actionGlyph(element)
-	if !ok {
-		return description
-	}
-
-	return glyph + " " + description
 }
 
 // sortActions orders the entries by key rank and then alphabetically.

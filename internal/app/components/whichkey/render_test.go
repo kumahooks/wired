@@ -34,7 +34,7 @@ func TestRenderContainsCommandEntry(t *testing.T) {
 	rendered := testutil.StripANSI(model.Render(40, 10))
 
 	assert.Contains(t, rendered, "ctrl+d -> quit")
-	assert.Contains(t, rendered, "R -> ↻ reload config")
+	assert.Contains(t, rendered, "R -> 󰑓 reload config")
 }
 
 func TestMappedActions(t *testing.T) {
@@ -49,9 +49,10 @@ func TestMappedActions(t *testing.T) {
 
 	for index, binding := range bindings {
 		help := binding.Keys.Help()
+		glyph, _ := actionGlyph(binding.Action)
 		assert.Equal(
 			t,
-			model.renderEntry(help.Key, model.annotateDescription(help.Desc, binding.Action)),
+			model.renderEntry(help.Key, help.Desc, glyph),
 			actions[index].text,
 		)
 		assert.Equal(t, lipgloss.Width(actions[index].text), actions[index].width)
@@ -71,12 +72,12 @@ func TestSortActionsRanksLowerUpperDigitCombo(t *testing.T) {
 
 	model := newTestModel(t)
 	actions := []actionEntry{
-		model.actionEntry("ctrl+d", "quit"),
-		model.actionEntry("5", "digit"),
-		model.actionEntry("Q", "uppercase"),
-		model.actionEntry("a", "lowercase"),
-		model.actionEntry("tab", "combo"),
-		model.actionEntry("B", "uppercase"),
+		model.actionEntry("ctrl+d", "quit", ""),
+		model.actionEntry("5", "digit", ""),
+		model.actionEntry("Q", "uppercase", ""),
+		model.actionEntry("a", "lowercase", ""),
+		model.actionEntry("tab", "combo", ""),
+		model.actionEntry("B", "uppercase", ""),
 	}
 
 	sortActions(actions)
@@ -93,12 +94,12 @@ func TestLayoutRowsFixedColumnWidth(t *testing.T) {
 
 	model := newTestModel(t)
 	actions := []actionEntry{
-		model.actionEntry("a", "one"),
-		model.actionEntry("b", "two"),
-		model.actionEntry("c", "three"),
-		model.actionEntry("d", "four"),
-		model.actionEntry("e", "five"),
-		model.actionEntry("f", "six"),
+		model.actionEntry("a", "one", ""),
+		model.actionEntry("b", "two", ""),
+		model.actionEntry("c", "three", ""),
+		model.actionEntry("d", "four", ""),
+		model.actionEntry("e", "five", ""),
+		model.actionEntry("f", "six", ""),
 	}
 
 	rows := model.layoutRows(actions, 28, 24)
@@ -126,7 +127,7 @@ func TestLayoutRowsSingleColumnOnNarrowWindow(t *testing.T) {
 
 	model := newTestModel(t)
 	actions := []actionEntry{
-		model.actionEntry("ctrl+d", "quit"),
+		model.actionEntry("ctrl+d", "quit", ""),
 	}
 
 	rows := model.layoutRows(actions, 10, 24)
@@ -156,7 +157,7 @@ func TestLayoutRowsGrowsColumnsWhenRowsCannotFitEveryEntry(t *testing.T) {
 	}
 	actions := make([]actionEntry, 0, len(actionList))
 	for _, entry := range actionList {
-		actions = append(actions, model.actionEntry(entry.key, entry.description))
+		actions = append(actions, model.actionEntry(entry.key, entry.description, ""))
 	}
 
 	// A window whose height bound (1 row at windowHeight 8) is smaller than the width-driven row count, so the layout
@@ -187,7 +188,7 @@ func TestLayoutRowsGrowsColumnsWhenHeightBoundTruncatesRows(t *testing.T) {
 	}
 	actions := make([]actionEntry, 0, len(actionList))
 	for _, entry := range actionList {
-		actions = append(actions, model.actionEntry(entry.key, entry.description))
+		actions = append(actions, model.actionEntry(entry.key, entry.description, ""))
 	}
 
 	// The width allows two columns (3 rows each) but the height allows only 2 rows, so columns grow to 3.
@@ -200,13 +201,18 @@ func TestLayoutRowsGrowsColumnsWhenHeightBoundTruncatesRows(t *testing.T) {
 	}
 }
 
-func TestAnnotateDescription(t *testing.T) {
+func TestRenderEntry(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
 
-	assert.Equal(t, "↻ reload config", model.annotateDescription("reload config", action.ReloadConfigAction{}))
-	assert.Equal(t, "quit", model.annotateDescription("quit", action.QuitAction{}))
+	assert.Contains(t, testutil.StripANSI(model.renderEntry("R", "reload config", "󰑓")), "reload config")
+	assert.Equal(
+		t,
+		"ctrl+d -> quit",
+		testutil.StripANSI(model.renderEntry("ctrl+d", "quit", "")),
+		"a missing glyph leaves the description alone",
+	)
 }
 
 func TestRenderNarrowWindowSnapshot(t *testing.T) {
@@ -226,14 +232,14 @@ func TestActionGlyph(t *testing.T) {
 		wantGlyph string
 		wantOK    bool
 	}{
-		{"reload config glyph", action.ReloadConfigAction{}, "↻", true},
-		{"enqueue glyph", action.EnqueueAction{ClearBefore: false}, "♪", true},
-		{"enqueue and clear glyph", action.EnqueueAction{ClearBefore: true}, "♫", true},
-		{"pop track glyph", action.PopTrackAction{}, "⏏", true},
-		{"repeat mode glyph", action.ToggleRepeatModeAction{}, "⟲", true},
-		{"play mode glyph", action.TogglePlayModeAction{}, "⇄", true},
+		{"reload config glyph", action.ReloadConfigAction{}, "󰑓", true},
+		{"enqueue glyph", action.EnqueueAction{ClearBefore: false}, "󰷞", true},
+		{"enqueue and clear glyph", action.EnqueueAction{ClearBefore: true}, "󰝛", true},
+		{"pop track glyph", action.PopTrackAction{}, "", true},
+		{"repeat mode glyph", action.ToggleRepeatModeAction{}, "󰑖", true},
+		{"play mode glyph", action.TogglePlayModeAction{}, "", true},
 		{"clear playlist glyph", action.ClearPlaylistAction{}, "🗑", true},
-		{"toggle mute glyph", action.ToggleVolumeMuteAction{}, "", true},
+		{"toggle mute glyph", action.ToggleVolumeMuteAction{}, "", true},
 		{"non-action has no glyph", action.QuitAction{}, "", false},
 	}
 

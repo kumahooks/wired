@@ -18,27 +18,23 @@ const (
 )
 
 // ThemeConfig holds the color palette as #RRGGBB hex strings, read directly from TOML.
-// TODO: I loaded all my color palette from my webserver. Eventually it's wise to delete the unused colors :)
 type ThemeConfig struct {
-	Surface           string `toml:"surface"`
-	SurfaceAlt        string `toml:"surface_alt"`
-	BorderPanel       string `toml:"border_panel"`
-	BorderHairline    string `toml:"border_hairline"`
-	TextPrimary       string `toml:"text_primary"`
-	TextStrong        string `toml:"text_strong"`
-	TextMuted         string `toml:"text_muted"`
-	TextDim           string `toml:"text_dim"`
-	TextFaint         string `toml:"text_faint"`
-	TextPlaceholder   string `toml:"text_placeholder"`
-	AccentInteractive string `toml:"accent_interactive"`
-	AccentDeep        string `toml:"accent_deep"`
-	AccentBright      string `toml:"accent_bright"`
-	AccentConfirm     string `toml:"accent_confirm"`
-	AccentLink        string `toml:"accent_link"`
-	AccentPrompt      string `toml:"accent_prompt"`
-	AccentDanger      string `toml:"accent_danger"`
-	AccentError       string `toml:"accent_error"`
-	Track             string `toml:"track"`
+	Surface                string `toml:"surface"`
+	SurfaceAlt             string `toml:"surface_alt"`
+	BorderPanel            string `toml:"border_panel"`
+	Track                  string `toml:"track"`
+	TextFaint              string `toml:"text_faint"`
+	TextMuted              string `toml:"text_muted"`
+	TextDim                string `toml:"text_dim"`
+	TextPrimary            string `toml:"text_primary"`
+	TextStrong             string `toml:"text_strong"`
+	AccentDeep             string `toml:"accent_deep"`
+	AccentInteractive      string `toml:"accent_interactive"`
+	AccentInteractiveLight string `toml:"accent_interactive_light"`
+	AccentPrompt           string `toml:"accent_prompt"`
+	AccentBright           string `toml:"accent_bright"`
+	AccentError            string `toml:"accent_error"`
+	AccentDanger           string `toml:"accent_danger"`
 }
 
 type ActionsMapping struct {
@@ -195,22 +191,19 @@ func (config *Config) validateConfigValues() error {
 	hexColor("theme.surface", config.Theme.Surface)
 	hexColor("theme.surface_alt", config.Theme.SurfaceAlt)
 	hexColor("theme.border_panel", config.Theme.BorderPanel)
-	hexColor("theme.border_hairline", config.Theme.BorderHairline)
-	hexColor("theme.text_primary", config.Theme.TextPrimary)
-	hexColor("theme.text_strong", config.Theme.TextStrong)
+	hexColor("theme.track", config.Theme.Track)
+	hexColor("theme.text_faint", config.Theme.TextFaint)
 	hexColor("theme.text_muted", config.Theme.TextMuted)
 	hexColor("theme.text_dim", config.Theme.TextDim)
-	hexColor("theme.text_faint", config.Theme.TextFaint)
-	hexColor("theme.text_placeholder", config.Theme.TextPlaceholder)
-	hexColor("theme.accent_interactive", config.Theme.AccentInteractive)
+	hexColor("theme.text_primary", config.Theme.TextPrimary)
+	hexColor("theme.text_strong", config.Theme.TextStrong)
 	hexColor("theme.accent_deep", config.Theme.AccentDeep)
-	hexColor("theme.accent_bright", config.Theme.AccentBright)
-	hexColor("theme.accent_confirm", config.Theme.AccentConfirm)
-	hexColor("theme.accent_link", config.Theme.AccentLink)
+	hexColor("theme.accent_interactive", config.Theme.AccentInteractive)
+	hexColor("theme.accent_interactive_light", config.Theme.AccentInteractiveLight)
 	hexColor("theme.accent_prompt", config.Theme.AccentPrompt)
-	hexColor("theme.accent_danger", config.Theme.AccentDanger)
+	hexColor("theme.accent_bright", config.Theme.AccentBright)
 	hexColor("theme.accent_error", config.Theme.AccentError)
-	hexColor("theme.track", config.Theme.Track)
+	hexColor("theme.accent_danger", config.Theme.AccentDanger)
 
 	return errors.Join(errs...)
 }

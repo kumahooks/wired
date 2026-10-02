@@ -8,23 +8,23 @@ import (
 func actionGlyph(element action.Action) (string, bool) {
 	switch element := element.(type) {
 	case action.ReloadConfigAction:
-		return "↻", true
+		return "󰑓", true
 	case action.EnqueueAction:
 		if element.ClearBefore {
-			return "♫", true
+			return "󰝛", true
 		}
 
-		return "♪", true
+		return "󰷞", true
 	case action.PopTrackAction:
-		return "⏏", true
+		return "", true
 	case action.ToggleRepeatModeAction:
-		return "⟲", true
+		return "󰑖", true
 	case action.TogglePlayModeAction:
-		return "⇄", true
+		return "", true
 	case action.ClearPlaylistAction:
 		return "🗑", true
 	case action.ToggleVolumeMuteAction:
-		return "", true
+		return "", true
 	default:
 		return "", false
 	}

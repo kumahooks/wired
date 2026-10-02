@@ -10,49 +10,43 @@ import (
 )
 
 type Theme struct {
-	Surface           color.Color
-	SurfaceAlt        color.Color
-	BorderPanel       color.Color
-	BorderHairline    color.Color
-	TextPrimary       color.Color
-	TextStrong        color.Color
-	TextMuted         color.Color
-	TextDim           color.Color
-	TextFaint         color.Color
-	TextPlaceholder   color.Color
-	AccentInteractive color.Color
-	AccentDeep        color.Color
-	AccentBright      color.Color
-	AccentConfirm     color.Color
-	AccentLink        color.Color
-	AccentPrompt      color.Color
-	AccentDanger      color.Color
-	AccentError       color.Color
-	Track             color.Color
+	Surface                color.Color
+	SurfaceAlt             color.Color
+	BorderPanel            color.Color
+	Track                  color.Color
+	TextFaint              color.Color
+	TextMuted              color.Color
+	TextDim                color.Color
+	TextPrimary            color.Color
+	TextStrong             color.Color
+	AccentDeep             color.Color
+	AccentInteractive      color.Color
+	AccentInteractiveLight color.Color
+	AccentPrompt           color.Color
+	AccentBright           color.Color
+	AccentError            color.Color
+	AccentDanger           color.Color
 }
 
 // New initializes all of the theme's colors by mapping each hex string to a lipgloss color.
 func New(configTheme config.ThemeConfig) Theme {
 	return Theme{
-		Surface:           lipgloss.Color(configTheme.Surface),
-		SurfaceAlt:        lipgloss.Color(configTheme.SurfaceAlt),
-		BorderPanel:       lipgloss.Color(configTheme.BorderPanel),
-		BorderHairline:    lipgloss.Color(configTheme.BorderHairline),
-		TextPrimary:       lipgloss.Color(configTheme.TextPrimary),
-		TextStrong:        lipgloss.Color(configTheme.TextStrong),
-		TextMuted:         lipgloss.Color(configTheme.TextMuted),
-		TextDim:           lipgloss.Color(configTheme.TextDim),
-		TextFaint:         lipgloss.Color(configTheme.TextFaint),
-		TextPlaceholder:   lipgloss.Color(configTheme.TextPlaceholder),
-		AccentInteractive: lipgloss.Color(configTheme.AccentInteractive),
-		AccentDeep:        lipgloss.Color(configTheme.AccentDeep),
-		AccentBright:      lipgloss.Color(configTheme.AccentBright),
-		AccentConfirm:     lipgloss.Color(configTheme.AccentConfirm),
-		AccentLink:        lipgloss.Color(configTheme.AccentLink),
-		AccentPrompt:      lipgloss.Color(configTheme.AccentPrompt),
-		AccentDanger:      lipgloss.Color(configTheme.AccentDanger),
-		AccentError:       lipgloss.Color(configTheme.AccentError),
-		Track:             lipgloss.Color(configTheme.Track),
+		Surface:                lipgloss.Color(configTheme.Surface),
+		SurfaceAlt:             lipgloss.Color(configTheme.SurfaceAlt),
+		BorderPanel:            lipgloss.Color(configTheme.BorderPanel),
+		Track:                  lipgloss.Color(configTheme.Track),
+		TextFaint:              lipgloss.Color(configTheme.TextFaint),
+		TextMuted:              lipgloss.Color(configTheme.TextMuted),
+		TextDim:                lipgloss.Color(configTheme.TextDim),
+		TextPrimary:            lipgloss.Color(configTheme.TextPrimary),
+		TextStrong:             lipgloss.Color(configTheme.TextStrong),
+		AccentDeep:             lipgloss.Color(configTheme.AccentDeep),
+		AccentInteractive:      lipgloss.Color(configTheme.AccentInteractive),
+		AccentInteractiveLight: lipgloss.Color(configTheme.AccentInteractiveLight),
+		AccentPrompt:           lipgloss.Color(configTheme.AccentPrompt),
+		AccentBright:           lipgloss.Color(configTheme.AccentBright),
+		AccentError:            lipgloss.Color(configTheme.AccentError),
+		AccentDanger:           lipgloss.Color(configTheme.AccentDanger),
 	}
 }
 
