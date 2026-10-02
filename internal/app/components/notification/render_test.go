@@ -50,7 +50,7 @@ func TestRenderClipsLongMessage(t *testing.T) {
 	)
 }
 
-func TestRenderCapsAtMaxRenderedNotifications(t *testing.T) {
+func TestRenderCapsAtMaxNotifications(t *testing.T) {
 	t.Parallel()
 
 	model := New()
@@ -61,7 +61,7 @@ func TestRenderCapsAtMaxRenderedNotifications(t *testing.T) {
 	rendered := testutil.StripANSI(model.Render(80, 24))
 
 	cardCount := strings.Count(rendered, "╭")
-	assert.Equal(t, maxRenderedNotifications, cardCount, "rendered cards:\n%s", rendered)
+	assert.Equal(t, maxNotifications, cardCount, "rendered cards:\n%s", rendered)
 }
 
 func TestRenderRightAlignsStackedCards(t *testing.T) {

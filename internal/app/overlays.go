@@ -4,7 +4,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"wired/internal/app/components/dialog"
-	"wired/internal/app/components/notification"
 	"wired/internal/app/components/whichkey"
 )
 
@@ -27,11 +26,7 @@ func (model *UIModel) composeOverlays(base string) string {
 
 	// notifications is a FIFO queue where UIModel can push notifications to and show to the user in an overlay.
 	if model.notificationModel.HasActiveNotifications() {
-		baseLayer.AddLayers(notification.Anchor(
-			model.notificationModel.Render(model.windowWidth, model.overlayWindowHeight()),
-			model.windowWidth,
-			model.overlayWindowHeight(),
-		))
+		baseLayer.AddLayers(model.notificationModel.Anchors(model.windowWidth, model.overlayWindowHeight())...)
 	}
 
 	// the confirm dialog is a modal question rendered on top of every other overlay.

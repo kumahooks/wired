@@ -3,20 +3,49 @@ package notification
 import (
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestAnchorPositionsBottomRight(t *testing.T) {
+func TestAnchorsStackBottomRightByOwnWidth(t *testing.T) {
 	t.Parallel()
 
-	content := "uwu"
-	windowWidth := 80
+	model := New()
+	model.PushNotification("tiny")
+	tallMessage := "a considerably longer notification message"
+	model.PushNotification(tallMessage)
+
+	windowWidth := 40
 	windowHeight := 24
 
-	layer := Anchor(content, windowWidth, windowHeight)
+	layers := model.Anchors(windowWidth, windowHeight)
 
-	assert.Equal(t, content, layer.GetContent())
-	assert.Equal(t, windowWidth-len(content), layer.GetX(), "X should pin the content to the right edge")
-	assert.Equal(t, windowHeight-1, layer.GetY(), "Y should pin the content to the bottom edge")
-	assert.Equal(t, zIndex, layer.GetZ())
+	require.Len(t, layers, 2)
+
+	tinyLayer, tallLayer := layers[0], layers[1]
+	tinyWidth, tinyHeight := lipgloss.Size(tinyLayer.GetContent())
+	tallWidth, tallHeight := lipgloss.Size(tallLayer.GetContent())
+
+	// Each card occupies the cells it covers and nothing else.
+	assert.Equal(t, tinyWidth, tinyLayer.Width(), "the tiny card's layer should be its own width")
+	assert.Equal(t, tallWidth, tallLayer.Width(), "the tall card's layer should be its own width")
+
+	// Both cards are pinned to the right edge.
+	assert.Equal(t, windowWidth-tinyWidth, tinyLayer.GetX())
+	assert.Equal(t, windowWidth-tallWidth, tallLayer.GetX())
+
+	// Cards stack from the bottom up, the first pushed card on top.
+	totalHeight := tinyHeight + tallHeight
+	assert.Equal(t, windowHeight-totalHeight, tinyLayer.GetY())
+	assert.Equal(t, windowHeight-totalHeight+tinyHeight, tallLayer.GetY())
+
+	assert.Equal(t, zIndex, tinyLayer.GetZ())
+	assert.Equal(t, zIndex, tallLayer.GetZ())
+}
+
+func TestAnchorsEmptyQueueReturnsNoLayers(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, New().Anchors(80, 24))
 }

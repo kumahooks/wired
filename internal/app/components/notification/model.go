@@ -34,11 +34,16 @@ func (model *Model) PruneExpired() {
 	model.notifications = model.notifications[expiredCount:]
 }
 
+// PushNotification appends a notification, popping the oldest ones when the queue is over maxNotifications.
 func (model *Model) PushNotification(message string) {
 	model.notifications = append(model.notifications, Notification{
 		message:   message,
 		expiresAt: time.Now().UTC().Add(Lifetime),
 	})
+
+	if overflow := len(model.notifications) - maxNotifications; overflow > 0 {
+		model.notifications = model.notifications[overflow:]
+	}
 }
 
 func (model *Model) HasActiveNotifications() bool {

@@ -66,6 +66,24 @@ func TestPushNotificationPreservesFIFOOrder(t *testing.T) {
 	assert.Equal(t, []string{"first", "second", "third"}, messages)
 }
 
+func TestPushNotificationPopsOldestWhenOverMax(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	for _, message := range []string{"one", "two", "three", "four", "five", "six"} {
+		model.PushNotification(message)
+	}
+
+	require.Len(t, model.notifications, maxNotifications)
+
+	messages := make([]string, 0, len(model.notifications))
+	for _, notification := range model.notifications {
+		messages = append(messages, notification.message)
+	}
+
+	assert.Equal(t, []string{"three", "four", "five", "six"}, messages)
+}
+
 func TestPruneExpired(t *testing.T) {
 	t.Parallel()
 

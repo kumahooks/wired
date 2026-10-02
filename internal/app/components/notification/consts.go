@@ -14,7 +14,7 @@ const (
 	cardBorderWidth = 2
 
 	// maxRenderedNotifications simply represents the maximum amount of stacked vertical cards at once.
-	maxRenderedNotifications = 4
+	maxNotifications = 4
 
 	// zIndex is the card's z-order in the overlay compositor.
 	zIndex = 30

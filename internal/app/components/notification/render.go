@@ -6,21 +6,22 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// Render draws up to maxRenderedNotifications cards, stacked vertically and aligned right. Each card wraps its text to
-// half the window width and clips its content to maxContentHeight lines.
+// Render draws the notification cards, stacked vertically and aligned right.
 func (model *Model) Render(windowWidth int, windowHeight int) string {
+	cards := model.renderCards(windowWidth)
+	return lipgloss.JoinVertical(lipgloss.Right, cards...)
+}
+
+// renderCards renders every notification's card, wrapping each to the max card width for the window.
+func (model *Model) renderCards(windowWidth int) []string {
 	maxCardWidth := max(windowWidth/2, 1) - cardBorderWidth
-	notifications := make([]string, 0, maxRenderedNotifications)
 
+	cards := make([]string, 0, len(model.notifications))
 	for _, notification := range model.notifications {
-		if len(notifications) >= maxRenderedNotifications {
-			break
-		}
-
-		notifications = append(notifications, model.renderCard(notification.message, maxCardWidth))
+		cards = append(cards, model.renderCard(notification.message, maxCardWidth))
 	}
 
-	return lipgloss.JoinVertical(lipgloss.Right, notifications...)
+	return cards
 }
 
 // renderCard wraps a message to maxWidth, clips it to maxContentHeight, and draws it with the card's rounded border.
