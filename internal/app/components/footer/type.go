@@ -24,7 +24,8 @@ func (mode Mode) modeText() string {
 type Model struct {
 	// rendered in the left corner of the bar
 	mode        Mode   // the current mode of the playback (Idle, Playing, Paused).
-	middleText  string // the currently playing track's title, empty when idle.
+	trackText   string // the currently playing track's title, empty when idle.
+	volumeText  string // the playback volume as an icon plus percentage.
 	appNameText string // the music player's name.
 
 	// style is the styles (such as lipgloss colors) used in the view rendering.

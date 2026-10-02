@@ -17,6 +17,7 @@ type ActionsKeyMap struct {
 	RepeatMode      key.Binding
 	PlayMode        key.Binding
 	ClearPlaylist   key.Binding
+	ToggleMute      key.Binding
 }
 
 type KeyMap struct {
@@ -34,6 +35,9 @@ type KeyMap struct {
 
 	PlayPause       key.Binding
 	PlayPauseLoaded key.Binding
+
+	VolumeUp   key.Binding
+	VolumeDown key.Binding
 
 	ViewLibrary      key.Binding
 	ViewPlaylist     key.Binding
@@ -61,6 +65,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	playPauseKeys := canonicalTeaKeyNames(bindings.PlayPause)
 	playLoadedKeys := canonicalTeaKeyNames(bindings.PlayPauseLoaded)
 
+	volumeUpKeys := canonicalTeaKeyNames(bindings.VolumeUp)
+	volumeDownKeys := canonicalTeaKeyNames(bindings.VolumeDown)
+
 	viewLibraryKeys := canonicalTeaKeyNames(bindings.ViewLibrary)
 	viewPlaylistKeys := canonicalTeaKeyNames(bindings.ViewPlaylist)
 	viewLibraryStatsKeys := canonicalTeaKeyNames(bindings.ViewLibraryStats)
@@ -74,6 +81,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	repeatModeKeys := canonicalTeaKeyNames(bindings.Actions.RepeatMode)
 	playModeKeys := canonicalTeaKeyNames(bindings.Actions.PlayMode)
 	clearPlaylistKeys := canonicalTeaKeyNames(bindings.Actions.ClearPlaylist)
+	toggleMuteKeys := canonicalTeaKeyNames(bindings.Actions.ToggleMute)
 
 	if len(bindings.MoveLeft) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] move_left must have at least one binding")
@@ -114,6 +122,13 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		return KeyMap{}, fmt.Errorf("[keymap:New] play_pause_loaded must have at least one binding")
 	}
 
+	if len(bindings.VolumeUp) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] volume_up must have at least one binding")
+	}
+	if len(bindings.VolumeDown) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] volume_down must have at least one binding")
+	}
+
 	if len(bindings.ViewLibrary) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] view_library must have at least one binding")
 	}
@@ -149,6 +164,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.Actions.ClearPlaylist) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] clear_playlist must have at least one binding")
 	}
+	if len(bindings.Actions.ToggleMute) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] toggle_mute must have at least one binding")
+	}
 
 	generalKeys := [][]string{
 		moveLeftKeys,
@@ -166,6 +184,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		playPauseKeys,
 		playLoadedKeys,
 
+		volumeUpKeys,
+		volumeDownKeys,
+
 		viewLibraryKeys,
 		viewPlaylistKeys,
 		viewLibraryStatsKeys,
@@ -180,6 +201,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		repeatModeKeys,
 		playModeKeys,
 		clearPlaylistKeys,
+		toggleMuteKeys,
 	}
 
 	if err := rejectDuplicateKeys(generalKeys); err != nil {
@@ -206,6 +228,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		PlayPause:       newBinding(playPauseKeys, "play or pause the selected track"),
 		PlayPauseLoaded: newBinding(playLoadedKeys, "play or pause the loaded track"),
 
+		VolumeUp:   newBinding(volumeUpKeys, "increase the volume"),
+		VolumeDown: newBinding(volumeDownKeys, "decrease the volume"),
+
 		ViewLibrary:      newBinding(viewLibraryKeys, "view library ui"),
 		ViewPlaylist:     newBinding(viewPlaylistKeys, "view playlist ui"),
 		ViewLibraryStats: newBinding(viewLibraryStatsKeys, "view library stats ui"),
@@ -218,6 +243,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 			RepeatMode:      newBinding(repeatModeKeys, "change repeat mode"),
 			PlayMode:        newBinding(playModeKeys, "change play mode"),
 			ClearPlaylist:   newBinding(clearPlaylistKeys, "clear the playlist queue"),
+			ToggleMute:      newBinding(toggleMuteKeys, "mute or unmute the playback"),
 		},
 	}, nil
 }

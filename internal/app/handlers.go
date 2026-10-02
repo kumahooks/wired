@@ -468,14 +468,19 @@ func (model *UIModel) resolveEnqueueTrack(filePath string) enqueueTargetResoluti
 	}
 }
 
-// handlePopTrackAction pops the track under the playlist queue's cursor from the queue, stopping playback if active.
+// handlePopTrackAction pops the track under the playlist queue's cursor from the queue.
 func (model *UIModel) handlePopTrackAction() tea.Cmd {
+	playingPath, wasPlaying := model.playlistModel.PlayingTrackPath()
+
 	poppedAudioFile, wasPopped := model.playlistModel.PopUnderCursor()
 	if !wasPopped {
 		return nil
 	}
 
-	model.stopPlaybackOf(poppedAudioFile.Path)
+	if wasPlaying && poppedAudioFile.Path == playingPath {
+		model.stopPlaybackOf(playingPath)
+	}
+
 	model.PushNotification(fmt.Sprintf("popped %s", audio.TrackTitle(&poppedAudioFile)))
 
 	return nil
@@ -617,6 +622,35 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 	}
 
 	return playbackToggleCommand(model.player, nextTrack.Path, audio.TrackTitle(&nextTrack), true)
+}
+
+// handleVolumeUpAction increases the playback volume and reports it on the footer's volume item.
+func (model *UIModel) handleVolumeUpAction() tea.Cmd {
+	model.player.SetVolume(model.player.Volume() + volumeStepPercent)
+	model.footerModel.SetVolume(model.player.Volume())
+
+	return nil
+}
+
+// handleVolumeDownAction decreases the playback volume and reports it on the footer's volume item.
+func (model *UIModel) handleVolumeDownAction() tea.Cmd {
+	model.player.SetVolume(model.player.Volume() - volumeStepPercent)
+	model.footerModel.SetVolume(model.player.Volume())
+	return nil
+}
+
+// handleToggleVolumeMuteAction mutes or unmutes the playback, reports it on the footer's volume item, and notifies.
+func (model *UIModel) handleToggleVolumeMuteAction() tea.Cmd {
+	volume := model.player.ToggleMute()
+	model.footerModel.SetVolume(volume)
+
+	if volume == 0 {
+		model.PushNotification("volume muted")
+	} else {
+		model.PushNotification(fmt.Sprintf("volume unmuted at %d%%", volume))
+	}
+
+	return nil
 }
 
 // findCatalogAlbum returns the catalog's album entry with the given key, or nil.

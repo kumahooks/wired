@@ -143,6 +143,7 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
 			action.Binding{Keys: model.keyMap.Actions.Enqueue, Action: action.EnqueueAction{ClearBefore: false}},
 			action.Binding{Keys: model.keyMap.Actions.EnqueueAndClear, Action: action.EnqueueAction{ClearBefore: true}},
+			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
 		)
 	case uiPlaylist:
 		bindings = append(
@@ -152,6 +153,7 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			action.Binding{Keys: model.keyMap.Actions.RepeatMode, Action: action.ToggleRepeatModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.PlayMode, Action: action.TogglePlayModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ClearPlaylist, Action: action.ClearPlaylistAction{}},
+			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
 		)
 	case uiLibraryStats:
 		bindings = append(

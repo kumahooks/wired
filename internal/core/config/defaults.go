@@ -43,6 +43,9 @@ func Defaults() Config {
 			PlayPause:       []string{"p"},
 			PlayPauseLoaded: []string{"P"},
 
+			VolumeUp:   []string{"+"},
+			VolumeDown: []string{"-"},
+
 			ViewLibrary:      []string{"1"},
 			ViewPlaylist:     []string{"2"},
 			ViewLibraryStats: []string{"3"},
@@ -56,6 +59,7 @@ func Defaults() Config {
 				RepeatMode:      []string{"r"},
 				PlayMode:        []string{"m"},
 				ClearPlaylist:   []string{"X"},
+				ToggleMute:      []string{"v"},
 			},
 		},
 	}

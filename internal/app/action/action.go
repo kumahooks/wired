@@ -69,6 +69,15 @@ type PlayOrPauseAction struct{}
 // PlayPauseLoadedAction requests the playlist's loaded track to play or pause.
 type PlayPauseLoadedAction struct{}
 
+// VolumeUpAction requests the playback volume to increase.
+type VolumeUpAction struct{}
+
+// VolumeDownAction requests the playback volume to decrease.
+type VolumeDownAction struct{}
+
+// ToggleVolumeMuteAction requests the playback volume to mute or unmute.
+type ToggleVolumeMuteAction struct{}
+
 // DiscoverLibraryFullAction requests a full re-discovery of the known library paths.
 type DiscoverLibraryFullAction struct{}
 

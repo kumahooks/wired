@@ -49,6 +49,7 @@ type ActionsMapping struct {
 	RepeatMode      []string `toml:"repeat_mode"`
 	PlayMode        []string `toml:"play_mode"`
 	ClearPlaylist   []string `toml:"clear_playlist"`
+	ToggleMute      []string `toml:"toggle_mute"`
 }
 
 type KeybindMapping struct {
@@ -66,6 +67,9 @@ type KeybindMapping struct {
 
 	PlayPause       []string `toml:"play_pause"`
 	PlayPauseLoaded []string `toml:"play_pause_loaded"`
+
+	VolumeUp   []string `toml:"volume_up"`
+	VolumeDown []string `toml:"volume_down"`
 
 	ViewLibrary      []string `toml:"view_library"`
 	ViewPlaylist     []string `toml:"view_playlist"`
@@ -170,6 +174,9 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.play_pause", config.Keybinds.PlayPause)
 	nonEmptyArray("keybinds.play_pause_loaded", config.Keybinds.PlayPauseLoaded)
 
+	nonEmptyArray("keybinds.volume_up", config.Keybinds.VolumeUp)
+	nonEmptyArray("keybinds.volume_down", config.Keybinds.VolumeDown)
+
 	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
 	nonEmptyArray("keybinds.actions.enqueue", config.Keybinds.Actions.Enqueue)
 	nonEmptyArray("keybinds.actions.enqueue_and_clear", config.Keybinds.Actions.EnqueueAndClear)
@@ -177,6 +184,7 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.actions.repeat_mode", config.Keybinds.Actions.RepeatMode)
 	nonEmptyArray("keybinds.actions.play_mode", config.Keybinds.Actions.PlayMode)
 	nonEmptyArray("keybinds.actions.clear_playlist", config.Keybinds.Actions.ClearPlaylist)
+	nonEmptyArray("keybinds.actions.toggle_mute", config.Keybinds.Actions.ToggleMute)
 
 	nonEmptyArray("keybinds.view_library", config.Keybinds.ViewLibrary)
 	nonEmptyArray("keybinds.view_playlist", config.Keybinds.ViewPlaylist)

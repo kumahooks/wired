@@ -118,6 +118,14 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(action.OpenLibraryStatsAction{})
 	}
 
+	// Volume keys work wherever the footer renders.
+	if key.Matches(message, model.keyMap.VolumeUp) {
+		return model.handleComponentAction(action.VolumeUpAction{})
+	}
+	if key.Matches(message, model.keyMap.VolumeDown) {
+		return model.handleComponentAction(action.VolumeDownAction{})
+	}
+
 	if model.state == uiLibrary {
 		return model.handleComponentAction(model.libraryModel.HandleMessage(message))
 	}
@@ -221,6 +229,14 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return model.handlePlayOrPauseAction()
 	case action.PlayPauseLoadedAction:
 		return model.handlePlayPauseLoadedAction()
+
+	// Volume actions.
+	case action.VolumeUpAction:
+		return model.handleVolumeUpAction()
+	case action.VolumeDownAction:
+		return model.handleVolumeDownAction()
+	case action.ToggleVolumeMuteAction:
+		return model.handleToggleVolumeMuteAction()
 
 	// Whichkey specific actions.
 	case action.ReloadConfigAction:

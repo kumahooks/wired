@@ -1843,6 +1843,39 @@ func TestHandlePopTrackActionRemovesThePlayingTrack(t *testing.T) {
 	assert.NotContains(t, testutil.StripANSI(renderedFooter), "song", "the footer must drop the popped track's title")
 }
 
+func TestHandlePopTrackActionKeepsPlayingOtherTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	for _, path := range []string{"/a.flac", "/b.flac"} {
+		seedLibraryTrack(model, path)
+		model.handleEnqueueAction(trackTarget(path), false)
+	}
+	model.playlistModel.SetPlayingTrack("/b.flac")
+	model.footerModel.SetMode(footer.ModePlaying)
+	model.footerModel.SetTrackTitle("title of /b.flac")
+
+	model.handlePopTrackAction()
+
+	_, hasTrack := model.playlistModel.FirstTrackPath()
+	assert.True(t, hasTrack, "the played track must stay in the queue")
+
+	playingPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	assert.True(t, hasPlayingTrack, "popping another track must not reset the playing track")
+	assert.Equal(t, "/b.flac", playingPath)
+
+	renderedFooter := model.footerModel.Render(80)
+	assert.Contains(t, testutil.StripANSI(renderedFooter), "Playing", "popping another track must not idle the footer")
+	assert.Contains(
+		t,
+		testutil.StripANSI(renderedFooter),
+		"title of /b.flac",
+		"the footer must keep the playing track's title",
+	)
+}
+
 func TestHandleClearPlaylistAction(t *testing.T) {
 	t.Parallel()
 
@@ -2248,6 +2281,7 @@ func TestWhichkeyBindingsForPlaylistState(t *testing.T) {
 	var repeatModeBound bool
 	var playModeBound bool
 	var clearPlaylistBound bool
+	var toggleMuteBound bool
 	for _, binding := range bindings {
 		if _, isPopTrack := binding.Action.(action.PopTrackAction); isPopTrack {
 			popTrackBound = true
@@ -2268,6 +2302,10 @@ func TestWhichkeyBindingsForPlaylistState(t *testing.T) {
 		if _, isClearPlaylist := binding.Action.(action.ClearPlaylistAction); isClearPlaylist {
 			clearPlaylistBound = true
 		}
+
+		if _, isToggleMute := binding.Action.(action.ToggleVolumeMuteAction); isToggleMute {
+			toggleMuteBound = true
+		}
 	}
 
 	assert.True(t, popTrackBound, "the playlist state must bind pop_track")
@@ -2275,6 +2313,7 @@ func TestWhichkeyBindingsForPlaylistState(t *testing.T) {
 	assert.True(t, repeatModeBound, "the playlist state must bind repeat_mode")
 	assert.True(t, playModeBound, "the playlist state must bind play_mode")
 	assert.True(t, clearPlaylistBound, "the playlist state must bind clear_playlist")
+	assert.True(t, toggleMuteBound, "the playlist state must bind toggle_mute")
 }
 
 func unwrapBatchMsg(message tea.Msg) tea.Msg {

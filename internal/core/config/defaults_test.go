@@ -81,12 +81,15 @@ func TestDefaults(t *testing.T) {
 	assertKeybinds("go_back", defaults.Keybinds.GoBack)
 	assertKeybinds("change_mode", defaults.Keybinds.ChangeMode)
 	assertKeybinds("play_pause", defaults.Keybinds.PlayPause)
+	assertKeybinds("volume_up", defaults.Keybinds.VolumeUp)
+	assertKeybinds("volume_down", defaults.Keybinds.VolumeDown)
 	assertKeybinds("view_library", defaults.Keybinds.ViewLibrary)
 	assertKeybinds("view_playlist", defaults.Keybinds.ViewPlaylist)
 	assertKeybinds("view_library_stats", defaults.Keybinds.ViewLibraryStats)
 
 	assertKeybinds("open_actions", defaults.Keybinds.OpenActions)
 	assertKeybinds("actions.reload_config", defaults.Keybinds.Actions.ReloadConfig)
+	assertKeybinds("actions.toggle_mute", defaults.Keybinds.Actions.ToggleMute)
 }
 
 func TestDefaultsTOMLRoundTrip(t *testing.T) {

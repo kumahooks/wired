@@ -33,6 +33,9 @@ type Player struct {
 	suspendMutex sync.Mutex // guards suspended and the speaker suspend/resume calls.
 	isSuspended  bool       // true when speaker.Suspend() has been called.
 
+	volumeFactor     atomic.Int64 // the volume factor, the percent scaled to millionths of full volume.
+	volumeBeforeMute atomic.Int64 // the volume percent to restore on unmute, 0 when not muted.
+
 	hasSpeakerStarted bool          // true once this player ran speaker.Play.
 	isToggleInFlight  atomic.Bool   // makes a second Play while one is still running fail with ErrBusy.
 	closeOnce         sync.Once     // makes Close safe to call twice.
@@ -81,6 +84,7 @@ func StartPlayer(parent context.Context) *Player {
 	}
 	player.source = newTrackStream(player.endedChannel)
 	player.ctrl = &beep.Ctrl{Streamer: player.source}
+	player.volumeFactor.Store(volumeFactorScale)
 
 	go player.drainEnded()
 
@@ -286,6 +290,7 @@ func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 	}
 
 	stream := beep.Resample(resampleQuality, format.SampleRate, player.speakerSampleRate, decoder)
+	volumedStream := newVolumeStream(stream, &player.volumeFactor)
 
 	speaker.Lock()
 	select {
@@ -297,7 +302,7 @@ func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 	default:
 	}
 
-	replaced := player.source.swap(&trackPipeline{streamer: stream, decoder: decoder, filePath: filePath})
+	replaced := player.source.swap(&trackPipeline{streamer: volumedStream, decoder: decoder, filePath: filePath})
 
 	player.ctrl.Paused = false
 	speaker.Unlock()

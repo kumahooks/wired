@@ -19,5 +19,8 @@ const (
 	minWindowWidth  = 20
 )
 
+// volumeStepPercent is how much a volume up or down action changes the playback volume.
+const volumeStepPercent = 5
+
 // discoveryProgressTickInterval is how often the UI ticks the discovery progress reporter while a discovery is running.
 const discoveryProgressTickInterval = 100 * time.Millisecond
