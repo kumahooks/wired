@@ -237,13 +237,13 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 
 		Actions: ActionsKeyMap{
 			ReloadConfig:    newBinding(reloadConfigKeys, "reload config"),
-			Enqueue:         newBinding(enqueueKeys, "enqueue the library selection"),
-			EnqueueAndClear: newBinding(enqueueAndClearKeys, "clear the queue and enqueue the selection"),
-			PopTrack:        newBinding(popTrackKeys, "pop the track under the cursor"),
+			Enqueue:         newBinding(enqueueKeys, "enqueue selection"),
+			EnqueueAndClear: newBinding(enqueueAndClearKeys, "clear then enqueue selection"),
+			PopTrack:        newBinding(popTrackKeys, "pop track under cursor"),
 			RepeatMode:      newBinding(repeatModeKeys, "change repeat mode"),
 			PlayMode:        newBinding(playModeKeys, "change play mode"),
-			ClearPlaylist:   newBinding(clearPlaylistKeys, "clear the playlist queue"),
-			ToggleMute:      newBinding(toggleMuteKeys, "mute or unmute the playback"),
+			ClearPlaylist:   newBinding(clearPlaylistKeys, "clear playlist queue"),
+			ToggleMute:      newBinding(toggleMuteKeys, "mute/unmute playback"),
 		},
 	}, nil
 }

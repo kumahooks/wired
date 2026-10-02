@@ -14,3 +14,11 @@ const (
 	// zIndex is the card's z-order in the overlay compositor.
 	zIndex = 10
 )
+
+// Key ranking over the rendering order: lowercase keys -> uppercase keys -> digits -> everything else.
+const (
+	keyRankLower = iota
+	keyRankUpper
+	keyRankDigit
+	keyRankLast
+)
