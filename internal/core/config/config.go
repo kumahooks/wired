@@ -42,10 +42,13 @@ type ThemeConfig struct {
 }
 
 type ActionsMapping struct {
-	ReloadConfig []string `toml:"reload_config"`
-	EnqueueTrack []string `toml:"enqueue_track"`
-	EnqueueAlbum []string `toml:"enqueue_album"`
-	PopTrack     []string `toml:"pop_track"`
+	ReloadConfig  []string `toml:"reload_config"`
+	EnqueueTrack  []string `toml:"enqueue_track"`
+	EnqueueAlbum  []string `toml:"enqueue_album"`
+	PopTrack      []string `toml:"pop_track"`
+	RepeatMode    []string `toml:"repeat_mode"`
+	PlayMode      []string `toml:"play_mode"`
+	ClearPlaylist []string `toml:"clear_playlist"`
 }
 
 type KeybindMapping struct {
@@ -60,9 +63,9 @@ type KeybindMapping struct {
 	Quit       []string `toml:"quit"`
 	GoBack     []string `toml:"go_back"`
 	ChangeMode []string `toml:"change_mode"`
-	RepeatMode []string `toml:"repeat_mode"`
 
-	PlayPause []string `toml:"play_pause"`
+	PlayPause       []string `toml:"play_pause"`
+	PlayPauseLoaded []string `toml:"play_pause_loaded"`
 
 	ViewLibrary      []string `toml:"view_library"`
 	ViewPlaylist     []string `toml:"view_playlist"`
@@ -163,14 +166,17 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.quit", config.Keybinds.Quit)
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
 	nonEmptyArray("keybinds.change_mode", config.Keybinds.ChangeMode)
-	nonEmptyArray("keybinds.repeat_mode", config.Keybinds.RepeatMode)
 
 	nonEmptyArray("keybinds.play_pause", config.Keybinds.PlayPause)
+	nonEmptyArray("keybinds.play_pause_loaded", config.Keybinds.PlayPauseLoaded)
 
 	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
 	nonEmptyArray("keybinds.actions.enqueue_track", config.Keybinds.Actions.EnqueueTrack)
 	nonEmptyArray("keybinds.actions.enqueue_album", config.Keybinds.Actions.EnqueueAlbum)
 	nonEmptyArray("keybinds.actions.pop_track", config.Keybinds.Actions.PopTrack)
+	nonEmptyArray("keybinds.actions.repeat_mode", config.Keybinds.Actions.RepeatMode)
+	nonEmptyArray("keybinds.actions.play_mode", config.Keybinds.Actions.PlayMode)
+	nonEmptyArray("keybinds.actions.clear_playlist", config.Keybinds.Actions.ClearPlaylist)
 
 	nonEmptyArray("keybinds.view_library", config.Keybinds.ViewLibrary)
 	nonEmptyArray("keybinds.view_playlist", config.Keybinds.ViewPlaylist)

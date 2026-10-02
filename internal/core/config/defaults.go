@@ -39,9 +39,9 @@ func Defaults() Config {
 			Quit:       []string{"ctrl+d"},
 			GoBack:     []string{"escape"},
 			ChangeMode: []string{"tab"},
-			RepeatMode: []string{"ctrl+r"},
 
-			PlayPause: []string{"p"},
+			PlayPause:       []string{"p"},
+			PlayPauseLoaded: []string{"P"},
 
 			ViewLibrary:      []string{"1"},
 			ViewPlaylist:     []string{"2"},
@@ -49,10 +49,13 @@ func Defaults() Config {
 
 			OpenActions: []string{"space"},
 			Actions: ActionsMapping{
-				ReloadConfig: []string{"R"},
-				EnqueueTrack: []string{"p"},
-				EnqueueAlbum: []string{"P"},
-				PopTrack:     []string{"x"},
+				ReloadConfig:  []string{"R"},
+				EnqueueTrack:  []string{"p"},
+				EnqueueAlbum:  []string{"P"},
+				PopTrack:      []string{"x"},
+				RepeatMode:    []string{"r"},
+				PlayMode:      []string{"m"},
+				ClearPlaylist: []string{"X"},
 			},
 		},
 	}

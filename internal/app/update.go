@@ -178,12 +178,12 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		model.isConfigLoading = true
 
 		model.initializationModel.AppendLog("reloading config...", initializing.LogNormal)
-
 		return configLoadCommand(configLoadOriginInit)
 	case action.ProceedFromInitAction:
 		model.initializationModel.AppendLog("proceeding without libraries", initializing.LogNormal)
 		model.cancelCurrentLibraryDiscovery()
 		model.setState(uiPlaylist)
+
 		return nil
 
 	// UI movement actions.
@@ -202,7 +202,6 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		filePath, isTrackSelected := model.libraryModel.SelectedTrackPath()
 		if !isTrackSelected {
 			model.PushNotification("there is no track under the cursor w_w")
-
 			return nil
 		}
 
@@ -211,17 +210,24 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		albumKey, isAlbumSelected := model.libraryModel.SelectedAlbumKey()
 		if !isAlbumSelected {
 			model.PushNotification("there is no album under the cursor w_w")
-
 			return nil
 		}
 
 		return model.handleEnqueueAlbumAction(albumKey)
 	case action.PopTrackAction:
 		return model.handlePopTrackAction()
-
-	// Playback actions.
+	case action.ClearPlaylistAction:
+		return model.handleClearPlaylistAction()
+	case action.ToggleRepeatModeAction:
+		model.playlistModel.CycleRepeatMode()
+		return nil
+	case action.TogglePlayModeAction:
+		model.playlistModel.CyclePlayMode()
+		return nil
 	case action.PlayOrPauseAction:
 		return model.handlePlayOrPauseAction()
+	case action.PlayPauseLoadedAction:
+		return model.handlePlayPauseLoadedAction()
 
 	// Whichkey specific actions.
 	case action.ReloadConfigAction:

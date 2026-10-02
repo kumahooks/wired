@@ -10,10 +10,13 @@ import (
 )
 
 type ActionsKeyMap struct {
-	ReloadConfig key.Binding
-	EnqueueTrack key.Binding
-	EnqueueAlbum key.Binding
-	PopTrack     key.Binding
+	ReloadConfig  key.Binding
+	EnqueueTrack  key.Binding
+	EnqueueAlbum  key.Binding
+	PopTrack      key.Binding
+	RepeatMode    key.Binding
+	PlayMode      key.Binding
+	ClearPlaylist key.Binding
 }
 
 type KeyMap struct {
@@ -28,9 +31,9 @@ type KeyMap struct {
 	Quit       key.Binding
 	GoBack     key.Binding
 	ChangeMode key.Binding
-	RepeatMode key.Binding
 
-	PlayPause key.Binding
+	PlayPause       key.Binding
+	PlayPauseLoaded key.Binding
 
 	ViewLibrary      key.Binding
 	ViewPlaylist     key.Binding
@@ -54,9 +57,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	quitKeys := canonicalTeaKeyNames(bindings.Quit)
 	goBackKeys := canonicalTeaKeyNames(bindings.GoBack)
 	changeModeKeys := canonicalTeaKeyNames(bindings.ChangeMode)
-	repeatModeKeys := canonicalTeaKeyNames(bindings.RepeatMode)
 
 	playPauseKeys := canonicalTeaKeyNames(bindings.PlayPause)
+	playLoadedKeys := canonicalTeaKeyNames(bindings.PlayPauseLoaded)
 
 	viewLibraryKeys := canonicalTeaKeyNames(bindings.ViewLibrary)
 	viewPlaylistKeys := canonicalTeaKeyNames(bindings.ViewPlaylist)
@@ -68,6 +71,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	enqueueTrackKeys := canonicalTeaKeyNames(bindings.Actions.EnqueueTrack)
 	enqueueAlbumKeys := canonicalTeaKeyNames(bindings.Actions.EnqueueAlbum)
 	popTrackKeys := canonicalTeaKeyNames(bindings.Actions.PopTrack)
+	repeatModeKeys := canonicalTeaKeyNames(bindings.Actions.RepeatMode)
+	playModeKeys := canonicalTeaKeyNames(bindings.Actions.PlayMode)
+	clearPlaylistKeys := canonicalTeaKeyNames(bindings.Actions.ClearPlaylist)
 
 	if len(bindings.MoveLeft) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] move_left must have at least one binding")
@@ -100,12 +106,12 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.ChangeMode) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] change_mode must have at least one binding")
 	}
-	if len(bindings.RepeatMode) == 0 {
-		return KeyMap{}, fmt.Errorf("[keymap:New] repeat_mode must have at least one binding")
-	}
 
 	if len(bindings.PlayPause) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] play_pause must have at least one binding")
+	}
+	if len(bindings.PlayPauseLoaded) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] play_pause_loaded must have at least one binding")
 	}
 
 	if len(bindings.ViewLibrary) == 0 {
@@ -134,6 +140,15 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.Actions.PopTrack) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] pop_track must have at least one binding")
 	}
+	if len(bindings.Actions.RepeatMode) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] repeat_mode must have at least one binding")
+	}
+	if len(bindings.Actions.PlayMode) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] play_mode must have at least one binding")
+	}
+	if len(bindings.Actions.ClearPlaylist) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] clear_playlist must have at least one binding")
+	}
 
 	generalKeys := [][]string{
 		moveLeftKeys,
@@ -148,9 +163,8 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		goBackKeys,
 		changeModeKeys,
 
-		repeatModeKeys,
-
 		playPauseKeys,
+		playLoadedKeys,
 
 		viewLibraryKeys,
 		viewPlaylistKeys,
@@ -163,6 +177,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		enqueueTrackKeys,
 		enqueueAlbumKeys,
 		popTrackKeys,
+		repeatModeKeys,
+		playModeKeys,
+		clearPlaylistKeys,
 	}
 
 	if err := rejectDuplicateKeys(generalKeys); err != nil {
@@ -186,19 +203,21 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		OpenActions: newBinding(openActionsKeys, "open actions"),
 		ChangeMode:  newBinding(changeModeKeys, "change mode"),
 
-		RepeatMode: newBinding(repeatModeKeys, "change repeat mode"),
-
-		PlayPause: newBinding(playPauseKeys, "play or pause"),
+		PlayPause:       newBinding(playPauseKeys, "play or pause the selected track"),
+		PlayPauseLoaded: newBinding(playLoadedKeys, "play or pause the loaded track"),
 
 		ViewLibrary:      newBinding(viewLibraryKeys, "view library ui"),
 		ViewPlaylist:     newBinding(viewPlaylistKeys, "view playlist ui"),
 		ViewLibraryStats: newBinding(viewLibraryStatsKeys, "view library stats ui"),
 
 		Actions: ActionsKeyMap{
-			ReloadConfig: newBinding(reloadConfigKeys, "reload config"),
-			EnqueueTrack: newBinding(enqueueTrackKeys, "enqueue the selected track"),
-			EnqueueAlbum: newBinding(enqueueAlbumKeys, "enqueue the selected album"),
-			PopTrack:     newBinding(popTrackKeys, "pop the track under the cursor"),
+			ReloadConfig:  newBinding(reloadConfigKeys, "reload config"),
+			EnqueueTrack:  newBinding(enqueueTrackKeys, "enqueue the selected track"),
+			EnqueueAlbum:  newBinding(enqueueAlbumKeys, "enqueue the selected album"),
+			PopTrack:      newBinding(popTrackKeys, "pop the track under the cursor"),
+			RepeatMode:    newBinding(repeatModeKeys, "change repeat mode"),
+			PlayMode:      newBinding(playModeKeys, "change play mode"),
+			ClearPlaylist: newBinding(clearPlaylistKeys, "clear the playlist queue"),
 		},
 	}, nil
 }

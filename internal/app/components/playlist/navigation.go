@@ -21,8 +21,8 @@ func (model *Model) moveCursorVertically(delta int) {
 	playlistCard.card.SetFocusedRow(playlistCard.cursor)
 }
 
-// cyclePlayMode advances the play mode to the next one.
-func (model *Model) cyclePlayMode() {
+// CyclePlayMode advances the play mode to the next one.
+func (model *Model) CyclePlayMode() {
 	model.playMode = playMode((int(model.playMode) + 1) % playModeCount)
 	model.playlistCard.card.SetBottomTexts(
 		[]string{
@@ -34,8 +34,8 @@ func (model *Model) cyclePlayMode() {
 	)
 }
 
-// cycleRepeatMode advances the repeat mode to the next one.
-func (model *Model) cycleRepeatMode() {
+// CycleRepeatMode advances the repeat mode to the next one.
+func (model *Model) CycleRepeatMode() {
 	model.repeatMode = repeatMode((int(model.repeatMode) + 1) % repeatModeCount)
 	model.playlistCard.card.SetBottomTexts(
 		[]string{

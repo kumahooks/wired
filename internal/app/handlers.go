@@ -389,6 +389,19 @@ func (model *UIModel) handlePopTrackAction() tea.Cmd {
 	return nil
 }
 
+// handleClearPlaylistAction empties the playlist queue.
+func (model *UIModel) handleClearPlaylistAction() tea.Cmd {
+	removedCount := model.playlistModel.Clear()
+	if removedCount == 0 {
+		model.PushNotification("the queue is already empty w_w")
+		return nil
+	}
+
+	model.PushNotification(fmt.Sprintf("cleared %d %s from the queue", removedCount, trackCountNoun(removedCount)))
+
+	return nil
+}
+
 // handlePlayOrPauseAction resolves the playlist's current track and hands the actual playback call to playbackToggleCommand.
 func (model *UIModel) handlePlayOrPauseAction() tea.Cmd {
 	trackPath, hasTrack := model.playlistModel.SelectedTrackPath()
@@ -400,6 +413,25 @@ func (model *UIModel) handlePlayOrPauseAction() tea.Cmd {
 		}
 	}
 
+	return model.playbackToggleForResolvedTrack(trackPath)
+}
+
+// handlePlayPauseLoadedAction plays the playlist's loaded track, or toggles its pause when the player already holds it.
+func (model *UIModel) handlePlayPauseLoadedAction() tea.Cmd {
+	trackPath, hasTrack := model.playlistModel.PlayingTrackPath()
+	if !hasTrack {
+		trackPath, hasTrack = model.playlistModel.FirstTrackPath()
+		if !hasTrack {
+			model.PushNotification("the queue is empty, nothing to play w_w")
+			return nil
+		}
+	}
+
+	return model.playbackToggleForResolvedTrack(trackPath)
+}
+
+// playbackToggleForResolvedTrack resolves the audio file of a track path and hands the playback call to playbackToggleCommand.
+func (model *UIModel) playbackToggleForResolvedTrack(trackPath string) tea.Cmd {
 	audioFile, isKnownTrack := model.library.File[trackPath]
 	if !isKnownTrack {
 		model.PushNotification("the selected track is not in the library w_w")
@@ -449,7 +481,13 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 
 // handleTrackEndedMessage advances to the track after the finished one under the queue's play and repeat modes.
 func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd {
-	playedPath, _ := model.playlistModel.PlayingTrackPath()
+	playedPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	if !hasPlayingTrack {
+		model.footerModel.SetMode(footer.ModeIdle)
+		model.footerModel.SetTrackTitle("")
+
+		return nil
+	}
 	if message.trackPath != playedPath {
 		return nil
 	}
@@ -482,4 +520,13 @@ func (model *UIModel) findCatalogAlbum(albumKey string) *audio.AlbumEntry {
 	}
 
 	return nil
+}
+
+// trackCountNoun returns the noun for a track count, singular or plural.
+func trackCountNoun(count int) string {
+	if count == 1 {
+		return "track"
+	}
+
+	return "tracks"
 }

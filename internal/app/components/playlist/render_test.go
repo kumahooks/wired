@@ -30,7 +30,7 @@ func TestRenderQueuedModes(t *testing.T) {
 
 	model := newPopulatedTestModel(t)
 	pressNamedKey(model, tea.KeyTab, 0)
-	pressNamedKey(model, 'r', tea.ModCtrl)
+	model.CycleRepeatMode()
 
 	testutil.AssertSnapshot(t, "render_shuffle_no_repeat", model.Render(80, 24))
 }

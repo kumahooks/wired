@@ -55,8 +55,20 @@ type EnqueueAlbumAction struct{}
 // PopTrackAction requests the track under the playlist queue's cursor to be popped from the queue.
 type PopTrackAction struct{}
 
+// ClearPlaylistAction requests the playlist queue to be emptied.
+type ClearPlaylistAction struct{}
+
+// ToggleRepeatModeAction requests the playlist queue's repeat mode to cycle.
+type ToggleRepeatModeAction struct{}
+
+// TogglePlayModeAction requests the playlist queue's play mode to cycle.
+type TogglePlayModeAction struct{}
+
 // PlayOrPauseAction requests the playlist's current track to play, or toggle pause when it is the one already loaded.
 type PlayOrPauseAction struct{}
+
+// PlayPauseLoadedAction requests the playlist's loaded track to play or pause.
+type PlayPauseLoadedAction struct{}
 
 // DiscoverLibraryFullAction requests a full re-discovery of the known library paths.
 type DiscoverLibraryFullAction struct{}

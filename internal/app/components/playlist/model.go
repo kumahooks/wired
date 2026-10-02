@@ -146,11 +146,11 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 
 	switch {
 	case key.Matches(keyPress, model.keyMap.ChangeMode):
-		model.cyclePlayMode()
-	case key.Matches(keyPress, model.keyMap.RepeatMode):
-		model.cycleRepeatMode()
+		model.CyclePlayMode()
 	case key.Matches(keyPress, model.keyMap.PlayPause):
 		return action.PlayOrPauseAction{}
+	case key.Matches(keyPress, model.keyMap.PlayPauseLoaded):
+		return action.PlayPauseLoadedAction{}
 	case key.Matches(keyPress, model.keyMap.MoveUp):
 		model.moveCursorVertically(-1)
 	case key.Matches(keyPress, model.keyMap.MoveDown):

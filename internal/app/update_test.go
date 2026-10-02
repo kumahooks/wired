@@ -18,6 +18,7 @@ import (
 
 	"wired/internal/app/action"
 	"wired/internal/app/components/dialog"
+	"wired/internal/app/components/footer"
 	"wired/internal/app/components/initializing"
 	"wired/internal/app/components/playlist"
 	"wired/internal/core/audio"
@@ -1833,6 +1834,119 @@ func TestHandlePopTrackActionRemovesThePlayingTrack(t *testing.T) {
 	assert.False(t, hasTrack, "advancing from a popped played track must stop instead of skipping")
 }
 
+func TestHandleClearPlaylistAction(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	// clearing an empty queue notifies without any command.
+	model.handleClearPlaylistAction()
+	renderedNotifications := model.notificationModel.Render(80, 24)
+	assert.Contains(
+		t,
+		flattenRender(testutil.StripANSI(renderedNotifications)),
+		"the queue is already empty w_w",
+	)
+
+	for _, path := range []string{"/a.flac", "/b.flac"} {
+		seedLibraryTrack(model, path)
+		model.handleEnqueueTrackAction(path)
+	}
+	model.playlistModel.SetPlayingTrack("/a.flac")
+
+	model.handleClearPlaylistAction()
+
+	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
+	assert.False(t, hasQueuedTrack, "a cleared queue must hold no tracks")
+
+	_, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	assert.False(t, hasPlayingTrack, "a cleared queue must reset the playing track")
+
+	renderedNotifications = model.notificationModel.Render(80, 24)
+	assert.Contains(t, flattenRender(testutil.StripANSI(renderedNotifications)), "cleared 2 tracks from the queue")
+}
+
+func TestHandlePlayPauseLoadedActionFallsBackToQueueHead(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	seedLibraryTrack(model, "/a.flac")
+	model.handleEnqueueTrackAction("/a.flac")
+
+	command := model.handlePlayPauseLoadedAction()
+	require.NotNil(t, command, "an idle loaded track must start playing")
+
+	message := executeCmd(t, command)
+	result, ok := message.(playbackResultMessage)
+
+	require.True(t, ok, "the play command must surface a playbackResultMessage, got %T", message)
+	assert.Equal(t, "/a.flac", result.filePath)
+	assert.False(t, result.isNextTrack, "a manual play is not an automatic advance")
+	assert.False(t, result.isPaused, "playing an idle track must not report a pause")
+}
+
+func TestHandlePlayPauseLoadedActionTogglesPauseOfLoadedTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	seedLibraryTrack(model, "/a.flac")
+	model.handleEnqueueTrackAction("/a.flac")
+	model.playlistModel.SetPlayingTrack("/a.flac")
+
+	_, playErr := newLivePlayerForTest(t).Play("/a.flac")
+	require.NoError(t, playErr)
+
+	command := model.handlePlayPauseLoadedAction()
+	require.NotNil(t, command)
+
+	message := executeCmd(t, command)
+	result, ok := message.(playbackResultMessage)
+
+	require.True(t, ok, "the toggle command must surface a playbackResultMessage, got %T", message)
+	assert.Equal(t, "/a.flac", result.filePath)
+}
+
+func TestHandlePlayPauseLoadedActionEmptyQueue(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	command := model.handlePlayPauseLoadedAction()
+	assert.Nil(t, command)
+
+	renderedNotifications := model.notificationModel.Render(80, 24)
+	assert.Contains(
+		t,
+		flattenRender(testutil.StripANSI(renderedNotifications)),
+		"the queue is empty, nothing to play w_w",
+	)
+}
+
+func TestHandleTrackEndedAfterClearRecoversFooter(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	seedLibraryTrack(model, "/a.flac")
+	model.handleEnqueueTrackAction("/a.flac")
+	model.playlistModel.SetPlayingTrack("/a.flac")
+	model.footerModel.SetMode(footer.ModePlaying)
+	model.footerModel.SetTrackTitle("title of /a.flac")
+
+	model.playlistModel.Clear()
+
+	model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
+
+	assert.Contains(t, testutil.StripANSI(model.footerModel.Render(80)), "Idle")
+	_, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	assert.False(t, hasPlayingTrack)
+}
+
 func TestHandlePlaybackResultMessage(t *testing.T) {
 	t.Parallel()
 
@@ -2014,8 +2128,6 @@ func TestHandleTrackEndedMessageQueueWithoutRepeatDoesNotAdvance(t *testing.T) {
 	seedLibraryTrack(model, "/a.flac")
 	model.handleEnqueueTrackAction("/a.flac")
 	model.playlistModel.SetPlayingTrack("/a.flac")
-	model.playlistModel.HandleMessage(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
-
 	command := model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
 	assert.Nil(t, command)
 	assert.Contains(t, testutil.StripANSI(model.footerModel.Render(80)), "Idle")
@@ -2059,7 +2171,7 @@ func applyModesToPlaylist(t *testing.T, playlistModel *playlist.Model, playMode 
 	}
 
 	for range pressRepeat[repeatMode] {
-		playlistModel.HandleMessage(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
+		playlistModel.CycleRepeatMode()
 	}
 
 	require.Contains(t, renderPlaylistCard(t, playlistModel), playMode, "play mode label mismatch after cycling")
@@ -2084,6 +2196,9 @@ func TestWhichkeyBindingsForPlaylistState(t *testing.T) {
 
 	var popTrackBound bool
 	var reloadConfigBound bool
+	var repeatModeBound bool
+	var playModeBound bool
+	var clearPlaylistBound bool
 	for _, binding := range bindings {
 		if _, isPopTrack := binding.Action.(action.PopTrackAction); isPopTrack {
 			popTrackBound = true
@@ -2092,10 +2207,25 @@ func TestWhichkeyBindingsForPlaylistState(t *testing.T) {
 		if _, isReloadConfig := binding.Action.(action.ReloadConfigAction); isReloadConfig {
 			reloadConfigBound = true
 		}
+
+		if _, isRepeatMode := binding.Action.(action.ToggleRepeatModeAction); isRepeatMode {
+			repeatModeBound = true
+		}
+
+		if _, isPlayMode := binding.Action.(action.TogglePlayModeAction); isPlayMode {
+			playModeBound = true
+		}
+
+		if _, isClearPlaylist := binding.Action.(action.ClearPlaylistAction); isClearPlaylist {
+			clearPlaylistBound = true
+		}
 	}
 
 	assert.True(t, popTrackBound, "the playlist state must bind pop_track")
 	assert.True(t, reloadConfigBound, "the playlist state must bind reload_config")
+	assert.True(t, repeatModeBound, "the playlist state must bind repeat_mode")
+	assert.True(t, playModeBound, "the playlist state must bind play_mode")
+	assert.True(t, clearPlaylistBound, "the playlist state must bind clear_playlist")
 }
 
 func unwrapBatchMsg(message tea.Msg) tea.Msg {

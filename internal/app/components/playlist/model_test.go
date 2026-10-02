@@ -206,6 +206,58 @@ func TestHandleMessagePlayPauseReturnsAction(t *testing.T) {
 	assert.Equal(t, action.PlayOrPauseAction{}, pressKey(model, 'p'))
 }
 
+func TestHandleMessagePlayPauseLoadedReturnsAction(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	assert.Equal(t, action.PlayPauseLoadedAction{}, pressKey(model, 'P'))
+}
+
+func TestClearEmptyQueueReturnsZero(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+
+	assert.Equal(t, 0, model.Clear())
+	assert.Len(t, model.playlistQueue, 0)
+}
+
+func TestClearEmptiesQueueAndResetsPlayingTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+	model.SetPlayingTrack("/music/track02.flac")
+
+	removedCount := model.Clear()
+	assert.Equal(t, 3, removedCount)
+	assert.Len(t, model.playlistQueue, 0)
+
+	_, hasPlayingTrack := model.PlayingTrackPath()
+	assert.False(t, hasPlayingTrack, "an emptied queue has no playing track")
+	assert.Contains(t, model.Render(80, 24), queueLabel(0), "the queue label must render the emptied count")
+	assert.Contains(t, model.Render(80, 24), emptyQueueHint, "the emptied queue must render the empty hint")
+
+	// the cleared queue reports no track to advance to.
+	_, hasTrack := model.AdvancePlayingTrack()
+	assert.False(t, hasTrack, "advancing on a cleared queue must report no track")
+}
+
+func TestClearResetsCursorToUnselected(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	model.Clear()
+	assert.Equal(t, -1, model.playlistCard.cursor)
+	assert.Equal(t, "", model.playlistCard.cursorKey)
+
+	// enqueueing after a clear rebuilds the cursor onto the first row.
+	model.Push(testTrack("/music/track01.flac"))
+	trackPath, _ := model.SelectedTrackPath()
+	assert.Equal(t, "/music/track01.flac", trackPath)
+}
+
 func TestHandleMessageCyclesModes(t *testing.T) {
 	t.Parallel()
 
@@ -218,11 +270,10 @@ func TestHandleMessageCyclesModes(t *testing.T) {
 	pressNamedKey(model, '\t', 0)
 	assert.Equal(t, PlayModeSingle, model.PlayMode())
 
-	// the play mode wraps after single.
 	pressNamedKey(model, '\t', 0)
 	assert.Equal(t, PlayModeSequential, model.PlayMode())
 
-	pressNamedKey(model, 'r', tea.ModCtrl)
+	model.CycleRepeatMode()
 	assert.Equal(t, RepeatModeOff, model.RepeatMode())
 	assert.Contains(t, model.Render(80, 24), repeatOffModeLabel, "the repeat mode label must render after cycling")
 }
@@ -235,11 +286,9 @@ func TestMoveCursorVerticallyWraps(t *testing.T) {
 	model.moveCursorVertically(1)
 	assert.Equal(t, "/music/track02.flac", model.playlistCard.cursorKey)
 
-	// moving up wraps: one above the head lands on the tail.
 	model.moveCursorVertically(-2)
 	assert.Equal(t, "/music/track03.flac", model.playlistCard.cursorKey)
 
-	// moving down from the tail wraps onto the head.
 	model.moveCursorVertically(1)
 	assert.Equal(t, "/music/track01.flac", model.playlistCard.cursorKey)
 }

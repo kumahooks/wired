@@ -18,6 +18,25 @@ func (model *Model) SetPlayingTrack(filePath string) {
 	}
 }
 
+// Clear empties the playlist queue, resets the playing track, and returns how many tracks were removed.
+func (model *Model) Clear() int {
+	removedCount := len(model.playlistQueue)
+	if removedCount == 0 {
+		return 0
+	}
+
+	model.playlistQueue = nil
+	model.playedPath = ""
+	model.shuffleOrder = nil
+	model.shufflePosition = noShufflePosition
+	model.queueVersion++
+	model.playlistCard.cursor = -1
+	model.playlistCard.cursorKey = ""
+	model.rebuildCard()
+
+	return removedCount
+}
+
 // seedShuffleOrder reseeds the shuffle pass with the played track pinned at the front.
 func (model *Model) seedShuffleOrder() {
 	model.shuffleOrder = model.shuffledOrderAround(model.playedPath, false)

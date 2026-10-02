@@ -149,6 +149,9 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			bindings,
 			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
 			action.Binding{Keys: model.keyMap.Actions.PopTrack, Action: action.PopTrackAction{}},
+			action.Binding{Keys: model.keyMap.Actions.RepeatMode, Action: action.ToggleRepeatModeAction{}},
+			action.Binding{Keys: model.keyMap.Actions.PlayMode, Action: action.TogglePlayModeAction{}},
+			action.Binding{Keys: model.keyMap.Actions.ClearPlaylist, Action: action.ClearPlaylistAction{}},
 		)
 	case uiLibraryStats:
 		bindings = append(
