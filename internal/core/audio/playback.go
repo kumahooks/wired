@@ -164,6 +164,41 @@ func (player *Player) Close() {
 	})
 }
 
+// Stop drops the playing track and silences the speaker.
+func (player *Player) Stop() {
+	if player.terminatedChannel == nil {
+		return
+	}
+
+	select {
+	case <-player.terminatedChannel:
+		return
+	default:
+	}
+
+	player.mutex.Lock()
+	player.playedPath = ""
+	player.isPaused = false
+	player.mutex.Unlock()
+
+	if player.source == nil {
+		return
+	}
+
+	if player.ctrl != nil {
+		speaker.Lock()
+		player.ctrl.Paused = true
+		if pipeline := player.source.swap(nil); pipeline != nil {
+			_ = pipeline.decoder.Close()
+		}
+		speaker.Unlock()
+	} else if pipeline := player.source.swap(nil); pipeline != nil {
+		_ = pipeline.decoder.Close()
+	}
+
+	player.suspendSpeaker()
+}
+
 // Play starts playing the track at filePath. Playing the currently held track toggles its pause instead.
 func (player *Player) Play(filePath string) (isPaused bool, err error) {
 	if !player.isToggleInFlight.CompareAndSwap(false, true) {

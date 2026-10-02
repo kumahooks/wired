@@ -468,29 +468,48 @@ func (model *UIModel) resolveEnqueueTrack(filePath string) enqueueTargetResoluti
 	}
 }
 
-// handlePopTrackAction pops the track under the playlist queue's cursor from the queue.
+// handlePopTrackAction pops the track under the playlist queue's cursor from the queue, stopping playback if active.
 func (model *UIModel) handlePopTrackAction() tea.Cmd {
 	poppedAudioFile, wasPopped := model.playlistModel.PopUnderCursor()
 	if !wasPopped {
 		return nil
 	}
 
+	model.stopPlaybackOf(poppedAudioFile.Path)
 	model.PushNotification(fmt.Sprintf("popped %s", audio.TrackTitle(&poppedAudioFile)))
 
 	return nil
 }
 
-// handleClearPlaylistAction empties the playlist queue.
+// handleClearPlaylistAction empties the playlist queue, stopping playback if it's currently active.
 func (model *UIModel) handleClearPlaylistAction() tea.Cmd {
+	playingPath, wasPlaying := model.playlistModel.PlayingTrackPath()
+
 	removedCount := model.playlistModel.Clear()
 	if removedCount == 0 {
 		model.PushNotification("the queue is already empty w_w")
 		return nil
 	}
 
+	if wasPlaying {
+		model.stopPlaybackOf(playingPath)
+	}
+
 	model.PushNotification(fmt.Sprintf("cleared %d %s from the queue", removedCount, trackCountNoun(removedCount)))
 
 	return nil
+}
+
+// stopPlaybackOf stops the player when it holds the given track and resets the footer to idle.
+func (model *UIModel) stopPlaybackOf(trackPath string) {
+	if trackPath == "" {
+		return
+	}
+
+	model.player.Stop()
+	model.playlistModel.SetPlayingTrack("")
+	model.footerModel.SetMode(footer.ModeIdle)
+	model.footerModel.SetTrackTitle("")
 }
 
 // handlePlayOrPauseAction resolves the playlist's current track and hands the actual playback call to playbackToggleCommand.

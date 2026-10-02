@@ -110,6 +110,41 @@ func TestZeroValuePlayerIsSafe(t *testing.T) {
 	assert.NotPanics(t, player.Close, "Close on an uninitialized player must not panic")
 }
 
+func TestStopDropsTrackAndKeepsPlayerAlive(t *testing.T) {
+	player := newPlayerForTest(t)
+	defer player.Close()
+
+	countingDecoder, _, err := openDecoder(testTone)
+	require.NoError(t, err)
+	decoder := &closingDecoder{StreamSeekCloser: countingDecoder}
+
+	stream := player.source
+	stream.pipeline.Store(&trackPipeline{streamer: decoder, decoder: decoder, filePath: testTone})
+	player.mutex.Lock()
+	player.playedPath = testTone
+	player.mutex.Unlock()
+
+	player.Stop()
+
+	assert.Nil(t, stream.pipeline.Load(), "Stop must drop the playing track")
+	assert.Equal(t, int64(1), decoder.closeCount.Load(), "Stop must close the dropped track's decoder")
+
+	// the player stays alive, and a later Play loads fresh.
+	require.NoError(t, player.Err())
+
+	isPaused, playErr := player.Play(testTone)
+	require.NoError(t, playErr)
+	assert.False(t, isPaused, "a play after Stop must load fresh, not toggle pause")
+}
+
+func TestStopOnIdleAndTerminatedPlayersIsSafe(t *testing.T) {
+	idlePlayer := &Player{}
+	assert.NotPanics(t, idlePlayer.Stop, "Stop on an uninitialized player must not panic")
+
+	deadPlayer := terminatedPlayer(fmt.Errorf("speaker dead"))
+	assert.NotPanics(t, deadPlayer.Stop, "Stop on a terminated player must not panic")
+}
+
 func TestPlayLoadsAndThenTogglesPauseOnTheSamePath(t *testing.T) {
 	player := newPlayerForTest(t)
 	defer player.Close()

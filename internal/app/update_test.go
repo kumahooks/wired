@@ -1833,6 +1833,14 @@ func TestHandlePopTrackActionRemovesThePlayingTrack(t *testing.T) {
 
 	_, hasTrack := model.playlistModel.AdvancePlayingTrack()
 	assert.False(t, hasTrack, "advancing from a popped played track must stop instead of skipping")
+
+	playingPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	assert.False(t, hasPlayingTrack, "popping the playing track must reset the playing track")
+	assert.Equal(t, "", playingPath)
+
+	renderedFooter := model.footerModel.Render(80)
+	assert.Contains(t, testutil.StripANSI(renderedFooter), "Idle", "popping the playing track must reset the footer")
+	assert.NotContains(t, testutil.StripANSI(renderedFooter), "song", "the footer must drop the popped track's title")
 }
 
 func TestHandleClearPlaylistAction(t *testing.T) {
@@ -1840,6 +1848,9 @@ func TestHandleClearPlaylistAction(t *testing.T) {
 
 	model := newTestUI(t)
 	model.player = newLivePlayerForTest(t)
+
+	testTonePath := "testdata/test_tone.wav"
+	toneFile := &audio.AudioFile{Path: testTonePath, Title: "tone", Artist: "artist", Album: "album"}
 
 	// clearing an empty queue notifies without any command.
 	model.handleClearPlaylistAction()
@@ -1854,7 +1865,9 @@ func TestHandleClearPlaylistAction(t *testing.T) {
 		seedLibraryTrack(model, path)
 		model.handleEnqueueAction(trackTarget(path), false)
 	}
-	model.playlistModel.SetPlayingTrack("/a.flac")
+	model.library.File[testTonePath] = toneFile
+	model.handleEnqueueAction(trackTarget(testTonePath), false)
+	model.playlistModel.SetPlayingTrack(testTonePath)
 
 	model.handleClearPlaylistAction()
 
@@ -1864,8 +1877,40 @@ func TestHandleClearPlaylistAction(t *testing.T) {
 	_, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
 	assert.False(t, hasPlayingTrack, "a cleared queue must reset the playing track")
 
-	renderedNotifications = model.notificationModel.Render(80, 24)
-	assert.Contains(t, flattenRender(testutil.StripANSI(renderedNotifications)), "cleared 2 tracks from the queue")
+	renderedFooter := model.footerModel.Render(80)
+	assert.Contains(
+		t,
+		testutil.StripANSI(renderedFooter),
+		"Idle",
+		"clearing must stop the playing track and idle the footer",
+	)
+	assert.NotContains(t, testutil.StripANSI(renderedFooter), "song", "clearing must drop the playing track's title")
+
+	// the player must have been stopped, so re-enqueueing and re-playing the cleared track loads fresh.
+	model.handleEnqueueAction(trackTarget(testTonePath), false)
+	command := model.handlePlayOrPauseAction()
+	require.NotNil(t, command, "a re-enqueued track after a clear must be playable")
+
+	message := executeCmd(t, command)
+	result, ok := message.(playbackResultMessage)
+	require.True(t, ok, "the play command must surface a playbackResultMessage, got %T", message)
+	assert.NoError(t, result.err)
+	assert.False(t, result.isPaused, "a play after clear must start fresh, not toggle pause")
+
+	model.handlePlaybackResultMessage(result)
+	renderedFooter = model.footerModel.Render(80)
+	assert.Contains(
+		t,
+		testutil.StripANSI(renderedFooter),
+		"Playing",
+		"a play after clear must resume playing, not idle",
+	)
+	assert.Contains(
+		t,
+		testutil.StripANSI(renderedFooter),
+		"tone",
+		"a play after clear must carry the re-enqueued track's title",
+	)
 }
 
 func TestHandlePlayPauseLoadedActionFallsBackToQueueHead(t *testing.T) {
@@ -2130,6 +2175,8 @@ func TestHandleTrackEndedMessageQueueWithoutRepeatDoesNotAdvance(t *testing.T) {
 	seedLibraryTrack(model, "/a.flac")
 	model.handleEnqueueAction(trackTarget("/a.flac"), false)
 	model.playlistModel.SetPlayingTrack("/a.flac")
+	model.playlistModel.CycleRepeatMode()
+	require.Contains(t, testutil.StripANSI(model.playlistModel.Render(80, 24)), "no repeat")
 	command := model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
 	assert.Nil(t, command)
 	assert.Contains(t, testutil.StripANSI(model.footerModel.Render(80)), "Idle")

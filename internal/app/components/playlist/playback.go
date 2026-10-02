@@ -84,7 +84,6 @@ func (model *Model) AdvancePlayingTrack() (audio.AudioFile, bool) {
 	}
 
 	playedIndex := model.indexOfPath(model.playedPath)
-	// TODO: if the user pops the currently played track should the music player stop?
 	if playedIndex < 0 {
 		return audio.AudioFile{}, false
 	}
