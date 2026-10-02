@@ -89,18 +89,31 @@ func TestPushBatchRejectsDuplicatesWithinAndAcrossCalls(t *testing.T) {
 
 	model := newTestModel(t)
 
-	accepted, rejected := model.PushBatch(testTracks(3))
+	accepted, rejected, firstAccepted := model.PushBatch(testTracks(3))
 	assert.Equal(t, 3, accepted)
 	assert.Equal(t, 0, rejected)
+	assert.Equal(t, "/music/track01.flac", firstAccepted.Path)
 
 	batch := []audio.AudioFile{
 		testTrack("/music/track01.flac"),
 		testTrack("/music/track03.flac"),
 		testTrack("/new.flac"),
 	}
-	accepted, rejected = model.PushBatch(batch)
+	accepted, rejected, firstAccepted = model.PushBatch(batch)
 	assert.Equal(t, 1, accepted, "only /new.flac is not queued yet")
 	assert.Equal(t, 2, rejected)
+	assert.Equal(t, "/new.flac", firstAccepted.Path)
+}
+
+func TestPushBatchAllRejectedReturnsZeroedFirstAccepted(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+	model.PushBatch(testTracks(2))
+
+	_, _, firstAccepted := model.PushBatch([]audio.AudioFile{testTrack("/music/track01.flac")})
+
+	assert.Equal(t, "", firstAccepted.Path)
 }
 
 func TestPushBatchBumpsQueueVersionOnMutation(t *testing.T) {

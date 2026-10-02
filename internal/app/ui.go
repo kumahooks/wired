@@ -141,8 +141,8 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 		bindings = append(
 			bindings,
 			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
-			action.Binding{Keys: model.keyMap.Actions.EnqueueTrack, Action: action.EnqueueTrackAction{}},
-			action.Binding{Keys: model.keyMap.Actions.EnqueueAlbum, Action: action.EnqueueAlbumAction{}},
+			action.Binding{Keys: model.keyMap.Actions.Enqueue, Action: action.EnqueueAction{ClearBefore: false}},
+			action.Binding{Keys: model.keyMap.Actions.EnqueueAndClear, Action: action.EnqueueAction{ClearBefore: true}},
 		)
 	case uiPlaylist:
 		bindings = append(

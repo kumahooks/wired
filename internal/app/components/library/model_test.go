@@ -281,3 +281,65 @@ func TestCatalogReturnsSetCatalog(t *testing.T) {
 
 	assert.Equal(t, catalog, model.Catalog())
 }
+
+func TestSelectedEnqueueResolvesPerCardAndIndent(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	// main card, artist mode: the row's key is the artist key.
+	target, ok := model.EnqueueSelected()
+	require.True(t, ok)
+	assert.Equal(t, EnqueueArtist, target.Kind)
+	assert.Equal(t, model.mainCard().rows[0].Key, target.Value)
+
+	// main card, album mode: the row's key is the album key.
+	model.changeCardMode()
+	target, ok = model.EnqueueSelected()
+	require.True(t, ok)
+	assert.Equal(t, EnqueueAlbum, target.Kind)
+	assert.Equal(t, model.mainCard().rows[0].Key, target.Value)
+
+	// switch back to artist mode, focus the second card on its album row.
+	model.changeCardMode()
+	model.moveCursorHorizontally(1)
+	target, ok = model.EnqueueSelected()
+	require.True(t, ok)
+	assert.Equal(t, EnqueueAlbum, target.Kind)
+	assert.Equal(t, model.secondCard().rows[0].Key, target.Value)
+
+	// expand the album under the cursor: the child rows resolve as tracks.
+	expandedKey := model.secondCard().cursorKey
+	model.toggleExpansion()
+	require.True(t, model.secondCard().expanded[expandedKey])
+	require.Equal(t, 1, model.secondCard().rows[1].Indent)
+	model.moveCursorVertically(1)
+	target, ok = model.EnqueueSelected()
+	require.True(t, ok)
+	assert.Equal(t, EnqueueTrack, target.Kind)
+	assert.Equal(t, model.secondCard().rows[1].Key, target.Value)
+
+	// a child row resolves to its parent album when treated as an album target.
+	require.Equal(t, 1, model.secondCard().rows[1].Indent)
+	model.secondCard().cursor = 1
+	target, ok = model.EnqueueSelected()
+	require.True(t, ok)
+	assert.Equal(t, EnqueueTrack, target.Kind)
+
+	// album mode's second card rows are plain file rows.
+	model.changeCardMode()
+	model.moveCursorHorizontally(1)
+	target, ok = model.EnqueueSelected()
+	require.True(t, ok)
+	assert.Equal(t, EnqueueTrack, target.Kind)
+	assert.Equal(t, model.secondCard().rows[0].Key, target.Value)
+}
+
+func TestSelectedEnqueueEmptyCatalogDeselects(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+
+	_, ok := model.EnqueueSelected()
+	assert.False(t, ok, "an empty catalog has no artist rows to resolve")
+}

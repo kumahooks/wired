@@ -14,6 +14,21 @@ const (
 	albumList
 )
 
+// enqueueKind names what the library's selection under the cursor resolves to.
+type enqueueKind int
+
+const (
+	EnqueueArtist enqueueKind = iota
+	EnqueueAlbum
+	EnqueueTrack
+)
+
+// EnqueueTarget is the resolved selection under the library's cursor.
+type EnqueueTarget struct {
+	Kind  enqueueKind // what kind of enqueue is it.
+	Value string      // an artist key, an album key, or a file path, based on Kind.
+}
+
 // listCard holds the state of one card in the library view's card grid.
 type listCard struct {
 	card      *card.Model     // the rendered card box.

@@ -49,13 +49,13 @@ func Defaults() Config {
 
 			OpenActions: []string{"space"},
 			Actions: ActionsMapping{
-				ReloadConfig:  []string{"R"},
-				EnqueueTrack:  []string{"p"},
-				EnqueueAlbum:  []string{"P"},
-				PopTrack:      []string{"x"},
-				RepeatMode:    []string{"r"},
-				PlayMode:      []string{"m"},
-				ClearPlaylist: []string{"X"},
+				ReloadConfig:    []string{"R"},
+				Enqueue:         []string{"p"},
+				EnqueueAndClear: []string{"P"},
+				PopTrack:        []string{"x"},
+				RepeatMode:      []string{"r"},
+				PlayMode:        []string{"m"},
+				ClearPlaylist:   []string{"X"},
 			},
 		},
 	}

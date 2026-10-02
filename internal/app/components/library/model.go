@@ -54,38 +54,39 @@ func (model *Model) Catalog() *audio.Catalog {
 	return model.catalog
 }
 
-// SelectedTrackPath returns the file path under the second card's cursor.
-func (model *Model) SelectedTrackPath() (string, bool) {
-	secondCard := model.secondCard()
-	if model.focusedCard != 1 || secondCard.cursor < 0 || secondCard.cursor >= len(secondCard.rows) {
-		return "", false
-	}
-
-	row := secondCard.rows[secondCard.cursor]
-	if model.mode == artistList && row.Indent == 0 {
-		return "", false
-	}
-
-	return row.Key, true
-}
-
-// SelectedAlbumKey returns the album key under the cursor.
-func (model *Model) SelectedAlbumKey() (string, bool) {
-	secondCard := model.secondCard()
-	if model.mode == artistList {
-		if model.focusedCard != 1 || secondCard.cursor < 0 || secondCard.cursor >= len(secondCard.rows) {
-			return "", false
+// EnqueueSelected returns the enqueue target under the focused card's cursor.
+func (model *Model) EnqueueSelected() (EnqueueTarget, bool) {
+	// in the main card either all of an artist's album will be enqueued, or all of an album's tracks.
+	if model.focusedCard == 0 {
+		mainCard := model.mainCard()
+		if mainCard.cursor < 0 || mainCard.cursor >= len(mainCard.rows) {
+			return EnqueueTarget{}, false
 		}
 
-		return model.albumKeyAtRow()
+		if model.mode == albumList {
+			return EnqueueTarget{Kind: EnqueueAlbum, Value: mainCard.rows[mainCard.cursor].Key}, true
+		}
+
+		return EnqueueTarget{Kind: EnqueueArtist, Value: mainCard.rows[mainCard.cursor].Key}, true
 	}
 
-	mainCard := model.mainCard()
-	if mainCard.cursor < 0 || mainCard.cursor >= len(mainCard.rows) {
-		return "", false
+	// in the second card either it's enqueueing all of an album's tracks, or a single one.
+	secondCard := model.secondCard()
+	if secondCard.cursor < 0 || secondCard.cursor >= len(secondCard.rows) {
+		return EnqueueTarget{}, false
 	}
 
-	return mainCard.rows[mainCard.cursor].Key, true
+	// an unindented row is an album row, while a child row is a track.
+	if model.mode == artistList && secondCard.rows[secondCard.cursor].Indent == 0 {
+		albumKey, ok := model.albumKeyAtRow()
+		if !ok {
+			return EnqueueTarget{}, false
+		}
+
+		return EnqueueTarget{Kind: EnqueueAlbum, Value: albumKey}, true
+	}
+
+	return EnqueueTarget{Kind: EnqueueTrack, Value: secondCard.rows[secondCard.cursor].Key}, true
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.

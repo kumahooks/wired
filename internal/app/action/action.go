@@ -46,11 +46,10 @@ type OpenPlaylistAction struct{}
 // OpenLibraryStatsAction goes to the library stats screen.
 type OpenLibraryStatsAction struct{}
 
-// EnqueueTrackAction requests the library's track under the cursor to be appended to the playlist queue.
-type EnqueueTrackAction struct{}
-
-// EnqueueAlbumAction requests the library's album under the cursor to be appended to the playlist queue.
-type EnqueueAlbumAction struct{}
+// EnqueueAction requests the library's selection under the cursor to be appended to the playlist queue.
+type EnqueueAction struct {
+	ClearBefore bool
+}
 
 // PopTrackAction requests the track under the playlist queue's cursor to be popped from the queue.
 type PopTrackAction struct{}

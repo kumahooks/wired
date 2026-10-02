@@ -44,13 +44,14 @@ func New(defaultKeyMap keymap.KeyMap, player *audio.Player, publishTrackEnded fu
 
 // Push appends a track to the end of the playlist queue.
 func (model *Model) Push(audioFile audio.AudioFile) bool {
-	accepted, _ := model.PushBatch([]audio.AudioFile{audioFile})
-
+	accepted, _, _ := model.PushBatch([]audio.AudioFile{audioFile})
 	return accepted == 1
 }
 
-// PushBatch appends every track to the end of the playlist queue.
-func (model *Model) PushBatch(audioFiles []audio.AudioFile) (accepted int, rejected int) {
+// PushBatch appends every track to the end of the playlist queue and returns the first accepted track.
+func (model *Model) PushBatch(
+	audioFiles []audio.AudioFile,
+) (accepted int, rejected int, firstAccepted audio.AudioFile) {
 	queuedPaths := make(map[string]bool, len(model.playlistQueue))
 	for _, trackEntry := range model.playlistQueue {
 		queuedPaths[trackEntry.audioFile.Path] = true
@@ -66,6 +67,10 @@ func (model *Model) PushBatch(audioFiles []audio.AudioFile) (accepted int, rejec
 		model.playlistQueue = append(model.playlistQueue, trackEntry{audioFile: audioFile})
 		model.queueVersion++
 
+		if accepted == 0 {
+			firstAccepted = audioFile
+		}
+
 		accepted++
 	}
 
@@ -73,7 +78,7 @@ func (model *Model) PushBatch(audioFiles []audio.AudioFile) (accepted int, rejec
 		model.rebuildCard()
 	}
 
-	return accepted, rejected
+	return accepted, rejected, firstAccepted
 }
 
 // PopUnderCursor pops the track under the queue card's cursor from the queue and returns its audio file.

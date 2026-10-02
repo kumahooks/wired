@@ -198,22 +198,15 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return nil
 
 	// Playlist enqueue and pop actions.
-	case action.EnqueueTrackAction:
-		filePath, isTrackSelected := model.libraryModel.SelectedTrackPath()
-		if !isTrackSelected {
-			model.PushNotification("there is no track under the cursor w_w")
+	case action.EnqueueAction:
+		target, hasTarget := model.libraryModel.EnqueueSelected()
+		if !hasTarget {
+			model.PushNotification("there is nothing under the cursor to enqueue w_w")
+
 			return nil
 		}
 
-		return model.handleEnqueueTrackAction(filePath)
-	case action.EnqueueAlbumAction:
-		albumKey, isAlbumSelected := model.libraryModel.SelectedAlbumKey()
-		if !isAlbumSelected {
-			model.PushNotification("there is no album under the cursor w_w")
-			return nil
-		}
-
-		return model.handleEnqueueAlbumAction(albumKey)
+		return model.handleEnqueueAction(target, act.ClearBefore)
 	case action.PopTrackAction:
 		return model.handlePopTrackAction()
 	case action.ClearPlaylistAction:

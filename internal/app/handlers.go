@@ -10,6 +10,7 @@ import (
 
 	"wired/internal/app/components/footer"
 	"wired/internal/app/components/initializing"
+	"wired/internal/app/components/library"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
 	"wired/internal/core/theme"
@@ -319,62 +320,152 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 	return nil
 }
 
-// handleEnqueueTrackAction appends the track at the given path to the playlist queue.
-func (model *UIModel) handleEnqueueTrackAction(filePath string) tea.Cmd {
-	audioFile, isKnownTrack := model.library.File[filePath]
-	if !isKnownTrack {
-		model.PushNotification("the track under the cursor is not in the library w_w")
+// enqueueTargetResolution carries what one enqueue attempt found before the playlist is touched.
+type enqueueTargetResolution struct {
+	subject        string            // subject is the display name the copy addresses (a title, an album, an artist).
+	candidateFiles []audio.AudioFile // candidateFiles are the value-copied candidates to append.
+	failure        string            // failure is the failure copy, set when the attempt resolved to nothing.
+	resolved       bool              // resolved reports whether the target named anything, whether queue-able or not.
+}
 
+// handleEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.
+func (model *UIModel) handleEnqueueAction(target library.EnqueueTarget, clearBefore bool) tea.Cmd {
+	resolution := model.resolveEnqueueTarget(target)
+	if !resolution.resolved {
+		model.PushNotification(resolution.failure)
 		return nil
 	}
 
-	copiedAudioFile := *audioFile
-	if !model.playlistModel.Push(copiedAudioFile) {
-		model.PushNotification(fmt.Sprintf("%s is already in the queue", audio.TrackTitle(audioFile)))
-
-		return nil
+	clearedCount := 0
+	if clearBefore {
+		clearedCount = model.playlistModel.Clear()
 	}
 
-	model.PushNotification(fmt.Sprintf("queued %s", audio.TrackTitle(audioFile)))
+	queued, rejected, firstAccepted := model.playlistModel.PushBatch(resolution.candidateFiles)
+	model.pushEnqueueNotification(clearedCount, resolution, queued, rejected)
+
+	if queued > 0 {
+		if _, hasPlayingTrack := model.playlistModel.PlayingTrackPath(); !hasPlayingTrack {
+			return model.playbackToggleForResolvedTrack(firstAccepted.Path)
+		}
+	}
 
 	return nil
 }
 
-// handleEnqueueAlbumAction appends every track of the album addressed by the given key to the playlist queue.
-func (model *UIModel) handleEnqueueAlbumAction(albumKey string) tea.Cmd {
+// pushEnqueueNotification reports one enqueue attempt.
+func (model *UIModel) pushEnqueueNotification(
+	clearedCount int,
+	resolution enqueueTargetResolution,
+	queued int,
+	rejected int,
+) {
+	if clearedCount == 0 {
+		switch {
+		case len(resolution.candidateFiles) == 1 && queued == 0:
+			model.PushNotification(fmt.Sprintf("%s is already in the queue", resolution.subject))
+		case len(resolution.candidateFiles) > 1 && queued == 0:
+			model.PushNotification(fmt.Sprintf("every track from %s is already in the queue", resolution.subject))
+		case len(resolution.candidateFiles) > 1 && rejected > 0:
+			model.PushNotification(
+				fmt.Sprintf(
+					"queued %d %s from %s, %d %s already in the queue",
+					queued,
+					trackCountNoun(queued),
+					resolution.subject,
+					rejected,
+					trackCountNoun(rejected),
+				),
+			)
+		case len(resolution.candidateFiles) > 1:
+			model.PushNotification(
+				fmt.Sprintf("queued %d %s from %s", queued, trackCountNoun(queued), resolution.subject),
+			)
+		case queued == 1:
+			model.PushNotification(fmt.Sprintf("queued %s", resolution.subject))
+		default:
+			model.PushNotification("there is nothing under the cursor to enqueue w_w")
+		}
+
+		return
+	}
+
+	model.PushNotification(
+		fmt.Sprintf(
+			"cleared %d %s and queued %d %s from %s",
+			clearedCount,
+			trackCountNoun(clearedCount),
+			len(resolution.candidateFiles),
+			trackCountNoun(len(resolution.candidateFiles)),
+			resolution.subject,
+		),
+	)
+}
+
+// resolveEnqueueTarget resolves the library's enqueue target by its kind.
+func (model *UIModel) resolveEnqueueTarget(target library.EnqueueTarget) enqueueTargetResolution {
+	switch target.Kind {
+	case library.EnqueueArtist:
+		return model.resolveEnqueueArtist(target.Value)
+	case library.EnqueueAlbum:
+		return model.resolveEnqueueAlbum(target.Value)
+	default:
+		return model.resolveEnqueueTrack(target.Value)
+	}
+}
+
+// resolveEnqueueArtist resolves the artist addressed by the given key into its whole catalog, in album order.
+func (model *UIModel) resolveEnqueueArtist(artistKey string) enqueueTargetResolution {
+	artistEntry := model.findCatalogArtist(artistKey)
+	if artistEntry == nil {
+		return enqueueTargetResolution{failure: "the artist under the cursor is not in the library w_w"}
+	}
+
+	var candidateFiles []audio.AudioFile
+	for _, albumEntry := range artistEntry.Albums {
+		for _, audioFile := range albumEntry.Files {
+			candidateFiles = append(candidateFiles, *audioFile)
+		}
+	}
+
+	if len(candidateFiles) == 0 {
+		return enqueueTargetResolution{failure: fmt.Sprintf("%s has no tracks to queue", artistEntry.Name)}
+	}
+
+	return enqueueTargetResolution{subject: artistEntry.Name, candidateFiles: candidateFiles, resolved: true}
+}
+
+// resolveEnqueueAlbum resolves the album addressed by the given key into its whole track list.
+func (model *UIModel) resolveEnqueueAlbum(albumKey string) enqueueTargetResolution {
 	albumEntry := model.findCatalogAlbum(albumKey)
 	if albumEntry == nil {
-		model.PushNotification("the album under the cursor is not in the library w_w")
-
-		return nil
+		return enqueueTargetResolution{failure: "the album under the cursor is not in the library w_w"}
 	}
 
 	if len(albumEntry.Files) == 0 {
-		model.PushNotification(fmt.Sprintf("%s has no tracks to queue", albumEntry.Name))
-
-		return nil
+		return enqueueTargetResolution{failure: fmt.Sprintf("%s has no tracks to queue", albumEntry.Name)}
 	}
 
-	audioFiles := make([]audio.AudioFile, 0, len(albumEntry.Files))
+	candidateFiles := make([]audio.AudioFile, 0, len(albumEntry.Files))
 	for _, audioFile := range albumEntry.Files {
-		audioFiles = append(audioFiles, *audioFile)
+		candidateFiles = append(candidateFiles, *audioFile)
 	}
 
-	accepted, rejected := model.playlistModel.PushBatch(audioFiles)
-	switch {
-	case accepted == 0:
-		model.PushNotification(fmt.Sprintf("every track from %s is already in the queue", albumEntry.Name))
-	case rejected > 0:
-		model.PushNotification(
-			fmt.Sprintf("queued %d tracks from %s, %d were already in the queue", accepted, albumEntry.Name, rejected),
-		)
-	default:
-		model.PushNotification(
-			fmt.Sprintf("queued %d tracks from %s", accepted, albumEntry.Name),
-		)
+	return enqueueTargetResolution{subject: albumEntry.Name, candidateFiles: candidateFiles, resolved: true}
+}
+
+// resolveEnqueueTrack resolves the track at the given path into its single value copy.
+func (model *UIModel) resolveEnqueueTrack(filePath string) enqueueTargetResolution {
+	audioFile, isKnownTrack := model.library.File[filePath]
+	if !isKnownTrack {
+		return enqueueTargetResolution{failure: "the track under the cursor is not in the library w_w"}
 	}
 
-	return nil
+	return enqueueTargetResolution{
+		subject:        audio.TrackTitle(audioFile),
+		candidateFiles: []audio.AudioFile{*audioFile},
+		resolved:       true,
+	}
 }
 
 // handlePopTrackAction pops the track under the playlist queue's cursor from the queue.
@@ -516,6 +607,19 @@ func (model *UIModel) findCatalogAlbum(albumKey string) *audio.AlbumEntry {
 	for _, albumEntry := range model.libraryModel.Catalog().Albums {
 		if albumEntry.Key == albumKey {
 			return albumEntry
+		}
+	}
+
+	return nil
+}
+
+// findCatalogArtist returns the catalog's artist entry with the given key, or nil.
+// TODO: this is O(n), in case this doesn't scale well, it's better to design this either against a map or use the fact
+// the artists are sorted by name and do a binary search.
+func (model *UIModel) findCatalogArtist(artistKey string) *audio.ArtistEntry {
+	for _, artistEntry := range model.libraryModel.Catalog().Artists {
+		if artistEntry.Key == artistKey {
+			return artistEntry
 		}
 	}
 

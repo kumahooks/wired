@@ -42,13 +42,13 @@ type ThemeConfig struct {
 }
 
 type ActionsMapping struct {
-	ReloadConfig  []string `toml:"reload_config"`
-	EnqueueTrack  []string `toml:"enqueue_track"`
-	EnqueueAlbum  []string `toml:"enqueue_album"`
-	PopTrack      []string `toml:"pop_track"`
-	RepeatMode    []string `toml:"repeat_mode"`
-	PlayMode      []string `toml:"play_mode"`
-	ClearPlaylist []string `toml:"clear_playlist"`
+	ReloadConfig    []string `toml:"reload_config"`
+	Enqueue         []string `toml:"enqueue"`
+	EnqueueAndClear []string `toml:"enqueue_and_clear"`
+	PopTrack        []string `toml:"pop_track"`
+	RepeatMode      []string `toml:"repeat_mode"`
+	PlayMode        []string `toml:"play_mode"`
+	ClearPlaylist   []string `toml:"clear_playlist"`
 }
 
 type KeybindMapping struct {
@@ -171,8 +171,8 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.play_pause_loaded", config.Keybinds.PlayPauseLoaded)
 
 	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
-	nonEmptyArray("keybinds.actions.enqueue_track", config.Keybinds.Actions.EnqueueTrack)
-	nonEmptyArray("keybinds.actions.enqueue_album", config.Keybinds.Actions.EnqueueAlbum)
+	nonEmptyArray("keybinds.actions.enqueue", config.Keybinds.Actions.Enqueue)
+	nonEmptyArray("keybinds.actions.enqueue_and_clear", config.Keybinds.Actions.EnqueueAndClear)
 	nonEmptyArray("keybinds.actions.pop_track", config.Keybinds.Actions.PopTrack)
 	nonEmptyArray("keybinds.actions.repeat_mode", config.Keybinds.Actions.RepeatMode)
 	nonEmptyArray("keybinds.actions.play_mode", config.Keybinds.Actions.PlayMode)
