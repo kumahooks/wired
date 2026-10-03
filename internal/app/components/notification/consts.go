@@ -13,6 +13,12 @@ const (
 	// cardBorderWidth is the total horizontal space the card's border occupies.
 	cardBorderWidth = 2
 
+	// cardPaddingWidth is the blank columns the card keeps on each side of its content.
+	cardPaddingWidth = 1
+
+	// screenPaddingWidth is the horizontal padding between the notification and the window.
+	screenPaddingWidth = 2
+
 	// maxRenderedNotifications simply represents the maximum amount of stacked vertical cards at once.
 	maxNotifications = 4
 

@@ -31,11 +31,11 @@ func TestAnchorsStackBottomRightByOwnWidth(t *testing.T) {
 	assert.Equal(t, tinyWidth, tinyLayer.Width(), "the tiny card's layer should be its own width")
 	assert.Equal(t, tallWidth, tallLayer.Width(), "the tall card's layer should be its own width")
 
-	// Both cards are pinned to the right edge.
-	assert.Equal(t, windowWidth-tinyWidth, tinyLayer.GetX())
-	assert.Equal(t, windowWidth-tallWidth, tallLayer.GetX())
+	// Both cards pin to the right edge, inset by the screen padding.
+	assert.Equal(t, windowWidth-tinyWidth-screenPaddingWidth, tinyLayer.GetX())
+	assert.Equal(t, windowWidth-tallWidth-screenPaddingWidth, tallLayer.GetX())
 
-	// Cards stack from the bottom up, the first pushed card on top.
+	// Cards stack from the bottom up, the first pushed card on top, lifted by the screen padding.
 	totalHeight := tinyHeight + tallHeight
 	assert.Equal(t, windowHeight-totalHeight, tinyLayer.GetY())
 	assert.Equal(t, windowHeight-totalHeight+tinyHeight, tallLayer.GetY())

@@ -23,7 +23,7 @@ func (model *Model) Anchors(windowWidth int, windowHeight int) []*lipgloss.Layer
 	cardsAboveHeight := 0
 	for index, card := range cards {
 		layers = append(layers, lipgloss.NewLayer(card).
-			X(windowWidth-cardWidths[index]).
+			X(windowWidth-cardWidths[index]-screenPaddingWidth).
 			Y(windowHeight-totalHeight+cardsAboveHeight).
 			Z(zIndex))
 

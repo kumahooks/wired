@@ -16,7 +16,7 @@ func newStyle(resolvedTheme theme.Theme) Style {
 		// card draws a rounded border around the wrapped notification text.
 		card: lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			Padding(0, 1).
+			Padding(0, cardPaddingWidth).
 			BorderForeground(resolvedTheme.AccentInteractive),
 
 		// content is simply the text within the card.
