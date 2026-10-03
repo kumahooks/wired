@@ -19,8 +19,9 @@ type Style struct {
 	card        lipgloss.Style // the unselected bordered box the card wraps its content with.
 	cardFocused lipgloss.Style // the selected bordered box the card wraps its content with.
 
-	rowNormal  lipgloss.Style // renders an unfocused, ordinary row.
-	rowFocused lipgloss.Style // renders the row the cursor is on.
+	columnHeader lipgloss.Style // renders the column header line above the rows.
+	rowNormal    lipgloss.Style // renders an unfocused, ordinary row.
+	rowFocused   lipgloss.Style // renders the row the cursor is on.
 
 	emptyText lipgloss.Style // renders the muted hint shown when the card holds no rows.
 }
@@ -35,10 +36,12 @@ func newStyle(resolvedTheme theme.Theme) Style {
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(resolvedTheme.AccentDeep),
 
+		// the header line naming each column, rendered above the rows.
+		columnHeader: lipgloss.NewStyle().Foreground(resolvedTheme.TextFaint),
 		// the rows have two states: either the cursor highlights them, or not.
 		rowNormal: lipgloss.NewStyle().Foreground(resolvedTheme.TextDim),
 		rowFocused: lipgloss.NewStyle().
-			Foreground(resolvedTheme.TextStrong).
+			Foreground(resolvedTheme.Surface).
 			Background(resolvedTheme.AccentInteractive).
 			Bold(true),
 
@@ -47,10 +50,14 @@ func newStyle(resolvedTheme theme.Theme) Style {
 	}
 }
 
-// row renders a row line in the style of its current state.
-func (style Style) row(state rowState) lipgloss.Style {
+// row renders a row line in the style of its current state. A row carrying its own visual style replaces the normal row style.
+func (style Style) row(state rowState, visualStyle *lipgloss.Style) lipgloss.Style {
 	if state == rowStateFocused {
 		return style.rowFocused
+	}
+
+	if visualStyle != nil {
+		return *visualStyle
 	}
 
 	return style.rowNormal

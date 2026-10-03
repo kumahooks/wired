@@ -1,10 +1,15 @@
 package card
 
+import "charm.land/lipgloss/v2"
+
 // Row is one line of the card's inner content.
 type Row struct {
-	Text   string // the text being rendered in the row.
+	Text   string // the text being rendered in the row, used by single-text rows.
 	Key    string // the key the view's cursor resolution locates the row across rebuilds.
 	Indent int    // the number of indent levels the row is padded by.
+
+	Columns     []string        // the row's cell texts, one per column. Rendered only if non-empty.
+	VisualStyle *lipgloss.Style // the row's own style, replacing the normal row style.
 }
 
 // BottomBorderTextsDirection marks from which corner the bottom border's texts are rendered.

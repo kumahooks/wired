@@ -6,6 +6,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"wired/internal/app/action"
 	"wired/internal/app/components/card"
@@ -35,6 +36,8 @@ func New(defaultKeyMap keymap.KeyMap, player *audio.Player, publishTrackEnded fu
 		},
 		card.RightToLeft,
 	)
+	model.playlistCard.card.SetColumnHeaders(queueColumnHeaders())
+	model.playlistCard.card.SetColumnWidths(queueColumnWidthPercents())
 	model.rebuildCard()
 
 	go listenTrackEnded(model.publishTrackEnded, player.TrackEnded())
@@ -135,6 +138,7 @@ func (model *Model) RepeatMode() repeatMode {
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
 	model.playlistCard.card.ApplyTheme(resolvedTheme)
+	model.rebuildCard()
 }
 
 // ApplyKeyMap stores the keymap used to navigate the queue card.
@@ -192,14 +196,50 @@ func (model *Model) rebuildCard() {
 	)
 }
 
-// buildRows builds the queue card's rows from the playlist queue.
+// buildRows builds the queue card's rows from the playlist queue, one row per track.
 func (model *Model) buildRows() []card.Row {
+	playingPath, _ := model.PlayingTrackPath()
+
 	rows := make([]card.Row, 0, len(model.playlistQueue))
-	for _, trackEntry := range model.playlistQueue {
-		rows = append(rows, card.Row{Text: audio.TrackTitle(&trackEntry.audioFile), Key: trackEntry.audioFile.Path})
+	playingStyle := model.style.playingTrackRow
+	for index, trackEntry := range model.playlistQueue {
+		indexText := strconv.Itoa(index)
+		var rowStyle *lipgloss.Style
+
+		isPlaying := trackEntry.audioFile.Path == playingPath
+		if isPlaying {
+			indexText = playingTrackGlyph
+			rowStyle = &playingStyle
+		}
+
+		rows = append(rows, card.Row{
+			Columns:     trackCells(&trackEntry.audioFile, indexText),
+			Key:         trackEntry.audioFile.Path,
+			VisualStyle: rowStyle,
+		})
 	}
 
 	return rows
+}
+
+// queueColumnHeaders returns the queue card's column header labels, in render order.
+func queueColumnHeaders() []string {
+	headers := make([]string, 0, len(queueColumns))
+	for _, queueColumn := range queueColumns {
+		headers = append(headers, queueColumn.header)
+	}
+
+	return headers
+}
+
+// queueColumnWidthPercents returns each queue card column's width percent, in render order.
+func queueColumnWidthPercents() []int {
+	percents := make([]int, 0, len(queueColumns))
+	for _, queueColumn := range queueColumns {
+		percents = append(percents, queueColumn.widthPercent)
+	}
+
+	return percents
 }
 
 // listenTrackEnded publishes every naturally finished track's file path to the playlist's track-end subscriber.

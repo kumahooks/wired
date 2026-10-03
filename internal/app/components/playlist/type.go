@@ -64,3 +64,9 @@ type Model struct {
 	// style is the styles (such as lipgloss colors) used in the view rendering.
 	style Style
 }
+
+// queueColumn defines one queue card column, with its header label and its width weight percent relative to the other columns.
+type queueColumn struct {
+	header       string // the column's header label.
+	widthPercent int    // the column's width weight percent.
+}

@@ -1,10 +1,10 @@
                                                                                 
   playlist · Alrighty then, picture this if you will                            
   ╭──────────────────────────────────────────────────────────────────────────╮  
-  │title of /music/track01.flac                                              │  
-  │title of /music/track02.flac                                              │  
-  │title of /music/track03.flac                                              │  
-  │                                                                          │  
+  │#   title        album        artist       len  fmt  rate  bit…   size    │  
+  │0   title of …   album        artist       --   f…   --    --     0 B     │  
+  │1   title of …   album        artist       --   f…   --    --     0 B     │  
+  │2   title of …   album        artist       --   f…   --    --     0 B     │  
   │                                                                          │  
   │                                                                          │  
   │                                                                          │  

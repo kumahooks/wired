@@ -34,7 +34,23 @@ const (
 
 	repeatAllModeLabel = "repeat"    // the label of the repeat all mode.
 	repeatOffModeLabel = "no repeat" // the label of the repeat off mode.
+
+	playingTrackGlyph = "▶"  // the glyph rendered in the index column of the currently playing track.
+	missingTagValue   = "--" // the placeholder rendered in a cell whose underlying tag is missing.
 )
 
 // noShufflePosition marks a pass that has not returned its first track yet.
 const noShufflePosition = -1
+
+// queueColumns defines the queue card's columns, in render order.
+var queueColumns = []queueColumn{
+	{"#", 5},
+	{"title", 19},
+	{"album", 19},
+	{"artist", 19},
+	{"len", 6},
+	{"fmt", 6},
+	{"rate", 8},
+	{"bitrate", 9},
+	{"size", 9},
+}

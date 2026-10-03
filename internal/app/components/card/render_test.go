@@ -1,6 +1,7 @@
 package card
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -647,5 +648,176 @@ func TestRenderScrollStaleOffsetGrowingHeight(t *testing.T) {
 		[]string{"one", "two", "three", "four", "five"},
 		visibleRows(rendered),
 		"render output:\n%s", rendered,
+	)
+}
+
+// newColumnTestModel seeds a two-column card with a header and a populated percent table.
+func newColumnTestModel() *Model {
+	model := New()
+	model.SetColumnHeaders([]string{"no", "name"})
+	model.SetColumnWidths([]int{30, 70})
+	model.SetRows([]Row{
+		{Columns: []string{"1", "Autechre"}},
+		{Columns: []string{"2", "Aphex Twin"}},
+	})
+
+	return model
+}
+
+func TestRenderColumnHeadersAndCells(t *testing.T) {
+	t.Parallel()
+
+	model := newColumnTestModel()
+
+	testutil.AssertSnapshot(t, "render_column", model.Render(24, 6))
+}
+
+func TestRenderColumnWidthPercentsNormalizeByTheirSum(t *testing.T) {
+	t.Parallel()
+
+	// only the percents' proportions decide the geometry: tables summing to 100 and elsewhere must render identically.
+	rows := []Row{{Columns: []string{"1", "Autechre"}}, {Columns: []string{"2", "Aphex Twin"}}}
+
+	summingModel := New()
+	summingModel.SetColumnHeaders([]string{"no", "name"})
+	summingModel.SetColumnWidths([]int{40, 60})
+	summingModel.SetRows(append([]Row(nil), rows...))
+
+	scaledModel := New()
+	scaledModel.SetColumnHeaders([]string{"no", "name"})
+	scaledModel.SetColumnWidths([]int{20, 30})
+	scaledModel.SetRows(append([]Row(nil), rows...))
+
+	for _, width := range []int{16, 24, 37} {
+		assert.Equal(
+			t,
+			testutil.StripANSI(summingModel.Render(width, 6)),
+			testutil.StripANSI(scaledModel.Render(width, 6)),
+			"width=%d, the render must depend on percent proportions only", width,
+		)
+	}
+}
+
+func TestSetColumnWidthsNonPositivePercentPanics(t *testing.T) {
+	t.Parallel()
+
+	// a non-positive percent is a developer error.
+	assert.PanicsWithValue(
+		t,
+		"[card:SetColumnWidths] column width percents must be positive, got 0",
+		func() { New().SetColumnWidths([]int{50, 0, 50}) },
+	)
+	assert.PanicsWithValue(
+		t,
+		"[card:SetColumnWidths] column width percents must be positive, got -40",
+		func() { New().SetColumnWidths([]int{50, -40}) },
+	)
+}
+
+func TestRenderColumnDegeneratePercentSumRendersWithoutColumns(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetColumnHeaders([]string{"no", "name"})
+	model.SetColumnWidths([]int{math.MaxInt64, math.MaxInt64, 2})
+	model.SetRows([]Row{{Columns: []string{"1", "Autechre"}}})
+
+	rendered := testutil.StripANSI(model.Render(24, 5))
+	assert.NotContains(
+		t,
+		rendered,
+		"Autechre",
+		"a degenerate percent sum must render without columns, render output:\n%s",
+		rendered,
+	)
+}
+
+func TestRenderColumnCellsFillInnerWidth(t *testing.T) {
+	t.Parallel()
+
+	// the row cells plus the gaps must fill the inner width exactly, at any width.
+	model := newColumnTestModel()
+	for _, width := range []int{10, 24, 37, 80, 121} {
+		rendered := testutil.StripANSI(model.Render(width, 6))
+		lines := splitLines(rendered)
+		// a filled row keeps the whole card line at exactly the render width, border to border.
+		assert.Equal(
+			t,
+			width,
+			ansi.StringWidth(lines[2]),
+			"width=%d, the column row must fill the card's line exactly, render output:\n%s", width, rendered,
+		)
+	}
+}
+
+func TestRenderColumnOverlongCellTruncates(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetColumnHeaders([]string{"no", "name"})
+	model.SetColumnWidths([]int{30, 70})
+	model.SetRows([]Row{{Columns: []string{"1", "Autechre"}}})
+
+	rendered := testutil.StripANSI(model.Render(12, 5))
+	lines := splitLines(rendered)
+	assert.Contains(
+		t,
+		lines[2],
+		"Aute…",
+		"an over-wide cell must truncate with an ellipsis, render output:\n%s",
+		rendered,
+	)
+}
+
+func TestRenderColumnHeaderScrollsStableAboveRows(t *testing.T) {
+	t.Parallel()
+
+	// the header line stays above the window while the rows scroll under it.
+	model := New()
+	model.SetColumnHeaders([]string{"no", "name"})
+	model.SetColumnWidths([]int{30, 70})
+	model.SetRows([]Row{
+		{Columns: []string{"1", "one"}},
+		{Columns: []string{"2", "two"}},
+		{Columns: []string{"3", "three"}},
+		{Columns: []string{"4", "four"}},
+		{Columns: []string{"5", "five"}},
+	})
+	model.SetFocusedRow(4)
+
+	rendered := testutil.StripANSI(model.Render(24, 6))
+	lines := splitLines(rendered)
+	assert.Contains(
+		t,
+		lines[1],
+		"name",
+		"the header must be the card's first content line, render output:\n%s",
+		rendered,
+	)
+	assert.Contains(t, rendered, "five", "the window must reach the focused last row, render output:\n%s", rendered)
+	assert.NotContains(
+		t,
+		rendered,
+		"one ",
+		"the window must have scrolled past the first row, render output:\n%s",
+		rendered,
+	)
+}
+
+func TestRenderColumnRowMoreCellsThanColumnsDropsTail(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetColumnWidths([]int{100})
+	model.SetRows([]Row{{Columns: []string{"kept", "dropped"}}})
+
+	rendered := testutil.StripANSI(model.Render(22, 4))
+	assert.Contains(t, rendered, "kept", "render output:\n%s", rendered)
+	assert.NotContains(
+		t,
+		rendered,
+		"dropped",
+		"cells past the percent table must not render, render output:\n%s",
+		rendered,
 	)
 }

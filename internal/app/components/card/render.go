@@ -102,9 +102,18 @@ func (model *Model) renderContent(width int, innerHeight int) string {
 	return model.renderRows(width, innerHeight)
 }
 
-// renderRows draws the card's row lines, one per row, within a render window of the given inner height.
+// renderRows draws the card's row lines, one per row, within a render window of the given inner height. When the card
+// carries column definitions, the column header line renders once above the window and the window height shrinks by it.
 func (model *Model) renderRows(width int, innerHeight int) string {
 	if len(model.rows) == 0 || innerHeight <= 0 {
+		return ""
+	}
+
+	rowsWindowHeight := innerHeight
+	if len(model.columnHeaders) > 0 {
+		rowsWindowHeight--
+	}
+	if rowsWindowHeight <= 0 {
 		return ""
 	}
 
@@ -113,28 +122,22 @@ func (model *Model) renderRows(width int, innerHeight int) string {
 	// philosophy, this state shouldn't be changing when rendering the view.
 	if model.focusedRow >= 0 {
 		focusedRow := min(model.focusedRow, len(model.rows)-1)
-		model.scrollOffset = ensureFocusedRowVisible(model.scrollOffset, focusedRow, len(model.rows), innerHeight)
+		model.scrollOffset = ensureFocusedRowVisible(model.scrollOffset, focusedRow, len(model.rows), rowsWindowHeight)
 	} else {
-		model.scrollOffset = min(max(model.scrollOffset, 0), max(len(model.rows)-innerHeight, 0))
+		model.scrollOffset = min(max(model.scrollOffset, 0), max(len(model.rows)-rowsWindowHeight, 0))
 	}
 
-	renderedRows := make([]string, 0, min(innerHeight, len(model.rows)))
-	for index, row := range model.rows[model.scrollOffset:min(model.scrollOffset+innerHeight, len(model.rows))] {
-		text := row.Text
-		available := width - borderWidth - row.Indent*rowIndentWidth
-		if ansi.StringWidth(text) > available {
-			text = ansi.Truncate(text, max(available-1, 0), "…")
-		}
-
+	columnWidths := model.columnCellWidths(rowWidthFor(Row{}, width))
+	renderedRows := make([]string, 0, min(rowsWindowHeight, len(model.rows)))
+	for index, row := range model.rows[model.scrollOffset:min(model.scrollOffset+rowsWindowHeight, len(model.rows))] {
 		rowState := rowStateNormal
 		// the cursor's highlight renders when the card is focused, or when the card opts into keeping it visible while unfocused.
 		if model.focusedRow == model.scrollOffset+index && (model.focused || model.alwaysRenderCursor) {
 			rowState = rowStateFocused
 		}
 
-		renderedRow := model.style.row(rowState).Render(text)
-
 		// the indent pads outside the styled segment so the focused-row highlight does not stretch over the gutter.
+		renderedRow := model.style.row(rowState, row.VisualStyle).Render(model.renderRowBody(row, width, columnWidths))
 		if row.Indent > 0 {
 			renderedRow = strings.Repeat(" ", row.Indent*rowIndentWidth) + renderedRow
 		}
@@ -142,5 +145,101 @@ func (model *Model) renderRows(width int, innerHeight int) string {
 		renderedRows = append(renderedRows, renderedRow)
 	}
 
+	if len(model.columnHeaders) > 0 {
+		return lipgloss.JoinVertical(
+			lipgloss.Left,
+			model.renderColumnHeaders(columnWidths),
+			strings.Join(renderedRows, "\n"),
+		)
+	}
+
 	return lipgloss.JoinVertical(lipgloss.Left, renderedRows...)
+}
+
+// renderColumnHeaders draws the column header line, with each header cell truncated to its column's width.
+func (model *Model) renderColumnHeaders(columnWidths []int) string {
+	headerCells := make([]string, 0, len(model.columnHeaders))
+	for columnIndex, cellWidth := range columnWidths {
+		label := ""
+		if columnIndex < len(model.columnHeaders) {
+			label = model.columnHeaders[columnIndex]
+		}
+
+		if ansi.StringWidth(label) > cellWidth {
+			label = ansi.Truncate(label, max(cellWidth-1, 0), "…")
+		}
+
+		headerCells = append(headerCells, model.style.columnHeader.Width(cellWidth).Render(label))
+	}
+
+	return strings.Join(headerCells, columnCellGap)
+}
+
+// renderColumnRow draws one column row, with each cell truncated to its column's width.
+func (model *Model) renderColumnRow(row Row, columnWidths []int) string {
+	body := make([]string, 0, len(row.Columns))
+	for columnIndex, cellWidth := range columnWidths {
+		cellText := ""
+		if columnIndex < len(row.Columns) {
+			cellText = row.Columns[columnIndex]
+		}
+
+		if ansi.StringWidth(cellText) > cellWidth {
+			cellText = ansi.Truncate(cellText, max(cellWidth-1, 0), "…")
+		}
+
+		body = append(body, lipgloss.NewStyle().Width(cellWidth).Render(cellText))
+	}
+
+	return strings.Join(body, columnCellGap)
+}
+
+// columnCellWidths resolves each column's width in display columns from relative weight percents, against the width
+// available to the row's body once the gaps between cells are taken out.
+func (model *Model) columnCellWidths(availableWidth int) []int {
+	if len(model.columnWidthPercents) == 0 {
+		return nil
+	}
+
+	percentTotal := 0
+	for _, percent := range model.columnWidthPercents {
+		percentTotal += percent
+	}
+	if percentTotal <= 0 {
+		return nil
+	}
+
+	cellsWidth := max(availableWidth-(len(model.columnWidthPercents)-1)*columnHeaderCellGap, 0)
+	widths := make([]int, len(model.columnWidthPercents))
+	widthUsed := 0
+	for columnIndex, percent := range model.columnWidthPercents {
+		widths[columnIndex] = cellsWidth * percent / percentTotal
+		widthUsed += widths[columnIndex]
+	}
+
+	if remainder := cellsWidth - widthUsed; remainder > 0 {
+		widths[len(widths)-1] += remainder
+	}
+
+	return widths
+}
+
+// renderRowBody draws one row's text, with a single text line for plain rows, or the column cell line for column rows.
+func (model *Model) renderRowBody(row Row, width int, columnWidths []int) string {
+	if len(row.Columns) == 0 {
+		text := row.Text
+		available := rowWidthFor(row, width)
+		if ansi.StringWidth(text) > available {
+			text = ansi.Truncate(text, max(available-1, 0), "…")
+		}
+
+		return text
+	}
+
+	return model.renderColumnRow(row, columnWidths)
+}
+
+// rowWidthFor resolves the width available to a row's body: the card's inner width minus the indent gutter.
+func rowWidthFor(row Row, width int) int {
+	return width - borderWidth - row.Indent*rowIndentWidth
 }

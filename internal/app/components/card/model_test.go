@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
@@ -73,6 +74,26 @@ func TestSetRowsCallerSliceMutationIsNotVisible(t *testing.T) {
 
 	rendered := testutil.StripANSI(model.Render(22, 5))
 	assert.NotContains(t, rendered, "MUTATED", "the model must copy rows at the boundary, render output:\n%s", rendered)
+}
+
+func TestSetRowsCallerCellSliceMutationIsNotVisible(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	rows := []Row{{Columns: []string{"one", "two"}}}
+	model.SetRows(rows)
+
+	// the model owns its render state, mutating the caller's cell slice afterwards must not leak in.
+	rows[0].Columns[0] = "MUTATED"
+
+	rendered := testutil.StripANSI(model.Render(24, 5))
+	assert.NotContains(
+		t,
+		rendered,
+		"MUTATED",
+		"the model must copy column cells at the boundary, render output:\n%s",
+		rendered,
+	)
 }
 
 func TestSetBottomTextsCallerSliceMutationIsNotVisible(t *testing.T) {
@@ -161,14 +182,37 @@ func TestRowStyleSelection(t *testing.T) {
 
 	style := newStyle(testutil.DefaultTheme())
 
-	assert.Equal(t, style.rowNormal, style.row(rowStateNormal), "rowStateNormal must use the normal row style")
-	assert.Equal(t, style.rowFocused, style.row(rowStateFocused), "rowStateFocused must use the focused row style")
+	assert.Equal(
+		t,
+		style.rowNormal,
+		style.row(rowStateNormal, nil),
+		"rowStateNormal must use the normal row style",
+	)
+	assert.Equal(
+		t,
+		style.rowFocused,
+		style.row(rowStateFocused, nil),
+		"rowStateFocused must use the focused row style",
+	)
+
+	customStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#ff0000"))
+	assert.Equal(
+		t,
+		customStyle,
+		style.row(rowStateNormal, &customStyle),
+		"a visual style must replace the normal style",
+	)
+	assert.Equal(
+		t,
+		style.rowFocused,
+		style.row(rowStateFocused, &customStyle),
+		"the cursor's highlight must win over a visual style",
+	)
 }
 
 func TestRowZeroValueRendersAsOrdinaryLine(t *testing.T) {
 	t.Parallel()
 
-	// Row{} zero value must render as a normal row, not panic or fall into the focused style.
 	model := New()
 	model.SetRows([]Row{{}})
 
@@ -259,4 +303,88 @@ func TestRenderBottomBorderANSITextWidthCountsDisplayColumns(t *testing.T) {
 		rendered,
 	)
 	assert.Contains(t, ansi.Strip(rendered), "red")
+}
+
+func TestSetColumnHeadersCallerSliceMutationIsNotVisible(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	headers := []string{"aaa", "bbb"}
+	model.SetColumnHeaders(headers)
+	model.SetRows([]Row{{Columns: []string{"1", "2"}}})
+
+	headers[0] = "MUTATED"
+
+	rendered := testutil.StripANSI(model.Render(22, 5))
+	assert.NotContains(
+		t,
+		rendered,
+		"MUTATED",
+		"the model must copy column headers at the boundary, render output:\n%s",
+		rendered,
+	)
+}
+
+func TestSetColumnWidthsCallerSliceMutationIsNotVisible(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	percents := []int{50, 50}
+	model.SetColumnWidths(percents)
+	model.SetColumnHeaders([]string{"aaa", "bbb"})
+	model.SetRows([]Row{{Columns: []string{"1", "2"}}})
+
+	renderedBeforeMutation := testutil.StripANSI(model.Render(22, 5))
+
+	percents[0] = 90
+
+	assert.Equal(
+		t,
+		renderedBeforeMutation,
+		testutil.StripANSI(model.Render(22, 5)),
+		"the model must copy the percent table at the boundary",
+	)
+}
+
+func TestSetColumnNilHeadersRenderLikePlainRow(t *testing.T) {
+	t.Parallel()
+
+	headerlessModel := New()
+	headerlessModel.SetColumnHeaders([]string{"aaa"})
+	headerlessModel.SetColumnWidths([]int{100})
+	headerlessModel.SetRows([]Row{{Columns: []string{"abc"}}})
+	headerlessModel.SetColumnHeaders(nil)
+
+	rendered := testutil.StripANSI(headerlessModel.Render(22, 5))
+	lines := splitLines(rendered)
+	assert.NotContains(
+		t,
+		rendered,
+		"aaa",
+		"a nil header slice must render no header line, render output:\n%s",
+		rendered,
+	)
+	assert.Contains(t, lines[1], "abc", "render output:\n%s", rendered)
+}
+
+func TestSetRowsVisualStyleCallerMutationIsNotVisible(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	visualStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#ff0000"))
+	model.SetRows([]Row{
+		{Text: "plain"},
+		{Text: "styled", VisualStyle: &visualStyle},
+	})
+
+	renderedBeforeMutation := testutil.StripANSI(model.Render(22, 5))
+
+	visualStyle = visualStyle.Foreground(lipgloss.Color("#00ff00"))
+
+	assert.Equal(
+		t,
+		renderedBeforeMutation,
+		testutil.StripANSI(model.Render(22, 5)),
+		"the model must copy a row's visual style at the boundary",
+	)
 }

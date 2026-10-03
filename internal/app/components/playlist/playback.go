@@ -16,6 +16,8 @@ func (model *Model) SetPlayingTrack(filePath string) {
 	if model.playMode == PlayModeShuffle {
 		model.seedShuffleOrder()
 	}
+
+	model.rebuildCard()
 }
 
 // Clear empties the playlist queue, resets the playing track, and returns how many tracks were removed.
@@ -90,6 +92,7 @@ func (model *Model) AdvancePlayingTrack() (audio.AudioFile, bool) {
 
 	var nextTrack audio.AudioFile
 	var hasTrack bool
+	previousPath := model.playedPath
 
 	switch model.playMode {
 	// in single play mode, only the current track must be replayed.
@@ -111,6 +114,9 @@ func (model *Model) AdvancePlayingTrack() (audio.AudioFile, bool) {
 
 	if hasTrack {
 		model.playedPath = nextTrack.Path
+		if nextTrack.Path != previousPath {
+			model.rebuildCard()
+		}
 	}
 
 	return nextTrack, hasTrack

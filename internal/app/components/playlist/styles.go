@@ -11,7 +11,8 @@ type Style struct {
 	headerSeparator lipgloss.Style // renders the dot separator between the header and its subtitle.
 	headerSubtitle  lipgloss.Style // renders the subtitle next to the screen's title.
 
-	muted lipgloss.Style // renders the fallback message for tiny windows.
+	muted           lipgloss.Style // renders the fallback message for tiny windows.
+	playingTrackRow lipgloss.Style // renders the cells of the currently playing track's row.
 }
 
 func newStyle(resolvedTheme theme.Theme) Style {
@@ -23,5 +24,8 @@ func newStyle(resolvedTheme theme.Theme) Style {
 
 		// shows the fallback message when the window cannot fit the layout.
 		muted: lipgloss.NewStyle().Foreground(resolvedTheme.TextMuted).Italic(true),
+
+		// marks the queue row of the currently playing track.
+		playingTrackRow: lipgloss.NewStyle().Foreground(resolvedTheme.AccentDeep).Bold(true),
 	}
 }

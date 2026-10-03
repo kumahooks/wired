@@ -25,6 +25,15 @@ func TestRenderPopulatedQueue(t *testing.T) {
 	testutil.AssertSnapshot(t, "render_populated_queue", model.Render(80, 24))
 }
 
+func TestRenderPlayingTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+	model.SetPlayingTrack("/music/track02.flac")
+
+	testutil.AssertSnapshot(t, "render_playing_track", model.Render(80, 24))
+}
+
 func TestRenderQueuedModes(t *testing.T) {
 	t.Parallel()
 
