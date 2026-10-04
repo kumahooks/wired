@@ -20,7 +20,7 @@ const (
 const (
 	headerTitle     = "playlist"                                // the screen's title line.
 	headerSeparator = " · "                                     // the screen's title separator, between the title and the subtitle.
-	headerSubtitle  = "Alrighty then, picture this if you will" // the subtitle next to the header title.
+	headerSubtitle  = "alrighty then, picture this if you will" // the subtitle next to the header title.
 
 	// the fallback message rendered on tiny windows.
 	smallWindowText = "the window is too small to render the playlist."

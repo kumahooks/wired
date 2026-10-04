@@ -14,15 +14,15 @@ const (
 
 	buttonSpacing           = " "                     // the spacing string between every action button.
 	authGetTokenLabel       = "authenticate last.fm"  // the "authenticate last.fm" button's label.
-	authCancelGetTokenLabel = "cancel authentication" // the "cancel authentication" button's label.
-	authEraseSessionLabel   = "erase last.fm session" // the "drop last.fm session" button's label.
+	authCancelGetTokenLabel = "abort authentication"  // the "abort authentication" button's label.
+	authEraseSessionLabel   = "clear last.fm session" // the "clear last.fm session" button's label.
 
 	// the confirm dialog opened by the action buttons.
 	getTokenDialogText       = "start authentication with last.fm?"
 	cancelGetTokenDialogText = "are you sure you want to cancel the ongoing authentication?"
-	eraseSessionDialogText   = "are you sure you want to erase the current last.fm session? you will need to log in again in the future!"
-	scanDialogConfirmLabel   = "yes"
-	scanDialogCancelLabel    = "no"
+	clearSessionDialogText   = "are you sure you want to clear the current last.fm session? you will need to log in again in the future!"
+	dialogConfirmLabel       = "yes"
+	dialogCancelLabel        = "no"
 
 	// the fallback message rendered on tiny windows.
 	smallWindowText = "the window is too small to render the last.fm view."

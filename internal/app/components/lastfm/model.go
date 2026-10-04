@@ -15,8 +15,8 @@ func New(defaultKeyMap keymap.KeyMap) *Model {
 	return &Model{
 		buttons: []button{
 			{label: authGetTokenLabel, action: authGetTokenAction},
-			{label: authCancelGetTokenLabel, action: authCancelGetTokenAction},
-			{label: authEraseSessionLabel, action: authEraseSessionAction},
+			{label: authCancelGetTokenLabel, action: authAbortGetTokenAction},
+			{label: authEraseSessionLabel, action: authClearSessionAction},
 		},
 		keyMap: defaultKeyMap,
 		style:  newStyle(theme.Default()),
@@ -53,23 +53,23 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 		case authGetTokenAction:
 			return action.OpenConfirmDialogAction{
 				Text:          getTokenDialogText,
-				ConfirmLabel:  scanDialogConfirmLabel,
-				CancelLabel:   scanDialogCancelLabel,
-				ConfirmAction: action.DiscoverLibraryFullAction{},
+				ConfirmLabel:  dialogConfirmLabel,
+				CancelLabel:   dialogCancelLabel,
+				ConfirmAction: action.LastfmAuthGetTokenAction{},
 			}
-		case authCancelGetTokenAction:
+		case authAbortGetTokenAction:
 			return action.OpenConfirmDialogAction{
 				Text:          cancelGetTokenDialogText,
-				ConfirmLabel:  scanDialogConfirmLabel,
-				CancelLabel:   scanDialogCancelLabel,
-				ConfirmAction: action.DiscoverLibraryNewAction{},
+				ConfirmLabel:  dialogConfirmLabel,
+				CancelLabel:   dialogCancelLabel,
+				ConfirmAction: action.LastfmAuthAbortGetTokenAction{},
 			}
-		case authEraseSessionAction:
+		case authClearSessionAction:
 			return action.OpenConfirmDialogAction{
-				Text:          eraseSessionDialogText,
-				ConfirmLabel:  scanDialogConfirmLabel,
-				CancelLabel:   scanDialogCancelLabel,
-				ConfirmAction: action.DiscoverLibraryNewAction{},
+				Text:          clearSessionDialogText,
+				ConfirmLabel:  dialogConfirmLabel,
+				CancelLabel:   dialogCancelLabel,
+				ConfirmAction: action.LastfmAuthClearSessionAction{},
 			}
 		}
 	}

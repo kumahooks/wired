@@ -224,7 +224,7 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 			return nil
 		}
 
-		return model.handleEnqueueAction(target, act.ClearBefore)
+		return model.handlePlaylistEnqueueAction(target, act.ClearBefore)
 	case action.PopTrackAction:
 		return model.handlePopTrackAction()
 	case action.ClearPlaylistAction:
@@ -247,6 +247,14 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return model.handleVolumeDownAction()
 	case action.ToggleVolumeMuteAction:
 		return model.handleToggleVolumeMuteAction()
+
+	// Last.fm actions.
+	case action.LastfmAuthGetTokenAction:
+		return model.handleLastfmAuthGetTokenAction()
+	case action.LastfmAuthAbortGetTokenAction:
+		return model.handleLastfmAuthAbortGetTokenAction()
+	case action.LastfmAuthClearSessionAction:
+		return model.handleLastfmAuthClearSessionAction()
 
 	// Whichkey specific actions.
 	case action.ReloadConfigAction:

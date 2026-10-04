@@ -13,15 +13,9 @@ import (
 	"wired/internal/app/components/library"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
+	scrobble "wired/internal/core/scrobble"
 	"wired/internal/core/theme"
 )
-
-// showInitializationScreen flips the UI from the silent bootstrapping state to the initialization screen.
-func (model *UIModel) showInitializationScreen() {
-	if model.state == uiBootstrapping {
-		model.setState(uiInitializing)
-	}
-}
 
 // handleConfigLoadedMessage processes a configLoadedMessage. Feedback and failure branch on the origin: initialization
 // logs into its screen buffer and chains the library cache load, while user actions push notifications only.
@@ -107,18 +101,6 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	return nil
 }
 
-// applyThemeToComponents rebuilds every component's style from the UIModel's current theme.
-func (model *UIModel) applyThemeToComponents() {
-	model.initializationModel.ApplyTheme(model.theme)
-	model.libraryStatsModel.ApplyTheme(model.theme)
-	model.libraryModel.ApplyTheme(model.theme)
-	model.playlistModel.ApplyTheme(model.theme)
-	model.whichkeyModel.ApplyTheme(model.theme)
-	model.notificationModel.ApplyTheme(model.theme)
-	model.dialogModel.ApplyTheme(model.theme)
-	model.footerModel.ApplyTheme(model.theme)
-}
-
 // handleConfigLoadedKeymapError handles keymap.New failing during a config load. Initialization logs the failure and
 // marks a config error for the user to fix. In an error scenarioo, the previously resolved keymap is kept in both cases.
 func (model *UIModel) handleConfigLoadedKeymapError(
@@ -140,17 +122,6 @@ func (model *UIModel) handleConfigLoadedKeymapError(
 	feedback("keeping previous keybindings x_x", initializing.LogError)
 
 	return nil
-}
-
-// applyKeyMapToComponents pushes the UIModel's current keymap to every component that renders or matches keys.
-func (model *UIModel) applyKeyMapToComponents() {
-	model.initializationModel.ApplyKeyMap(model.keyMap)
-	model.libraryStatsModel.ApplyKeyMap(model.keyMap)
-	model.libraryModel.ApplyKeyMap(model.keyMap)
-	model.playlistModel.ApplyKeyMap(model.keyMap)
-	model.dialogModel.ApplyKeyMap(model.keyMap)
-	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
-	model.whichkeyModel.ApplyCloseKeybinding(model.keyMap.GoBack)
 }
 
 // handleInitializationLoadLibraryCacheResult routes the user depending on whether a library cache exists. A cache hit
@@ -320,17 +291,9 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 	return nil
 }
 
-// enqueueTargetResolution carries what one enqueue attempt found before the playlist is touched.
-type enqueueTargetResolution struct {
-	subject        string            // subject is the display name the copy addresses (a title, an album, an artist).
-	candidateFiles []audio.AudioFile // candidateFiles are the value-copied candidates to append.
-	failure        string            // failure is the failure copy, set when the attempt resolved to nothing.
-	resolved       bool              // resolved reports whether the target named anything, whether queue-able or not.
-}
-
-// handleEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.
-func (model *UIModel) handleEnqueueAction(target library.EnqueueTarget, clearBefore bool) tea.Cmd {
-	resolution := model.resolveEnqueueTarget(target)
+// handlePlaylistEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.
+func (model *UIModel) handlePlaylistEnqueueAction(target library.EnqueueTarget, clearBefore bool) tea.Cmd {
+	resolution := model.resolvePlaylistEnqueueTarget(target)
 	if !resolution.resolved {
 		model.PushNotification(resolution.failure)
 		return nil
@@ -342,7 +305,7 @@ func (model *UIModel) handleEnqueueAction(target library.EnqueueTarget, clearBef
 	}
 
 	queued, rejected, firstAccepted := model.playlistModel.PushBatch(resolution.candidateFiles)
-	model.pushEnqueueNotification(clearedCount, resolution, queued, rejected)
+	model.notifyPlaylistEnqueue(clearedCount, resolution, queued, rejected)
 
 	if queued > 0 {
 		if _, hasPlayingTrack := model.playlistModel.PlayingTrackPath(); !hasPlayingTrack {
@@ -351,121 +314,6 @@ func (model *UIModel) handleEnqueueAction(target library.EnqueueTarget, clearBef
 	}
 
 	return nil
-}
-
-// pushEnqueueNotification reports one enqueue attempt.
-func (model *UIModel) pushEnqueueNotification(
-	clearedCount int,
-	resolution enqueueTargetResolution,
-	queued int,
-	rejected int,
-) {
-	if clearedCount == 0 {
-		switch {
-		case len(resolution.candidateFiles) == 1 && queued == 0:
-			model.PushNotification(fmt.Sprintf("%s is already in the queue", resolution.subject))
-		case len(resolution.candidateFiles) > 1 && queued == 0:
-			model.PushNotification(fmt.Sprintf("every track from %s is already in the queue", resolution.subject))
-		case len(resolution.candidateFiles) > 1 && rejected > 0:
-			model.PushNotification(
-				fmt.Sprintf(
-					"queued %d %s from %s, %d %s already in the queue",
-					queued,
-					trackCountNoun(queued),
-					resolution.subject,
-					rejected,
-					trackCountNoun(rejected),
-				),
-			)
-		case len(resolution.candidateFiles) > 1:
-			model.PushNotification(
-				fmt.Sprintf("queued %d %s from %s", queued, trackCountNoun(queued), resolution.subject),
-			)
-		case queued == 1:
-			model.PushNotification(fmt.Sprintf("queued %s", resolution.subject))
-		default:
-			model.PushNotification("there is nothing under the cursor to enqueue w_w")
-		}
-
-		return
-	}
-
-	model.PushNotification(
-		fmt.Sprintf(
-			"cleared %d %s and queued %d %s from %s",
-			clearedCount,
-			trackCountNoun(clearedCount),
-			len(resolution.candidateFiles),
-			trackCountNoun(len(resolution.candidateFiles)),
-			resolution.subject,
-		),
-	)
-}
-
-// resolveEnqueueTarget resolves the library's enqueue target by its kind.
-func (model *UIModel) resolveEnqueueTarget(target library.EnqueueTarget) enqueueTargetResolution {
-	switch target.Kind {
-	case library.EnqueueArtist:
-		return model.resolveEnqueueArtist(target.Value)
-	case library.EnqueueAlbum:
-		return model.resolveEnqueueAlbum(target.Value)
-	default:
-		return model.resolveEnqueueTrack(target.Value)
-	}
-}
-
-// resolveEnqueueArtist resolves the artist addressed by the given key into its whole catalog, in album order.
-func (model *UIModel) resolveEnqueueArtist(artistKey string) enqueueTargetResolution {
-	artistEntry := model.findCatalogArtist(artistKey)
-	if artistEntry == nil {
-		return enqueueTargetResolution{failure: "the artist under the cursor is not in the library w_w"}
-	}
-
-	var candidateFiles []audio.AudioFile
-	for _, albumEntry := range artistEntry.Albums {
-		for _, audioFile := range albumEntry.Files {
-			candidateFiles = append(candidateFiles, *audioFile)
-		}
-	}
-
-	if len(candidateFiles) == 0 {
-		return enqueueTargetResolution{failure: fmt.Sprintf("%s has no tracks to queue", artistEntry.Name)}
-	}
-
-	return enqueueTargetResolution{subject: artistEntry.Name, candidateFiles: candidateFiles, resolved: true}
-}
-
-// resolveEnqueueAlbum resolves the album addressed by the given key into its whole track list.
-func (model *UIModel) resolveEnqueueAlbum(albumKey string) enqueueTargetResolution {
-	albumEntry := model.findCatalogAlbum(albumKey)
-	if albumEntry == nil {
-		return enqueueTargetResolution{failure: "the album under the cursor is not in the library w_w"}
-	}
-
-	if len(albumEntry.Files) == 0 {
-		return enqueueTargetResolution{failure: fmt.Sprintf("%s has no tracks to queue", albumEntry.Name)}
-	}
-
-	candidateFiles := make([]audio.AudioFile, 0, len(albumEntry.Files))
-	for _, audioFile := range albumEntry.Files {
-		candidateFiles = append(candidateFiles, *audioFile)
-	}
-
-	return enqueueTargetResolution{subject: albumEntry.Name, candidateFiles: candidateFiles, resolved: true}
-}
-
-// resolveEnqueueTrack resolves the track at the given path into its single value copy.
-func (model *UIModel) resolveEnqueueTrack(filePath string) enqueueTargetResolution {
-	audioFile, isKnownTrack := model.library.File[filePath]
-	if !isKnownTrack {
-		return enqueueTargetResolution{failure: "the track under the cursor is not in the library w_w"}
-	}
-
-	return enqueueTargetResolution{
-		subject:        audio.TrackTitle(audioFile),
-		candidateFiles: []audio.AudioFile{*audioFile},
-		resolved:       true,
-	}
 }
 
 // handlePopTrackAction pops the track under the playlist queue's cursor from the queue.
@@ -505,18 +353,6 @@ func (model *UIModel) handleClearPlaylistAction() tea.Cmd {
 	return nil
 }
 
-// stopPlaybackOf stops the player when it holds the given track and resets the footer to idle.
-func (model *UIModel) stopPlaybackOf(trackPath string) {
-	if trackPath == "" {
-		return
-	}
-
-	model.player.Stop()
-	model.playlistModel.SetPlayingTrack("")
-	model.footerModel.SetMode(footer.ModeIdle)
-	model.footerModel.SetTrackTitle("")
-}
-
 // handlePlayOrPauseAction resolves the playlist's current track and hands the actual playback call to playbackToggleCommand.
 func (model *UIModel) handlePlayOrPauseAction() tea.Cmd {
 	trackPath, hasTrack := model.playlistModel.SelectedTrackPath()
@@ -543,22 +379,6 @@ func (model *UIModel) handlePlayPauseLoadedAction() tea.Cmd {
 	}
 
 	return model.playbackToggleForResolvedTrack(trackPath)
-}
-
-// playbackToggleForResolvedTrack resolves the audio file of a track path and hands the playback call to playbackToggleCommand.
-func (model *UIModel) playbackToggleForResolvedTrack(trackPath string) tea.Cmd {
-	audioFile, isKnownTrack := model.library.File[trackPath]
-	if !isKnownTrack {
-		model.PushNotification("the selected track is not in the library w_w")
-		return nil
-	}
-
-	if playerError := model.player.Err(); playerError != nil {
-		model.PushNotification(fmt.Sprintf("playback is unavailable x_x: %v", playerError))
-		return nil
-	}
-
-	return playbackToggleCommand(model.player, trackPath, audio.TrackTitle(audioFile), false)
 }
 
 // handlePlaybackResultMessage surfaces the play or pause result as a notification.
@@ -653,37 +473,21 @@ func (model *UIModel) handleToggleVolumeMuteAction() tea.Cmd {
 	return nil
 }
 
-// findCatalogAlbum returns the catalog's album entry with the given key, or nil.
-// TODO: this is O(n), in case this doesn't scale well, it's better to design this either against a map or use the fact
-// the albums are sorted by name and do a binary search.
-func (model *UIModel) findCatalogAlbum(albumKey string) *audio.AlbumEntry {
-	for _, albumEntry := range model.libraryModel.Catalog().Albums {
-		if albumEntry.Key == albumKey {
-			return albumEntry
-		}
-	}
-
+// handleLastfmAuthGetTokenAction initiates the authentication process with the last.fm API.
+func (model *UIModel) handleLastfmAuthGetTokenAction() tea.Cmd {
+	scrobbleClient := scrobble.New()
+	model.PushNotification(fmt.Sprintf("url: %s", scrobbleClient.GetToken()))
 	return nil
 }
 
-// findCatalogArtist returns the catalog's artist entry with the given key, or nil.
-// TODO: this is O(n), in case this doesn't scale well, it's better to design this either against a map or use the fact
-// the artists are sorted by name and do a binary search.
-func (model *UIModel) findCatalogArtist(artistKey string) *audio.ArtistEntry {
-	for _, artistEntry := range model.libraryModel.Catalog().Artists {
-		if artistEntry.Key == artistKey {
-			return artistEntry
-		}
-	}
-
+// handleLastfmAuthAbortGetTokenAction aborts the ongoing authentication process.
+func (model *UIModel) handleLastfmAuthAbortGetTokenAction() tea.Cmd {
+	model.PushNotification(fmt.Sprintf("abort login~"))
 	return nil
 }
 
-// trackCountNoun returns the noun for a track count, singular or plural.
-func trackCountNoun(count int) string {
-	if count == 1 {
-		return "track"
-	}
-
-	return "tracks"
+// handleLastfmAuthClearSessionAction clears the currently saved last.fm auth session, if any.
+func (model *UIModel) handleLastfmAuthClearSessionAction() tea.Cmd {
+	model.PushNotification(fmt.Sprintf("clear session~"))
+	return nil
 }

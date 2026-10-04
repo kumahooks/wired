@@ -7,8 +7,8 @@ type actionButton int
 
 const (
 	authGetTokenAction actionButton = iota
-	authCancelGetTokenAction
-	authEraseSessionAction
+	authAbortGetTokenAction
+	authClearSessionAction
 )
 
 // button is a selectable action rendered in the button row.

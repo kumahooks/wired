@@ -1663,7 +1663,7 @@ func TestHandleEnqueueTrackAction(t *testing.T) {
 				model.playlistModel.Push(audio.AudioFile{Path: test.seedQueuePath})
 			}
 
-			model.handleEnqueueAction(trackTarget("/track.flac"), false)
+			model.handlePlaylistEnqueueAction(trackTarget("/track.flac"), false)
 
 			queuedPath, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 			if test.wantQueued == 0 {
@@ -1705,13 +1705,13 @@ func TestHandleEnqueueAlbumActionFromLibrary(t *testing.T) {
 	albumKey := catalog.Albums[0].Key
 
 	// queue the album, then requeue the same one: the second pass reports the partial reject.
-	model.handleEnqueueAction(albumTarget(albumKey), false)
+	model.handlePlaylistEnqueueAction(albumTarget(albumKey), false)
 
 	queuedPath, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 	require.True(t, hasQueuedTrack, "a library album must enqueue")
 	assert.Equal(t, "/music/album/01.flac", queuedPath)
 
-	model.handleEnqueueAction(albumTarget(albumKey), false)
+	model.handlePlaylistEnqueueAction(albumTarget(albumKey), false)
 	flattened := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
 	assert.Contains(
 		t,
@@ -1727,7 +1727,7 @@ func TestHandleEnqueueUnknownAlbumAction(t *testing.T) {
 
 	model := newTestUI(t)
 
-	model.handleEnqueueAction(albumTarget("gone artist/album gone"), false)
+	model.handlePlaylistEnqueueAction(albumTarget("gone artist/album gone"), false)
 
 	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 	assert.False(t, hasQueuedTrack, "an unknown album must enqueue nothing")
@@ -1750,7 +1750,7 @@ func TestHandlePopTrackAction(t *testing.T) {
 	assert.False(t, model.notificationModel.HasActiveNotifications())
 
 	seedLibraryTrack(model, "/track.flac")
-	model.handleEnqueueAction(trackTarget("/track.flac"), false)
+	model.handlePlaylistEnqueueAction(trackTarget("/track.flac"), false)
 	model.handlePopTrackAction()
 
 	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
@@ -1784,7 +1784,7 @@ func TestHandlePlayOrPauseActionUsesSelectionOverHead(t *testing.T) {
 
 	for _, path := range []string{"/a.flac", "/b.flac"} {
 		seedLibraryTrack(model, path)
-		model.handleEnqueueAction(trackTarget(path), false)
+		model.handlePlaylistEnqueueAction(trackTarget(path), false)
 	}
 
 	model.playlistModel.HandleMessage(tea.KeyPressMsg{Code: 'j', Text: "j"})
@@ -1806,7 +1806,7 @@ func TestHandlePlayOrPauseActionWithTerminatedPlayer(t *testing.T) {
 	model := newTestUI(t)
 
 	seedLibraryTrack(model, "/a.flac")
-	model.handleEnqueueAction(trackTarget("/a.flac"), false)
+	model.handlePlaylistEnqueueAction(trackTarget("/a.flac"), false)
 	model.playlistModel.SetPlayingTrack("/a.flac")
 
 	command := model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
@@ -1824,7 +1824,7 @@ func TestHandlePopTrackActionRemovesThePlayingTrack(t *testing.T) {
 
 	for _, path := range []string{"/a.flac", "/b.flac"} {
 		seedLibraryTrack(model, path)
-		model.handleEnqueueAction(trackTarget(path), false)
+		model.handlePlaylistEnqueueAction(trackTarget(path), false)
 	}
 	model.playlistModel.SetPlayingTrack("/a.flac")
 
@@ -1851,7 +1851,7 @@ func TestHandlePopTrackActionKeepsPlayingOtherTrack(t *testing.T) {
 
 	for _, path := range []string{"/a.flac", "/b.flac"} {
 		seedLibraryTrack(model, path)
-		model.handleEnqueueAction(trackTarget(path), false)
+		model.handlePlaylistEnqueueAction(trackTarget(path), false)
 	}
 	model.playlistModel.SetPlayingTrack("/b.flac")
 	model.footerModel.SetMode(footer.ModePlaying)
@@ -1896,10 +1896,10 @@ func TestHandleClearPlaylistAction(t *testing.T) {
 
 	for _, path := range []string{"/a.flac", "/b.flac"} {
 		seedLibraryTrack(model, path)
-		model.handleEnqueueAction(trackTarget(path), false)
+		model.handlePlaylistEnqueueAction(trackTarget(path), false)
 	}
 	model.library.File[testTonePath] = toneFile
-	model.handleEnqueueAction(trackTarget(testTonePath), false)
+	model.handlePlaylistEnqueueAction(trackTarget(testTonePath), false)
 	model.playlistModel.SetPlayingTrack(testTonePath)
 
 	model.handleClearPlaylistAction()
@@ -1920,7 +1920,7 @@ func TestHandleClearPlaylistAction(t *testing.T) {
 	assert.NotContains(t, testutil.StripANSI(renderedFooter), "song", "clearing must drop the playing track's title")
 
 	// the player must have been stopped, so re-enqueueing and re-playing the cleared track loads fresh.
-	model.handleEnqueueAction(trackTarget(testTonePath), false)
+	model.handlePlaylistEnqueueAction(trackTarget(testTonePath), false)
 	command := model.handlePlayOrPauseAction()
 	require.NotNil(t, command, "a re-enqueued track after a clear must be playable")
 
@@ -1953,7 +1953,7 @@ func TestHandlePlayPauseLoadedActionFallsBackToQueueHead(t *testing.T) {
 	model.player = newLivePlayerForTest(t)
 
 	seedLibraryTrack(model, "/a.flac")
-	model.handleEnqueueAction(trackTarget("/a.flac"), false)
+	model.handlePlaylistEnqueueAction(trackTarget("/a.flac"), false)
 
 	command := model.handlePlayPauseLoadedAction()
 	require.NotNil(t, command, "an idle loaded track must start playing")
@@ -1974,7 +1974,7 @@ func TestHandlePlayPauseLoadedActionTogglesPauseOfLoadedTrack(t *testing.T) {
 	model.player = newLivePlayerForTest(t)
 
 	seedLibraryTrack(model, "/a.flac")
-	model.handleEnqueueAction(trackTarget("/a.flac"), false)
+	model.handlePlaylistEnqueueAction(trackTarget("/a.flac"), false)
 	model.playlistModel.SetPlayingTrack("/a.flac")
 
 	_, playErr := newLivePlayerForTest(t).Play("/a.flac")
@@ -2013,7 +2013,7 @@ func TestHandleTrackEndedAfterClearRecoversFooter(t *testing.T) {
 	model.player = newLivePlayerForTest(t)
 
 	seedLibraryTrack(model, "/a.flac")
-	model.handleEnqueueAction(trackTarget("/a.flac"), false)
+	model.handlePlaylistEnqueueAction(trackTarget("/a.flac"), false)
 	model.playlistModel.SetPlayingTrack("/a.flac")
 	model.footerModel.SetMode(footer.ModePlaying)
 	model.footerModel.SetTrackTitle("title of /a.flac")
@@ -2171,7 +2171,7 @@ func TestHandleTrackEndedMessage(t *testing.T) {
 
 			for _, path := range []string{"/a.flac", "/b.flac"} {
 				seedLibraryTrack(model, path)
-				model.handleEnqueueAction(trackTarget(path), false)
+				model.handlePlaylistEnqueueAction(trackTarget(path), false)
 			}
 
 			model.playlistModel.SetPlayingTrack("/a.flac")
@@ -2206,7 +2206,7 @@ func TestHandleTrackEndedMessageQueueWithoutRepeatDoesNotAdvance(t *testing.T) {
 	model.player = newLivePlayerForTest(t)
 
 	seedLibraryTrack(model, "/a.flac")
-	model.handleEnqueueAction(trackTarget("/a.flac"), false)
+	model.handlePlaylistEnqueueAction(trackTarget("/a.flac"), false)
 	model.playlistModel.SetPlayingTrack("/a.flac")
 	model.playlistModel.CycleRepeatMode()
 	require.Contains(t, testutil.StripANSI(model.playlistModel.Render(80, 24)), "no repeat")
@@ -2223,7 +2223,7 @@ func TestTrackEndedMessageRoundsTripThroughUpdate(t *testing.T) {
 
 	for _, path := range []string{"/a.flac", "/b.flac"} {
 		seedLibraryTrack(model, path)
-		model.handleEnqueueAction(trackTarget(path), false)
+		model.handlePlaylistEnqueueAction(trackTarget(path), false)
 	}
 	model.playlistModel.SetPlayingTrack("/a.flac")
 
@@ -2362,7 +2362,7 @@ func TestHandleEnqueueArtistAction(t *testing.T) {
 	require.Len(t, catalog.Artists, 1)
 	artistKey := catalog.Artists[0].Key
 
-	model.handleEnqueueAction(artistTarget(artistKey), false)
+	model.handlePlaylistEnqueueAction(artistTarget(artistKey), false)
 
 	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 	require.True(t, hasQueuedTrack, "a library artist must enqueue")
@@ -2374,7 +2374,7 @@ func TestHandleEnqueueUnknownArtistAction(t *testing.T) {
 
 	model := newTestUI(t)
 
-	model.handleEnqueueAction(artistTarget("gone artist"), false)
+	model.handlePlaylistEnqueueAction(artistTarget("gone artist"), false)
 
 	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 	assert.False(t, hasQueuedTrack, "an unknown artist must enqueue nothing")
@@ -2391,7 +2391,7 @@ func TestHandleEnqueueArtistWithoutTracksReportsEmpty(t *testing.T) {
 	catalog := &audio.Catalog{Artists: []*audio.ArtistEntry{{Key: "artist a", Name: "artist a"}}}
 	model.libraryModel.SetCatalog(catalog)
 
-	model.handleEnqueueAction(artistTarget("artist a"), false)
+	model.handlePlaylistEnqueueAction(artistTarget("artist a"), false)
 
 	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 	assert.False(t, hasQueuedTrack)
@@ -2418,7 +2418,7 @@ func TestHandleEnqueueActionClearsBefore(t *testing.T) {
 	require.True(t, hasQueuedBefore)
 	require.Equal(t, "/stale.flac", queuedBefore)
 
-	model.handleEnqueueAction(albumTarget(albumKey), true)
+	model.handlePlaylistEnqueueAction(albumTarget(albumKey), true)
 
 	queuedPath, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 	require.True(t, hasQueuedTrack, "the clear must be followed by the enqueue")
@@ -2436,7 +2436,7 @@ func TestHandleEnqueueActionFailedTargetKeepsQueue(t *testing.T) {
 	seedLibraryTrack(model, "/stale.flac")
 	model.playlistModel.Push(audio.AudioFile{Path: "/stale.flac"})
 
-	model.handleEnqueueAction(artistTarget("gone artist"), true)
+	model.handlePlaylistEnqueueAction(artistTarget("gone artist"), true)
 
 	_, hasQueuedTrack := model.playlistModel.FirstTrackPath()
 	assert.True(t, hasQueuedTrack, "a failed enqueue must leave the queue untouched")
@@ -2455,7 +2455,7 @@ func TestHandleEnqueueActionWithoutClearQueuesDuplicatesRejected(t *testing.T) {
 	albumKey := catalog.Albums[0].Key
 
 	model.playlistModel.Push(audio.AudioFile{Path: "/music/album/01.flac"})
-	model.handleEnqueueAction(albumTarget(albumKey), false)
+	model.handlePlaylistEnqueueAction(albumTarget(albumKey), false)
 	assert.Equal(t, 2, model.playlistModel.Clear(), "the pre-queued duplicate stays, the newly queued track joins it")
 
 	flattened := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
@@ -2504,7 +2504,7 @@ func TestHandleEnqueueActionAutoplaysFirstAcceptedWhenIdle(t *testing.T) {
 	catalog := audio.BuildCatalog(model.library)
 	model.libraryModel.SetCatalog(catalog)
 
-	command := model.handleEnqueueAction(albumTarget(catalog.Albums[0].Key), false)
+	command := model.handlePlaylistEnqueueAction(albumTarget(catalog.Albums[0].Key), false)
 	require.NotNil(t, command, "an enqueue into an idle player must autoplay its first accepted track")
 
 	message := unwrapBatchMsg(executeCmd(t, command))
@@ -2535,7 +2535,7 @@ func TestHandleEnqueueActionAutoplaysFirstNewlyAcceptedNotQueueHead(t *testing.T
 		}
 	}
 
-	command := model.handleEnqueueAction(albumTarget(albumKey), false)
+	command := model.handlePlaylistEnqueueAction(albumTarget(albumKey), false)
 	require.NotNil(t, command, "the first newly accepted track must autoplay")
 
 	message := unwrapBatchMsg(executeCmd(t, command))
@@ -2561,7 +2561,7 @@ func TestHandleEnqueueActionWithPlayingTrackDoesNotAutoplay(t *testing.T) {
 	model.playlistModel.Push(audio.AudioFile{Path: "/playing.flac"})
 	model.playlistModel.SetPlayingTrack("/playing.flac")
 
-	command := model.handleEnqueueAction(albumTarget(albumKey), false)
+	command := model.handlePlaylistEnqueueAction(albumTarget(albumKey), false)
 
 	assert.Nil(t, command, "an enqueue while a track plays must not autoplay")
 	playingPath, _ := model.playlistModel.PlayingTrackPath()
@@ -2576,7 +2576,7 @@ func TestHandleEnqueueActionDeadPlayerWarnsAndNoCommand(t *testing.T) {
 	seedLibraryTrack(model, "/a.flac")
 	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
 
-	command := model.handleEnqueueAction(trackTarget("/a.flac"), false)
+	command := model.handlePlaylistEnqueueAction(trackTarget("/a.flac"), false)
 
 	assert.Nil(t, command)
 	assert.Equal(t, 1, model.playlistModel.Clear(), "the enqueue itself must still land")

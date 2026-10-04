@@ -87,6 +87,15 @@ type DiscoverLibraryFullAction struct{}
 // DiscoverLibraryNewAction requests a partial discovery of the known library paths.
 type DiscoverLibraryNewAction struct{}
 
+// LastfmAuthGetTokenAction initiates a new authentication process with the last.fm API.
+type LastfmAuthGetTokenAction struct{}
+
+// LastfmAuthAbortGetTokenAction aborts the ongoing authentication process.
+type LastfmAuthAbortGetTokenAction struct{}
+
+// LastfmAuthClearSessionAction clears the currently saved last.fm auth session, if any.
+type LastfmAuthClearSessionAction struct{}
+
 // OpenConfirmDialogAction requests the confirm dialog to open. The dialog carries ConfirmAction as data and dispatches
 // it through the same action switch once the user confirms.
 type OpenConfirmDialogAction struct {
