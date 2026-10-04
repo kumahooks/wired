@@ -11,6 +11,7 @@ const (
 	uiLibrary
 	uiPlaylist
 	uiLibraryStats
+	uiLastfm
 )
 
 // Constants for the UI dimensions.

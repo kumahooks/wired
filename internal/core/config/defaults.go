@@ -46,6 +46,7 @@ func Defaults() Config {
 			ViewLibrary:      []string{"1"},
 			ViewPlaylist:     []string{"2"},
 			ViewLibraryStats: []string{"3"},
+			ViewLastfm:       []string{"4"},
 
 			OpenActions: []string{"space"},
 			Actions: ActionsMapping{

@@ -46,6 +46,9 @@ type OpenPlaylistAction struct{}
 // OpenLibraryStatsAction goes to the library stats screen.
 type OpenLibraryStatsAction struct{}
 
+// OpenLastfmAction goes to the last.fm screen.
+type OpenLastfmAction struct{}
+
 // EnqueueAction requests the library's selection under the cursor to be appended to the playlist queue.
 type EnqueueAction struct {
 	ClearBefore bool

@@ -10,6 +10,7 @@ import (
 	"wired/internal/app/components/dialog"
 	"wired/internal/app/components/footer"
 	"wired/internal/app/components/initializing"
+	"wired/internal/app/components/lastfm"
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/librarystats"
 	"wired/internal/app/components/notification"
@@ -60,6 +61,7 @@ type UIModel struct {
 	libraryModel        *library.Model
 	playlistModel       *playlist.Model
 	libraryStatsModel   *librarystats.Model
+	lastfmModel         *lastfm.Model
 	whichkeyModel       *whichkey.Model
 	notificationModel   *notification.Model
 	dialogModel         *dialog.Model
@@ -90,6 +92,7 @@ func New(
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
+		lastfmModel:         lastfm.New(defaultKeyMap),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),

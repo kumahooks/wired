@@ -117,25 +117,32 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(message, model.keyMap.ViewLibraryStats) {
 		return model.handleComponentAction(action.OpenLibraryStatsAction{})
 	}
+	if key.Matches(message, model.keyMap.ViewLastfm) {
+		return model.handleComponentAction(action.OpenLastfmAction{})
+	}
 
 	// Volume keys work wherever the footer renders.
-	if key.Matches(message, model.keyMap.VolumeUp) {
-		return model.handleComponentAction(action.VolumeUpAction{})
-	}
-	if key.Matches(message, model.keyMap.VolumeDown) {
-		return model.handleComponentAction(action.VolumeDownAction{})
+	if model.isFooterVisible() {
+		if key.Matches(message, model.keyMap.VolumeUp) {
+			return model.handleComponentAction(action.VolumeUpAction{})
+		}
+		if key.Matches(message, model.keyMap.VolumeDown) {
+			return model.handleComponentAction(action.VolumeDownAction{})
+		}
 	}
 
+	// Screen-specific keybinds.
 	if model.state == uiLibrary {
 		return model.handleComponentAction(model.libraryModel.HandleMessage(message))
 	}
-
 	if model.state == uiPlaylist {
 		return model.handleComponentAction(model.playlistModel.HandleMessage(message))
 	}
-
 	if model.state == uiLibraryStats {
 		return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
+	}
+	if model.state == uiLastfm {
+		return model.handleComponentAction(model.lastfmModel.HandleMessage(message))
 	}
 
 	return nil
@@ -203,6 +210,9 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return nil
 	case action.OpenLibraryStatsAction:
 		model.setState(uiLibraryStats)
+		return nil
+	case action.OpenLastfmAction:
+		model.setState(uiLastfm)
 		return nil
 
 	// Playlist enqueue and pop actions.

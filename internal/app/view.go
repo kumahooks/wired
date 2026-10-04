@@ -31,11 +31,17 @@ func (model *UIModel) baseView() string {
 	case uiInitializing:
 		return model.initializationModel.Render(model.windowWidth, model.windowHeight)
 	case uiLibrary:
-		return model.joinWithFooter(model.libraryModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()))
+		return model.joinWithFooter(
+			model.libraryModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()),
+		)
 	case uiPlaylist:
-		return model.joinWithFooter(model.playlistModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()))
+		return model.joinWithFooter(
+			model.playlistModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()),
+		)
 	case uiLibraryStats:
 		return model.libraryStatsModel.Render(model.windowWidth, model.windowHeight)
+	case uiLastfm:
+		return model.lastfmModel.Render(model.windowWidth, model.windowHeight)
 	default:
 		return ""
 	}

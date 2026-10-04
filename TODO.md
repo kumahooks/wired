@@ -18,7 +18,7 @@ Completely unorganized and without a deep thought behind.
 - [ ] View: Playlist.
 	- [ ] View: Currently playing track visualization, including spectrum, cover if any, lyrics if any.
 	- [ ] Introduce complex tag visualization in wiretag (to view cover art etc).
-	- [ ] Playing system with playlist, queue, stats, etc.
+	- [X] Playing system with playlist, queue, stats, etc.
 - [ ] Revisit the idea of using SQLite instead of JSON for the cache.
 - [ ] Playback: formats without a pure-Go decoder (m4a, aac, opus, wma, alac, ape, etc.) are rejected with a notification. Long term, bind libmpv for full codec coverage and an established playback engine.
 - [ ] Playback: gapless queue transitions (preloaded next track streamed in the same audio buffer).

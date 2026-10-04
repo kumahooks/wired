@@ -42,6 +42,7 @@ type KeyMap struct {
 	ViewLibrary      key.Binding
 	ViewPlaylist     key.Binding
 	ViewLibraryStats key.Binding
+	ViewLastfm       key.Binding
 
 	OpenActions key.Binding
 	Actions     ActionsKeyMap
@@ -71,6 +72,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	viewLibraryKeys := canonicalTeaKeyNames(bindings.ViewLibrary)
 	viewPlaylistKeys := canonicalTeaKeyNames(bindings.ViewPlaylist)
 	viewLibraryStatsKeys := canonicalTeaKeyNames(bindings.ViewLibraryStats)
+	viewLastfmKeys := canonicalTeaKeyNames(bindings.ViewLastfm)
 
 	// Action keybinds (triggered through the whichkey flow).
 	openActionsKeys := canonicalTeaKeyNames(bindings.OpenActions)
@@ -138,6 +140,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.ViewLibraryStats) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] view_library_stats must have at least one binding")
 	}
+	if len(bindings.ViewLastfm) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] view_lastfm must have at least one binding")
+	}
 
 	// Specific actions through the whichkey flow (lead_key + keybind).
 	if len(bindings.OpenActions) == 0 {
@@ -190,6 +195,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		viewLibraryKeys,
 		viewPlaylistKeys,
 		viewLibraryStatsKeys,
+		viewLastfmKeys,
 
 		openActionsKeys,
 	}
@@ -234,6 +240,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		ViewLibrary:      newBinding(viewLibraryKeys, "view library ui"),
 		ViewPlaylist:     newBinding(viewPlaylistKeys, "view playlist ui"),
 		ViewLibraryStats: newBinding(viewLibraryStatsKeys, "view library stats ui"),
+		ViewLastfm:       newBinding(viewLastfmKeys, "view last.fm ui"),
 
 		Actions: ActionsKeyMap{
 			ReloadConfig:    newBinding(reloadConfigKeys, "reload config"),
