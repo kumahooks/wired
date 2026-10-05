@@ -19,17 +19,14 @@ func defaultKeyMap(t *testing.T) keymap.KeyMap {
 	return testutil.DefaultKeyMap(t)
 }
 
-func TestNewSeedsButtonsAndDefaults(t *testing.T) {
+func TestNewSeedsDefaults(t *testing.T) {
 	t.Parallel()
 
 	keyMap := defaultKeyMap(t)
 	model := New(keyMap)
 
-	require.Len(t, model.buttons, 2)
-	assert.Equal(t, reloadConfigAction, model.buttons[0].action)
-	assert.Equal(t, proceedAction, model.buttons[1].action)
 	assert.Equal(t, modeLoading, model.mode)
-	assert.Equal(t, 1, model.cursorPosition)
+	assert.Equal(t, 0, model.cursorPosition)
 	assert.Equal(t, keyMap, model.keyMap)
 
 	wantStyle := newStyle(testutil.DefaultTheme())
@@ -125,7 +122,7 @@ func TestAppendLogAnchorsScrollOffset(t *testing.T) {
 	assert.Equal(t, wantScrollOffset, model.scrollOffset)
 }
 
-func TestButtonsForMode(t *testing.T) {
+func TestVisibleButtons(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -145,7 +142,16 @@ func TestButtonsForMode(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			assert.Equal(t, test.wantOrder, buttonsForMode(test.mode))
+			model := New(defaultKeyMap(t))
+			model.mode = test.mode
+
+			visibleButtons := model.visibleButtons()
+			gotOrder := make([]actionButton, 0, len(visibleButtons))
+			for _, visibleButton := range visibleButtons {
+				gotOrder = append(gotOrder, visibleButton.action)
+			}
+
+			assert.Equal(t, test.wantOrder, gotOrder)
 		})
 	}
 }
@@ -168,7 +174,6 @@ func TestHandleMessage(t *testing.T) {
 		message       tea.Msg
 		setupMode     initMode
 		setupCursor   int
-		clearButtons  bool
 		wantAction    action.Action
 		wantCursor    int
 		wantCursorSet bool
@@ -211,9 +216,9 @@ func TestHandleMessage(t *testing.T) {
 			name:          "MoveRight in loading is a no-op with a single visible button",
 			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
 			setupMode:     modeLoading,
-			setupCursor:   1,
+			setupCursor:   0,
 			wantAction:    action.NoAction{},
-			wantCursor:    1,
+			wantCursor:    0,
 			wantCursorSet: true,
 		},
 		{
@@ -230,14 +235,6 @@ func TestHandleMessage(t *testing.T) {
 			setupCursor: 1,
 			wantAction:  action.ProceedFromInitAction{},
 		},
-		{
-			name:         "Select with empty buttons returns NoAction",
-			message:      tea.KeyPressMsg{Code: tea.KeyEnter},
-			setupMode:    modeLoading,
-			setupCursor:  0,
-			clearButtons: true,
-			wantAction:   action.NoAction{},
-		},
 	}
 
 	for _, test := range tests {
@@ -245,10 +242,6 @@ func TestHandleMessage(t *testing.T) {
 			t.Parallel()
 
 			model := New(defaultKeyMap(t))
-			if test.clearButtons {
-				model.buttons = nil
-			}
-
 			model.mode = test.setupMode
 			model.cursorPosition = test.setupCursor
 

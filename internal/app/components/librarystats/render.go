@@ -166,17 +166,19 @@ func (model *Model) renderCard(gridCard card) string {
 
 // renderButtonsRow draws the action buttons.
 func (model *Model) renderButtonsRow() string {
-	buttonsRendering := make([]string, 0, len(model.buttons)*2)
+	visibleButtons := model.visibleButtons()
+	focusedPosition := model.clampedCursorPosition()
+	buttonsRendering := make([]string, 0, len(visibleButtons)*2)
 
-	for position, button := range model.buttons {
+	for position, visibleButton := range visibleButtons {
 		if position > 0 {
 			buttonsRendering = append(buttonsRendering, buttonSpacing)
 		}
 
-		if position == model.cursorPosition {
-			buttonsRendering = append(buttonsRendering, model.style.buttonFocused.Render(button.label))
+		if position == focusedPosition {
+			buttonsRendering = append(buttonsRendering, model.style.buttonFocused.Render(visibleButton.label))
 		} else {
-			buttonsRendering = append(buttonsRendering, model.style.buttonBlurred.Render(button.label))
+			buttonsRendering = append(buttonsRendering, model.style.buttonBlurred.Render(visibleButton.label))
 		}
 	}
 

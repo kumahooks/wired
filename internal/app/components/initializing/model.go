@@ -13,21 +13,13 @@ import (
 	"wired/internal/core/theme"
 )
 
-// New returns a Model seeded with the buttons actions, the default keymap, and the default theme.
+// New returns a Model with the default mode, keymap, and theme.
 func New(defaultKeyMap keymap.KeyMap) *Model {
-	model := &Model{
-		mode: modeLoading,
-		buttons: []button{
-			{label: "reload config", action: reloadConfigAction},
-			{label: "proceed", action: proceedAction},
-		},
+	return &Model{
+		mode:   modeLoading,
 		keyMap: defaultKeyMap,
 		style:  newStyle(theme.Default()),
 	}
-
-	model.cursorPosition = model.canonicalIndexForVisible(model.firstVisibleAction())
-
-	return model
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
@@ -72,11 +64,7 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	case key.Matches(keyPress, model.keyMap.MoveBottom):
 		model.moveLogScrollToTail()
 	case key.Matches(keyPress, model.keyMap.Select):
-		if len(model.buttons) == 0 {
-			return action.NoAction{}
-		}
-
-		switch model.buttons[model.cursorPosition].action {
+		switch model.currentButton().action {
 		case reloadConfigAction:
 			return action.ReloadConfigFromInitAction{}
 		case proceedAction:
@@ -110,49 +98,7 @@ func (model *Model) SetConfigError() {
 // setMode stores the given mode and moves the cursor onto the first visible button.
 func (model *Model) setMode(mode initMode) {
 	model.mode = mode
-	model.cursorPosition = model.canonicalIndexForVisible(model.firstVisibleAction())
-}
-
-// buttonsForMode returns the subset of buttonActions visible in the given mode.
-func buttonsForMode(mode initMode) []actionButton {
-	switch mode {
-	case modeConfigError:
-		return []actionButton{reloadConfigAction, proceedAction}
-	default:
-		return []actionButton{proceedAction}
-	}
-}
-
-// firstVisibleAction returns the first visible buttonAction in the current mode.
-func (model *Model) firstVisibleAction() actionButton {
-	return buttonsForMode(model.mode)[0]
-}
-
-// visibleActions returns the list of buttonActions visible in the current mode.
-func (model *Model) visibleActions() []actionButton {
-	return buttonsForMode(model.mode)
-}
-
-// canonicalIndexForVisible maps a buttonAction to its index within the model's buttons slice.
-func (model *Model) canonicalIndexForVisible(action actionButton) int {
-	for index, candidate := range model.buttons {
-		if candidate.action == action {
-			return index
-		}
-	}
-
-	return 0
-}
-
-// positionOfVisible returns the position of the given action within the current mode's visible actions.
-func (model *Model) positionOfVisible(action actionButton) int {
-	for index, visible := range model.visibleActions() {
-		if visible == action {
-			return index
-		}
-	}
-
-	return 0
+	model.cursorPosition = 0
 }
 
 // Mode returns the current initialization mode.

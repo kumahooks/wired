@@ -3,34 +3,53 @@ package lastfm
 
 import (
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/action"
 	"wired/internal/core/keymap"
+	"wired/internal/core/scrobble"
 	"wired/internal/core/theme"
 )
 
-// New returns a Model with the default theme.
-func New(defaultKeyMap keymap.KeyMap) *Model {
+// New returns a Model with the default theme, pointed at the shared last.fm client.
+func New(defaultKeyMap keymap.KeyMap, scrobbleClient *scrobble.Client) *Model {
+	style := newStyle(theme.Default())
+
 	return &Model{
-		buttons: []button{
-			{label: authGetTokenLabel, action: authGetTokenAction},
-			{label: authCancelGetTokenLabel, action: authAbortGetTokenAction},
-			{label: authEraseSessionLabel, action: authClearSessionAction},
-		},
-		keyMap: defaultKeyMap,
-		style:  newStyle(theme.Default()),
+		scrobbleClient: scrobbleClient,
+		spinner:        spinner.New(spinner.WithSpinner(spinner.Jump), spinner.WithStyle(style.muted)),
+		keyMap:         defaultKeyMap,
+		style:          style,
 	}
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
+	model.spinner.Style = model.style.muted
 }
 
 // ApplyKeyMap stores the keymap used for the buttons actions on the view.
 func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 	model.keyMap = resolvedKeyMap
+}
+
+// StartSpinnerTick arms the spinner's frame chain while an authentication is happening.
+func (model *Model) StartSpinnerTick() tea.Cmd {
+	return model.spinner.Tick
+}
+
+// UpdateSpinner feeds a spinner tick into the component's spinner, forwarding the next frame command.
+func (model *Model) UpdateSpinner(message spinner.TickMsg) tea.Cmd {
+	if !model.scrobbleClient.IsAuthenticating() {
+		return nil
+	}
+
+	updatedSpinner, command := model.spinner.Update(message)
+	model.spinner = updatedSpinner
+
+	return command
 }
 
 func (model *Model) HandleMessage(message tea.Msg) action.Action {
@@ -45,11 +64,7 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	case key.Matches(keyPress, model.keyMap.MoveRight):
 		model.moveCursor(1)
 	case key.Matches(keyPress, model.keyMap.Select):
-		if len(model.buttons) == 0 {
-			return action.NoAction{}
-		}
-
-		switch model.buttons[model.cursorPosition].action {
+		switch model.currentButton().action {
 		case authGetTokenAction:
 			return action.OpenConfirmDialogAction{
 				Text:          getTokenDialogText,

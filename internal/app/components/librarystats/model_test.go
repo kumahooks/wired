@@ -5,7 +5,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"wired/internal/app/action"
 	"wired/internal/core/audio"
@@ -26,9 +25,6 @@ func TestNewSeedsButtonsAndDefaults(t *testing.T) {
 	library := audio.NewLibrary()
 	model := New(keyMap, library)
 
-	require.Len(t, model.buttons, 2)
-	assert.Equal(t, scanFullLibraryAction, model.buttons[0].action)
-	assert.Equal(t, scanNewLibraryAction, model.buttons[1].action)
 	assert.Empty(t, model.libraryPaths)
 	assert.Equal(t, audio.Stats{}, model.libraryStats)
 	assert.Equal(t, library, model.library)

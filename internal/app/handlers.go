@@ -13,7 +13,6 @@ import (
 	"wired/internal/app/components/library"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
-	scrobble "wired/internal/core/scrobble"
 	"wired/internal/core/theme"
 )
 
@@ -474,31 +473,65 @@ func (model *UIModel) handleToggleVolumeMuteAction() tea.Cmd {
 	return nil
 }
 
-// handleLastfmAuthGetTokenAction initiates the authentication process with the last.fm API.
-func (model *UIModel) handleLastfmAuthGetTokenAction() tea.Cmd {
-	scrobbleClient := scrobble.New()
-	model.PushNotification(fmt.Sprintf("url: %s", scrobbleClient.GetToken()))
+// handleLastfmAuthGetTokenStartMessage stores the auth's cancel func, marks the client as authenticating, and starts both
+// the spinner frame chain and the result waiter.
+func (model *UIModel) handleLastfmAuthGetTokenStartMessage(message lastfmGetTokenStartMessage) tea.Cmd {
+	model.PushNotification("starting authentication with last.fm...")
+
+	model.scrobbleClientAuthCancel = message.authCancel
+	model.scrobbleClient.SetAuthenticatingStatus(true)
+
+	return tea.Batch(model.lastfmModel.StartSpinnerTick(), waitForLastfmGetTokenResultCommand(message.result))
+}
+
+// handleLastfmAuthGetTokenResultMessage finalizes the last.fm authentication routine, committing the session on success.
+func (model *UIModel) handleLastfmAuthGetTokenResultMessage(message lastfmGetTokenResultMessage) tea.Cmd {
+	if message.generation != model.scrobbleAuthGeneration {
+		return nil
+	}
+
+	model.scrobbleClientAuthCancel = nil
+	model.scrobbleClient.SetAuthenticatingStatus(false)
+
+	if message.err != nil {
+		if errors.Is(message.err, context.Canceled) {
+			return nil
+		}
+
+		model.PushNotification(fmt.Sprintf("error when authenticating: %s", message.err))
+		return nil
+	}
+
+	model.scrobbleClient.SetSession(message.token)
+	model.PushNotification("authenticated with last.fm successfully~")
+
 	return nil
 }
 
 // handleLastfmAuthAbortGetTokenAction aborts the ongoing authentication process.
 func (model *UIModel) handleLastfmAuthAbortGetTokenAction() tea.Cmd {
-	if !model.lastfmClient.IsAuthenticating() {
-		model.PushNotification(fmt.Sprintf("you are not authenticating with last.fm! e_e"))
+	if !model.scrobbleClient.IsAuthenticating() {
+		model.PushNotification("you are not authenticating with last.fm! e_e")
 		return nil
 	}
 
-	model.PushNotification(fmt.Sprintf("abort login~"))
+	model.cancelCurrentLastfmAuthentication()
+	model.scrobbleAuthGeneration++
+	model.scrobbleClient.SetAuthenticatingStatus(false)
+	model.PushNotification("abort login~")
+
 	return nil
 }
 
 // handleLastfmAuthClearSessionAction clears the currently saved last.fm auth session, if any.
 func (model *UIModel) handleLastfmAuthClearSessionAction() tea.Cmd {
-	if !model.lastfmClient.IsAuthenticated() {
-		model.PushNotification(fmt.Sprintf("you are not authenticated with last.fm! e_e"))
+	if !model.scrobbleClient.IsAuthenticated() {
+		model.PushNotification("you are not authenticated with last.fm! e_e")
 		return nil
 	}
 
-	model.PushNotification(fmt.Sprintf("clear session~"))
+	model.scrobbleClient.ClearSession()
+	model.PushNotification("clear session~")
+
 	return nil
 }

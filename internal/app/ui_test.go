@@ -11,6 +11,7 @@ import (
 	"wired/internal/app/action"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
+	"wired/internal/core/scrobble"
 	"wired/internal/core/testutil"
 )
 
@@ -28,6 +29,7 @@ func newTestUI(t *testing.T) *UIModel {
 		&configValue,
 		audioLibrary,
 		&audio.Player{},
+		scrobble.New(),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
@@ -46,7 +48,15 @@ func TestNewSeedsDefaults(t *testing.T) {
 	keyMap := testutil.DefaultKeyMap(t)
 	audioLibrary := audio.NewLibrary()
 
-	model, err := New(context.Background(), keyMap, &configValue, audioLibrary, &audio.Player{}, func(tea.Msg) {})
+	model, err := New(
+		context.Background(),
+		keyMap,
+		&configValue,
+		audioLibrary,
+		&audio.Player{},
+		scrobble.New(),
+		func(tea.Msg) {},
+	)
 	require.NoError(t, err)
 	require.NotNil(t, model)
 
@@ -67,6 +77,7 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 		&configValue,
 		audio.NewLibrary(),
 		&audio.Player{},
+		scrobble.New(),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
@@ -135,6 +146,7 @@ func TestBindingsForState(t *testing.T) {
 				&configValue,
 				audio.NewLibrary(),
 				&audio.Player{},
+				scrobble.New(),
 				func(tea.Msg) {},
 			)
 			require.NoError(t, err)
@@ -164,6 +176,7 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 		&configValue,
 		audio.NewLibrary(),
 		&audio.Player{},
+		scrobble.New(),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)

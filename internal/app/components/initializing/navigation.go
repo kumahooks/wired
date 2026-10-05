@@ -1,23 +1,32 @@
 package initializing
 
-// moveCursor shifts the selected button by delta, wrapping around the buttons visible in the current mode.
+// visibleButtons returns the buttons rendered and navigable in the current mode.
+func (model *Model) visibleButtons() []button {
+	switch model.mode {
+	case modeConfigError:
+		return []button{
+			{label: reloadConfigButtonLabel, action: reloadConfigAction},
+			{label: proceedButtonLabel, action: proceedAction},
+		}
+	default:
+		return []button{{label: proceedButtonLabel, action: proceedAction}}
+	}
+}
+
+// clampedCursorPosition returns the stored cursor clamped into the visible button range.
+func (model *Model) clampedCursorPosition() int {
+	return min(model.cursorPosition, len(model.visibleButtons())-1)
+}
+
+// currentButton returns the button under the clamped cursor.
+func (model *Model) currentButton() button {
+	return model.visibleButtons()[model.clampedCursorPosition()]
+}
+
+// moveCursor shifts the selected button by delta, wrapping over the buttons visible in the current mode.
 func (model *Model) moveCursor(delta int) {
-	if len(model.buttons) == 0 {
-		return
-	}
-
-	visible := model.visibleActions()
-	if len(visible) == 0 {
-		return
-	}
-
-	currentPosition := model.positionOfVisible(model.buttons[model.cursorPosition].action)
-	nextPosition := (currentPosition + delta) % len(visible)
-	if nextPosition < 0 {
-		nextPosition += len(visible)
-	}
-
-	model.cursorPosition = model.canonicalIndexForVisible(visible[nextPosition])
+	buttonCount := len(model.visibleButtons())
+	model.cursorPosition = (model.clampedCursorPosition() + delta + buttonCount) % buttonCount
 }
 
 // moveLogScroll shifts the log viewport by delta lines, clamping between the oldest line and the tail.

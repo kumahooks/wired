@@ -11,3 +11,9 @@ const (
 	minWindowHeight = maxVisibleLogLines + 8
 	smallWindowText = "the window is too small to start wire(d)."
 )
+
+// Button labels for the init card's action row.
+const (
+	reloadConfigButtonLabel = "reload config"
+	proceedButtonLabel      = "proceed"
+)

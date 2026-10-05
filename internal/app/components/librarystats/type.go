@@ -30,8 +30,7 @@ type Model struct {
 	isDiscoveryDone      bool // reports whether the discovery moved past file discovery into metatag parsing.
 	parsedMetatagCount   int  // the running total of files whose metatags were parsed by the active discovery.
 
-	// buttons is the full set of selectable button actions.
-	buttons        []button
+	// cursorPosition indexes the visible buttons.
 	cursorPosition int
 
 	// keymap is used to properly map actions.

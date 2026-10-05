@@ -61,8 +61,7 @@ type Model struct {
 	// mode decides which buttons are shown to the user depending on the config and cache state.
 	mode initMode
 
-	// buttons is the full set of selectable button actions, and which ones are visible is derived directly from mode.
-	buttons        []button
+	// cursorPosition indexes the buttons visible in the current mode.
 	cursorPosition int
 
 	// keymap is used to properly map actions, and render the hint of the supported init actions.

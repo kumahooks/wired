@@ -21,7 +21,6 @@ func TestHandleMessageMovesCursorAndWraps(t *testing.T) {
 		setupCursor    int
 		wantCursor     int
 		wantCursorSet  bool
-		clearButtons   bool
 		wantButtonHits int
 	}{
 		{
@@ -52,11 +51,6 @@ func TestHandleMessageMovesCursorAndWraps(t *testing.T) {
 			wantCursor:    1,
 			wantCursorSet: true,
 		},
-		{
-			name:         "Select with empty buttons is a no-op",
-			message:      tea.KeyPressMsg{Code: tea.KeyEnter},
-			clearButtons: true,
-		},
 	}
 
 	for _, test := range tests {
@@ -64,9 +58,6 @@ func TestHandleMessageMovesCursorAndWraps(t *testing.T) {
 			t.Parallel()
 
 			model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
-			if test.clearButtons {
-				model.buttons = nil
-			}
 
 			model.cursorPosition = test.setupCursor
 

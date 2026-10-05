@@ -2,6 +2,7 @@ package ui
 
 import (
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/action"
@@ -50,6 +51,19 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case trackEndedMessage:
 		commands = append(commands, model.handleTrackEndedMessage(message))
 
+	// Last.fm messages.
+	case lastfmGetTokenStartMessage:
+		commands = append(commands, model.handleLastfmAuthGetTokenStartMessage(message))
+	case lastfmGetTokenResultMessage:
+		commands = append(commands, model.handleLastfmAuthGetTokenResultMessage(message))
+
+	// Spinner frames are forwarded to the component owning the running spinner.
+	// TODO: with a second spinner consumer this needs per-owner routing...
+	case spinner.TickMsg:
+		if command := model.lastfmModel.UpdateSpinner(message); command != nil {
+			commands = append(commands, command)
+		}
+
 	// Tea commands are below.
 	case tea.WindowSizeMsg:
 		if command := model.handleWindowResize(message); command != nil {
@@ -59,6 +73,7 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		if command := model.handleKeyPressMsg(message); command != nil {
 			commands = append(commands, command)
 		}
+
 	}
 
 	// Notification expiration: drain expire commands queued, if any.
@@ -74,6 +89,14 @@ func (model *UIModel) cancelCurrentLibraryDiscovery() {
 	}
 }
 
+// cancelCurrentLastfmAuthentication aborts the current last.fm authentication, if any, so its request goroutine can exit.
+func (model *UIModel) cancelCurrentLastfmAuthentication() {
+	if model.scrobbleClientAuthCancel != nil {
+		model.scrobbleClientAuthCancel()
+		model.scrobbleClientAuthCancel = nil
+	}
+}
+
 func (model *UIModel) handleWindowResize(message tea.WindowSizeMsg) tea.Cmd {
 	model.windowWidth = message.Width
 	model.windowHeight = message.Height
@@ -85,6 +108,7 @@ func (model *UIModel) handleWindowResize(message tea.WindowSizeMsg) tea.Cmd {
 func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(message, model.keyMap.Quit) {
 		model.cancelCurrentLibraryDiscovery()
+		model.cancelCurrentLastfmAuthentication()
 		return tea.Quit
 	}
 
@@ -250,7 +274,10 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 
 	// Last.fm actions.
 	case action.LastfmAuthGetTokenAction:
-		return model.handleLastfmAuthGetTokenAction()
+		model.cancelCurrentLastfmAuthentication()
+
+		model.scrobbleAuthGeneration++
+		return lastfmGetTokenStartCommand(model.orchestratorContext, model.scrobbleAuthGeneration, model.scrobbleClient)
 	case action.LastfmAuthAbortGetTokenAction:
 		return model.handleLastfmAuthAbortGetTokenAction()
 	case action.LastfmAuthClearSessionAction:
@@ -272,6 +299,7 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return nil
 	case action.QuitAction:
 		model.cancelCurrentLibraryDiscovery()
+		model.cancelCurrentLastfmAuthentication()
 		return tea.Quit
 	case action.OpenConfirmDialogAction:
 		model.dialogModel.Open(act.Text, act.ConfirmLabel, act.CancelLabel, act.ConfirmAction)

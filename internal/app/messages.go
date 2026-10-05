@@ -91,3 +91,18 @@ type playbackResultMessage struct {
 type trackEndedMessage struct {
 	trackPath string
 }
+
+// lastfmGetTokenStartMessage is produced on demand by the user. It carries the cancel func that the cancel path shares,
+// the generation tagging this auth, and the result channel a waiter command blocks on.
+type lastfmGetTokenStartMessage struct {
+	result     <-chan lastfmGetTokenResultMessage
+	authCancel context.CancelFunc
+	generation uint64
+}
+
+// lastfmGetTokenResultMessage is produced when the last.fm auth finishes, carrying the account token it obtained.
+type lastfmGetTokenResultMessage struct {
+	token      string
+	err        error
+	generation uint64
+}

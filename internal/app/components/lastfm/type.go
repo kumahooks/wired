@@ -1,6 +1,11 @@
 package lastfm
 
-import "wired/internal/core/keymap"
+import (
+	"charm.land/bubbles/v2/spinner"
+
+	"wired/internal/core/keymap"
+	"wired/internal/core/scrobble"
+)
 
 // actionButton maps a button to the action it produces on select.
 type actionButton int
@@ -17,11 +22,16 @@ type button struct {
 	action actionButton
 }
 
-// Model holds the library stats view state and data.
+// Model holds the last.fm account view state.
 type Model struct {
-	// buttons is the full set of selectable button actions.
-	buttons        []button
+	// scrobbleClient points at the orchestrator's owned last.fm client.
+	scrobbleClient *scrobble.Client
+
+	// cursorPosition indexes the buttons visible in the current auth state.
 	cursorPosition int
+
+	// spinner animates the "authenticating" status lines while a get-token request is ongoing.
+	spinner spinner.Model
 
 	// keymap is used to properly map actions.
 	keyMap keymap.KeyMap

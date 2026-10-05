@@ -52,8 +52,10 @@ type UIModel struct {
 	// player is a pointer to the orchestrator's owned audio player.
 	player *audio.Player
 
-	// lastfmClient is a pointer to the orchestrator's owned last.fm API client, dealing with scrobbling-related actions.
-	lastfmClient *scrobble.Client
+	// last.fm scrobbling related.
+	scrobbleClient           *scrobble.Client   // a pointer to the orchestrator's owned last.fm scrobble client.
+	scrobbleClientAuthCancel context.CancelFunc // aborts the current authentication, if any.
+	scrobbleAuthGeneration   uint64             // tags the in-flight last.fm auth, incremented each time one starts.
 
 	// isConfigLoading guards against double-triggering a config load while one is already in flight.
 	isConfigLoading bool
@@ -82,7 +84,7 @@ func New(
 	config *config.Config,
 	audioLibrary *audio.Library,
 	player *audio.Player,
-	lastfmClient *scrobble.Client,
+	scrobbleClient *scrobble.Client,
 	publishMessage func(msg tea.Msg),
 ) (*UIModel, error) {
 	model := &UIModel{
@@ -92,14 +94,14 @@ func New(
 		config:              config,
 		orchestratorContext: orchestratorCtx,
 
-		library:      audioLibrary,
-		player:       player,
-		lastfmClient: lastfmClient,
+		library:        audioLibrary,
+		player:         player,
+		scrobbleClient: scrobbleClient,
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
-		lastfmModel:         lastfm.New(defaultKeyMap),
+		lastfmModel:         lastfm.New(defaultKeyMap, scrobbleClient),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),

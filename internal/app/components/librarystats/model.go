@@ -17,12 +17,8 @@ func New(defaultKeyMap keymap.KeyMap, library *audio.Library) *Model {
 		library:      library,
 		libraryPaths: []string{},
 		libraryStats: audio.Stats{},
-		buttons: []button{
-			{label: scanFullButtonLabel, action: scanFullLibraryAction},
-			{label: scanNewButtonLabel, action: scanNewLibraryAction},
-		},
-		keyMap: defaultKeyMap,
-		style:  newStyle(theme.Default()),
+		keyMap:       defaultKeyMap,
+		style:        newStyle(theme.Default()),
 	}
 }
 
@@ -96,11 +92,7 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	case key.Matches(keyPress, model.keyMap.MoveRight):
 		model.moveCursor(1)
 	case key.Matches(keyPress, model.keyMap.Select):
-		if len(model.buttons) == 0 {
-			return action.NoAction{}
-		}
-
-		switch model.buttons[model.cursorPosition].action {
+		switch model.currentButton().action {
 		case scanFullLibraryAction:
 			return action.OpenConfirmDialogAction{
 				Text:          scanFullDialogText,

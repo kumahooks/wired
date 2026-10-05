@@ -2,7 +2,7 @@
 package scrobble
 
 import (
-	"fmt"
+	"context"
 	"net/http"
 	"time"
 )
@@ -20,6 +20,8 @@ const defaultAPIBaseURL = "https://ws.audioscrobbler.com/2.0/"
 const httpClientTimeout = 5 * time.Second
 
 // Client talks to the last.fm web service.
+//
+// TODO: these fields are unsynchronized. Might be important to use mutex eventually.
 type Client struct {
 	baseURL          string
 	sessionKey       string
@@ -88,7 +90,12 @@ func (client *Client) ClearSession() {
 // 29: Rate limit exceeded - Your IP has made too many requests in a short period
 //
 // Reference: https://www.last.fm/api/show/auth.getToken
-func (client *Client) GetToken() string {
-	getTokenUrl := fmt.Sprintf("%s?method=auth.gettoken&api_key=%s&format=json", defaultAPIBaseURL, apiKey)
-	return getTokenUrl
+func (client *Client) GetToken(authContext context.Context) (string, error) {
+	// TODO: finish the last.fm api wiring
+	select {
+	case <-time.After(3 * time.Second):
+		return "TODO: token", nil
+	case <-authContext.Done():
+		return "", authContext.Err()
+	}
 }

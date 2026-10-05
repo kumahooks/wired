@@ -9,6 +9,7 @@ import (
 	"wired/internal/app/components/notification"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
+	"wired/internal/core/scrobble"
 )
 
 // configLoadCommand returns a tea.Cmd that loads config from disk into a fresh *Config. The origin tag travels with the
@@ -159,5 +160,41 @@ func playbackToggleCommand(player *audio.Player, filePath string, trackTitle str
 			isPaused:    isPaused,
 			isNextTrack: isNextTrack,
 		}
+	}
+}
+
+// lastfmGetTokenStartCommand launches the last.fm auth get-token goroutine and returns a StartMessage carrying the auth's
+// cancel func, the generation tagging this auth, and the result channel a waiter command blocks on.
+func lastfmGetTokenStartCommand(
+	orchestratorContext context.Context,
+	generation uint64,
+	scrobbleClient *scrobble.Client,
+) tea.Cmd {
+	return func() tea.Msg {
+		authContext, authCancel := context.WithCancel(orchestratorContext)
+
+		resultChannel := make(chan lastfmGetTokenResultMessage, 1)
+		go func() {
+			token, err := scrobbleClient.GetToken(authContext)
+
+			resultChannel <- lastfmGetTokenResultMessage{
+				token:      token,
+				err:        err,
+				generation: generation,
+			}
+		}()
+
+		return lastfmGetTokenStartMessage{
+			result:     resultChannel,
+			authCancel: authCancel,
+			generation: generation,
+		}
+	}
+}
+
+// waitForLastfmGetTokenResultCommand blocks on the auth result channel so the result re-enters Update when ready.
+func waitForLastfmGetTokenResultCommand(result <-chan lastfmGetTokenResultMessage) tea.Cmd {
+	return func() tea.Msg {
+		return <-result
 	}
 }

@@ -77,27 +77,26 @@ func (model *Model) visibleLogRows() []string {
 
 // renderButtonRow renders the buttons visible in the current mode horizontally with spacing between them.
 func (model *Model) renderButtonRow() string {
-	visibleActions := model.visibleActions()
-	buttonsRendering := make([]string, 0, len(visibleActions)*2)
+	visibleButtons := model.visibleButtons()
+	focusedPosition := model.clampedCursorPosition()
+	buttonsRendering := make([]string, 0, len(visibleButtons)*2)
 
-	for position, action := range visibleActions {
-		buttonIndex := model.canonicalIndexForVisible(action)
-
+	for position, visibleButton := range visibleButtons {
 		// Between every button there's a spacer.
 		if position > 0 {
 			buttonsRendering = append(buttonsRendering, buttonSpacing)
 		}
 
 		// Buttons are styled dynamically based on whether they are currently selected by the cursor or not.
-		if buttonIndex == model.cursorPosition {
+		if position == focusedPosition {
 			buttonsRendering = append(
 				buttonsRendering,
-				model.style.buttonFocused.Render(model.buttons[buttonIndex].label),
+				model.style.buttonFocused.Render(visibleButton.label),
 			)
 		} else {
 			buttonsRendering = append(
 				buttonsRendering,
-				model.style.buttonBlurred.Render(model.buttons[buttonIndex].label),
+				model.style.buttonBlurred.Render(visibleButton.label),
 			)
 		}
 	}
