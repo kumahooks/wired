@@ -456,6 +456,7 @@ func (model *UIModel) handleVolumeUpAction() tea.Cmd {
 func (model *UIModel) handleVolumeDownAction() tea.Cmd {
 	model.player.SetVolume(model.player.Volume() - volumeStepPercent)
 	model.footerModel.SetVolume(model.player.Volume())
+
 	return nil
 }
 
@@ -482,12 +483,22 @@ func (model *UIModel) handleLastfmAuthGetTokenAction() tea.Cmd {
 
 // handleLastfmAuthAbortGetTokenAction aborts the ongoing authentication process.
 func (model *UIModel) handleLastfmAuthAbortGetTokenAction() tea.Cmd {
+	if !model.lastfmClient.IsAuthenticating() {
+		model.PushNotification(fmt.Sprintf("you are not authenticating with last.fm! e_e"))
+		return nil
+	}
+
 	model.PushNotification(fmt.Sprintf("abort login~"))
 	return nil
 }
 
 // handleLastfmAuthClearSessionAction clears the currently saved last.fm auth session, if any.
 func (model *UIModel) handleLastfmAuthClearSessionAction() tea.Cmd {
+	if !model.lastfmClient.IsAuthenticated() {
+		model.PushNotification(fmt.Sprintf("you are not authenticated with last.fm! e_e"))
+		return nil
+	}
+
 	model.PushNotification(fmt.Sprintf("clear session~"))
 	return nil
 }

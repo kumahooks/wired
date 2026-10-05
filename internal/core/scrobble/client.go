@@ -21,9 +21,10 @@ const httpClientTimeout = 5 * time.Second
 
 // Client talks to the last.fm web service.
 type Client struct {
-	baseURL    string
-	httpClient *http.Client
-	sessionKey string
+	baseURL          string
+	sessionKey       string
+	isAuthenticating bool
+	httpClient       *http.Client
 }
 
 // New returns a Client pointed at the last.fm web service, with an empty session.
@@ -41,6 +42,16 @@ func New() *Client {
 // IsAuthenticated reports whether the client currently holds a session key.
 func (client *Client) IsAuthenticated() bool {
 	return client.sessionKey != ""
+}
+
+// IsAuthenticating reports whether the client is currently authenticating or not.
+func (client *Client) IsAuthenticating() bool {
+	return client.isAuthenticating
+}
+
+// SetAuthenticatingStatus stores the given authenticating status.
+func (client *Client) SetAuthenticatingStatus(status bool) {
+	client.isAuthenticating = status
 }
 
 // SetSession stores the given session key.

@@ -19,6 +19,7 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
+	"wired/internal/core/scrobble"
 	"wired/internal/core/theme"
 )
 
@@ -43,12 +44,16 @@ type UIModel struct {
 	// orchestratorContext is the application's context, used to propagate cancel everywhere else.
 	orchestratorContext context.Context
 
+	// library-related.
 	library                    *audio.Library     // a pointer to the orchestrator's owned library data structure.
 	libraryDiscoveryGeneration uint64             // tags the in-flight library discovery phase, incremented each time a phase starts.
 	libraryDiscoveryCancel     context.CancelFunc // aborts the current discovery, if any.
 
 	// player is a pointer to the orchestrator's owned audio player.
 	player *audio.Player
+
+	// lastfmClient is a pointer to the orchestrator's owned last.fm API client, dealing with scrobbling-related actions.
+	lastfmClient *scrobble.Client
 
 	// isConfigLoading guards against double-triggering a config load while one is already in flight.
 	isConfigLoading bool
@@ -77,6 +82,7 @@ func New(
 	config *config.Config,
 	audioLibrary *audio.Library,
 	player *audio.Player,
+	lastfmClient *scrobble.Client,
 	publishMessage func(msg tea.Msg),
 ) (*UIModel, error) {
 	model := &UIModel{
@@ -86,8 +92,9 @@ func New(
 		config:              config,
 		orchestratorContext: orchestratorCtx,
 
-		library: audioLibrary,
-		player:  player,
+		library:      audioLibrary,
+		player:       player,
+		lastfmClient: lastfmClient,
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),
