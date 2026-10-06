@@ -20,10 +20,10 @@ const authURLBase = "https://www.last.fm/api/auth/"
 // httpClientTimeout is the limit for every request the client makes.
 const httpClientTimeout = 5 * time.Second
 
-// sessionPollInterval is the delay between auth.getSession attempts while the user authorizes the token in the browser.
+// sessionPollInterval is the default delay between auth.getSession attempts while the user authorizes the token in the browser.
 const sessionPollInterval = 2 * time.Second
 
-// sessionPollTimeout is how long PollSession waits for the user to authorize the token before giving up.
+// sessionPollTimeout is the default duration PollSession waits for the user to authorize the token before giving up.
 const sessionPollTimeout = 2 * time.Minute
 
 // maxResponseBytes bounds how much of an API response is read.

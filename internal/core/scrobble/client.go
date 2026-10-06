@@ -20,6 +20,9 @@ type Client struct {
 	sessionKey       string
 	username         string
 	isAuthenticating bool
+
+	sessionPollInterval time.Duration
+	sessionPollTimeout  time.Duration
 }
 
 // New returns a Client pointed at the last.fm web service, with an empty session.
@@ -31,6 +34,8 @@ func New() *Client {
 		httpClient: &http.Client{
 			Timeout: httpClientTimeout,
 		},
+		sessionPollInterval: sessionPollInterval,
+		sessionPollTimeout:  sessionPollTimeout,
 	}
 }
 
@@ -148,7 +153,7 @@ func (client *Client) GetToken(authContext context.Context) (string, error) {
 // PollSession retries auth.getSession until the user authorizes the token, the token expires, the poll times out, the
 // context is cancelled, or another error surfaces.
 func (client *Client) PollSession(authContext context.Context, token string) (string, string, error) {
-	pollContext, cancelPoll := context.WithTimeout(authContext, sessionPollTimeout)
+	pollContext, cancelPoll := context.WithTimeout(authContext, client.sessionPollTimeout)
 	defer cancelPoll()
 
 	for {
@@ -164,7 +169,7 @@ func (client *Client) PollSession(authContext context.Context, token string) (st
 		select {
 		case <-pollContext.Done():
 			return "", "", fmt.Errorf("[scrobble:PollSession] poll: %w", pollContext.Err())
-		case <-time.After(sessionPollInterval):
+		case <-time.After(client.sessionPollInterval):
 		}
 	}
 }
