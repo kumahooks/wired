@@ -3,30 +3,23 @@ package scrobble
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/url"
+	"sync"
 	"time"
 )
 
-// The application's last.fm API credentials.
-const (
-	apiKey       = "e01f413219f878a6c4e4752f58835407"
-	sharedSecret = "55718003d78a62826c23cbfc3307769a"
-)
-
-// defaultAPIBaseURL is the last.fm web service the requests are sent to.
-const defaultAPIBaseURL = "https://ws.audioscrobbler.com/2.0/"
-
-// httpClientTimeout is the limit for every request the client makes.
-const httpClientTimeout = 5 * time.Second
-
 // Client talks to the last.fm web service.
-//
-// TODO: these fields are unsynchronized. Might be important to use mutex eventually.
 type Client struct {
-	baseURL          string
+	mu sync.RWMutex
+
+	baseURL    string
+	httpClient *http.Client
+
 	sessionKey       string
+	username         string
 	isAuthenticating bool
-	httpClient       *http.Client
 }
 
 // New returns a Client pointed at the last.fm web service, with an empty session.
@@ -43,37 +36,82 @@ func New() *Client {
 
 // IsAuthenticated reports whether the client currently holds a session key.
 func (client *Client) IsAuthenticated() bool {
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+
 	return client.sessionKey != ""
 }
 
 // IsAuthenticating reports whether the client is currently authenticating or not.
 func (client *Client) IsAuthenticating() bool {
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+
 	return client.isAuthenticating
 }
 
 // SetAuthenticatingStatus stores the given authenticating status.
 func (client *Client) SetAuthenticatingStatus(status bool) {
+	client.mu.Lock()
+	defer client.mu.Unlock()
+
 	client.isAuthenticating = status
 }
 
-// SetSession stores the given session key.
-func (client *Client) SetSession(sessionKey string) {
-	client.sessionKey = sessionKey
+// SessionKey returns the current session key, empty when the client is not authenticated.
+func (client *Client) SessionKey() string {
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+
+	return client.sessionKey
 }
 
-// ClearSession drops the stored session key.
+// Username returns the authenticated account's username, empty when unknown.
+func (client *Client) Username() string {
+	client.mu.RLock()
+	defer client.mu.RUnlock()
+
+	return client.username
+}
+
+// SetSession stores the given session key and account username.
+func (client *Client) SetSession(sessionKey string, username string) {
+	client.mu.Lock()
+	defer client.mu.Unlock()
+
+	client.sessionKey = sessionKey
+	client.username = username
+}
+
+// ClearSession drops the stored session key and username.
 func (client *Client) ClearSession() {
+	client.mu.Lock()
+	defer client.mu.Unlock()
+
 	client.sessionKey = ""
+	client.username = ""
+}
+
+// AuthorizeURL builds the last.fm authorization page URL the user opens to grant the app access to the token.
+//
+// Reference: https://www.last.fm/api/desktopauth
+func (client *Client) AuthorizeURL(token string) string {
+	authorizeURL, err := url.Parse(authURLBase)
+	if err != nil {
+		return authURLBase
+	}
+
+	query := authorizeURL.Query()
+	query.Set("api_key", apiKey)
+	query.Set("token", token)
+	authorizeURL.RawQuery = query.Encode()
+
+	return authorizeURL.String()
 }
 
 // GetToken fetches `auth.gettoken` for an API account token.
 //
-// Example:
-// - /2.0/?method=auth.gettoken&api_key=YOUR_API_KEY&format=json
-// - /2.0/?method=auth.gettoken&api_key=YOUR_API_KEY
-//
 // Errors:
-// 8: There was an error granting the request token. Please try again later
 // 2: Invalid service - This service does not exist
 // 3: Invalid Method - No method with that name in this package
 // 4: Authentication Failed - You do not have permissions to access the service
@@ -91,11 +129,80 @@ func (client *Client) ClearSession() {
 //
 // Reference: https://www.last.fm/api/show/auth.getToken
 func (client *Client) GetToken(authContext context.Context) (string, error) {
-	// TODO: finish the last.fm api wiring
-	select {
-	case <-time.After(3 * time.Second):
-		return "TODO: token", nil
-	case <-authContext.Done():
-		return "", authContext.Err()
+	responseBody, err := client.signedGet(authContext, "auth.gettoken", map[string]string{})
+	if err != nil {
+		return "", err
 	}
+
+	var tokenResponse getTokenResponse
+	if err = decodeResponse(responseBody, &tokenResponse); err != nil {
+		return "", err
+	}
+	if tokenResponse.Error != 0 {
+		return "", apiErrorFor("GetToken", tokenResponse.Error, tokenResponse.Message)
+	}
+
+	return tokenResponse.Token, nil
+}
+
+// PollSession retries auth.getSession until the user authorizes the token, the token expires, the poll times out, the
+// context is cancelled, or another error surfaces.
+func (client *Client) PollSession(authContext context.Context, token string) (string, string, error) {
+	pollContext, cancelPoll := context.WithTimeout(authContext, sessionPollTimeout)
+	defer cancelPoll()
+
+	for {
+		sessionKey, username, err := client.getSession(pollContext, token)
+		if err == nil {
+			return sessionKey, username, nil
+		}
+
+		if !isTokenNotAuthorized(err) {
+			return "", "", err
+		}
+
+		select {
+		case <-pollContext.Done():
+			return "", "", fmt.Errorf("[scrobble:PollSession] poll: %w", pollContext.Err())
+		case <-time.After(sessionPollInterval):
+		}
+	}
+}
+
+// getSession fetches `auth.getsession` for the authorized token, returning the session key and account username.
+//
+// Errors:
+// 2: Invalid service - This service does not exist
+// 3: Invalid Method - No method with that name in this package
+// 4: Authentication Failed - You do not have permissions to access the service
+// 5: Invalid format - This service doesn't exist in that format
+// 6: Invalid parameters - Your request is missing a required parameter
+// 7: Invalid resource specified
+// 8: Operation failed - Something else went wrong
+// 9: Invalid session key - Please re-authenticate
+// 10: Invalid API key - You must be granted a valid key by last.fm
+// 11: Service Offline - This service is temporarily offline. Try again later.
+// 13: Invalid method signature supplied
+// 14: This token has not been authorized
+// 15: This token has expired
+// 16: There was a temporary error processing your request. Please try again
+// 26: Suspended API key - Access for your account has been suspended, please contact Last.fm
+// 29: Rate limit exceeded - Your IP has made too many requests in a short period
+//
+// Reference: https://www.last.fm/api/show/auth.getSession
+func (client *Client) getSession(authContext context.Context, token string) (string, string, error) {
+	responseBody, err := client.signedGet(authContext, "auth.getsession", map[string]string{"token": token})
+	if err != nil {
+		return "", "", err
+	}
+
+	var sessionResponse getSessionResponse
+	if err = decodeResponse(responseBody, &sessionResponse); err != nil {
+		return "", "", err
+	}
+	if sessionResponse.Error != 0 {
+		return "", "", apiErrorFor("getSession", sessionResponse.Error, sessionResponse.Message)
+	}
+
+	return sessionResponse.Session.Key, sessionResponse.Session.Name, nil
 }

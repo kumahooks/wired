@@ -14,6 +14,7 @@ import (
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
 	"wired/internal/core/scrobble"
+	"wired/internal/core/vault"
 )
 
 // WiredOrchestrator holds the whole application state. It is kinda like "game state": config, library, playlist, UI, and
@@ -42,6 +43,9 @@ type WiredOrchestrator struct {
 	// scrobbleClient holds the reference to the last.fm API client (dealing with scrobbling), and is shared with uiModel.
 	scrobbleClient *scrobble.Client
 
+	// vaultStore holds the reference to the secret store, and is shared with uiModel.
+	vaultStore *vault.Store
+
 	// player is the audio player, running the in-process beep engine.
 	player *audio.Player
 }
@@ -63,6 +67,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	orchestrator.library = audio.NewLibrary()
 	orchestrator.player = audio.StartPlayer(orchestrator.cancelContext)
 	orchestrator.scrobbleClient = scrobble.New()
+	orchestrator.vaultStore = vault.New()
 	orchestrator.events = broker.New[tea.Msg]()
 
 	// This is the event draining goroutine, responsible for forwarding every published message into the program's Send.
@@ -82,6 +87,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 		orchestrator.library,
 		orchestrator.player,
 		orchestrator.scrobbleClient,
+		orchestrator.vaultStore,
 		orchestrator.Publish,
 	)
 	if err != nil {

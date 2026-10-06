@@ -14,6 +14,7 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
 	"wired/internal/core/theme"
+	"wired/internal/core/vault"
 )
 
 // handleConfigLoadedMessage processes a configLoadedMessage. Feedback and failure branch on the origin: initialization
@@ -476,6 +477,11 @@ func (model *UIModel) handleToggleVolumeMuteAction() tea.Cmd {
 // handleLastfmAuthGetTokenStartMessage stores the auth's cancel func, marks the client as authenticating, and starts both
 // the spinner frame chain and the result waiter.
 func (model *UIModel) handleLastfmAuthGetTokenStartMessage(message lastfmGetTokenStartMessage) tea.Cmd {
+	if message.generation != model.scrobbleAuthGeneration {
+		message.authCancel()
+		return nil
+	}
+
 	model.PushNotification("starting authentication with last.fm...")
 
 	model.scrobbleClientAuthCancel = message.authCancel
@@ -484,8 +490,60 @@ func (model *UIModel) handleLastfmAuthGetTokenStartMessage(message lastfmGetToke
 	return tea.Batch(model.lastfmModel.StartSpinnerTick(), waitForLastfmGetTokenResultCommand(message.result))
 }
 
-// handleLastfmAuthGetTokenResultMessage finalizes the last.fm authentication routine, committing the session on success.
+// handleLastfmAuthGetTokenResultMessage starts the session poll once the token is obtained. The authorization URL is
+// copied to the clipboard and opened in the browser so the user can grant access, then the session poll waits for it.
 func (model *UIModel) handleLastfmAuthGetTokenResultMessage(message lastfmGetTokenResultMessage) tea.Cmd {
+	if message.generation != model.scrobbleAuthGeneration {
+		return nil
+	}
+
+	if message.err != nil {
+		model.scrobbleClientAuthCancel = nil
+		model.scrobbleClient.SetAuthenticatingStatus(false)
+
+		if errors.Is(message.err, context.Canceled) {
+			return nil
+		}
+
+		if errors.Is(message.err, context.DeadlineExceeded) {
+			model.PushNotification("last.fm authentication timed out, please try again x_x")
+			return nil
+		}
+
+		model.PushNotification(fmt.Sprintf("error when authenticating: %s", message.err))
+		return nil
+	}
+
+	authorizeURL := model.scrobbleClient.AuthorizeURL(message.token)
+	model.PushNotification("auth url copied to your clipboard~")
+
+	return tea.Batch(
+		tea.SetClipboard(authorizeURL),
+		browserOpenCommand(authorizeURL),
+		lastfmGetSessionStartCommand(
+			model.orchestratorContext,
+			message.generation,
+			model.scrobbleClient,
+			message.token,
+		),
+	)
+}
+
+// handleLastfmAuthGetSessionStartMessage stores the session poll's cancel func so abort/quit can stop it, then starts the
+// result waiter.
+func (model *UIModel) handleLastfmAuthGetSessionStartMessage(message lastfmGetSessionStartMessage) tea.Cmd {
+	if message.generation != model.scrobbleAuthGeneration {
+		message.authCancel()
+		return nil
+	}
+
+	model.scrobbleClientAuthCancel = message.authCancel
+	return waitForLastfmGetSessionResultCommand(message.result)
+}
+
+// handleLastfmAuthGetSessionResultMessage finalizes the last.fm authentication routine, committing the session on success
+// and persisting the session key and account username into the vault.
+func (model *UIModel) handleLastfmAuthGetSessionResultMessage(message lastfmGetSessionResultMessage) tea.Cmd {
 	if message.generation != model.scrobbleAuthGeneration {
 		return nil
 	}
@@ -498,12 +556,57 @@ func (model *UIModel) handleLastfmAuthGetTokenResultMessage(message lastfmGetTok
 			return nil
 		}
 
+		if errors.Is(message.err, context.DeadlineExceeded) {
+			model.PushNotification("last.fm authentication timed out, please try again~")
+			return nil
+		}
+
 		model.PushNotification(fmt.Sprintf("error when authenticating: %s", message.err))
 		return nil
 	}
 
-	model.scrobbleClient.SetSession(message.token)
+	model.scrobbleClient.SetSession(message.sessionKey, message.username)
 	model.PushNotification("authenticated with last.fm successfully~")
+
+	if model.vaultStore.State() != vault.StateReady {
+		model.PushNotification("last.fm session will not be saved as the secret storage is unavailable >.>")
+		return nil
+	}
+
+	return lastfmStoreSessionCommand(model.vaultStore, message.sessionKey, message.username)
+}
+
+// handleVaultProbeResultMessage reacts to the secret store probe settling.
+func (model *UIModel) handleVaultProbeResultMessage(message vaultProbeResultMessage) tea.Cmd {
+	if message.err != nil {
+		model.initializationModel.AppendLog(
+			fmt.Sprintf("secret storage is unavailable, the last.fm session will not be saved: %s", message.err),
+			initializing.LogWarning,
+		)
+
+		return nil
+	}
+
+	return vaultLoadSessionCommand(model.vaultStore)
+}
+
+// handleVaultSessionLoadResultMessage restores the stored last.fm session, if any.
+func (model *UIModel) handleVaultSessionLoadResultMessage(message vaultSessionLoadResultMessage) tea.Cmd {
+	if message.sessionKey == "" {
+		return nil
+	}
+
+	model.scrobbleClient.SetSession(message.sessionKey, message.username)
+	model.PushNotification("last.fm session restored~")
+
+	return nil
+}
+
+// handleVaultWriteResultMessage surfaces a failed last.fm vault write or delete as a notification.
+func (model *UIModel) handleVaultWriteResultMessage(message vaultWriteResultMessage) tea.Cmd {
+	if message.err != nil {
+		model.PushNotification(fmt.Sprintf("could not %s: %s", message.operation, message.err))
+	}
 
 	return nil
 }
@@ -523,7 +626,8 @@ func (model *UIModel) handleLastfmAuthAbortGetTokenAction() tea.Cmd {
 	return nil
 }
 
-// handleLastfmAuthClearSessionAction clears the currently saved last.fm auth session, if any.
+// handleLastfmAuthClearSessionAction clears the currently saved last.fm auth session, if any, and removes the session key
+// and username from the vault.
 func (model *UIModel) handleLastfmAuthClearSessionAction() tea.Cmd {
 	if !model.scrobbleClient.IsAuthenticated() {
 		model.PushNotification("you are not authenticated with last.fm! e_e")
@@ -533,5 +637,9 @@ func (model *UIModel) handleLastfmAuthClearSessionAction() tea.Cmd {
 	model.scrobbleClient.ClearSession()
 	model.PushNotification("clear session~")
 
-	return nil
+	if model.vaultStore.State() != vault.StateReady {
+		return nil
+	}
+
+	return lastfmClearSessionCommand(model.vaultStore)
 }

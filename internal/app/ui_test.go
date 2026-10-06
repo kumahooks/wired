@@ -13,6 +13,7 @@ import (
 	"wired/internal/core/config"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/testutil"
+	"wired/internal/core/vault"
 )
 
 // newTestUI builds a *UIModel with the default keymap, default theme, and a *config.Config populated from Defaults, then
@@ -30,6 +31,7 @@ func newTestUI(t *testing.T) *UIModel {
 		audioLibrary,
 		&audio.Player{},
 		scrobble.New(),
+		vault.New(),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
@@ -55,6 +57,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 		audioLibrary,
 		&audio.Player{},
 		scrobble.New(),
+		vault.New(),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
@@ -78,11 +81,12 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 		audio.NewLibrary(),
 		&audio.Player{},
 		scrobble.New(),
+		vault.New(),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
 
-	// Init returns configLoadCommand, which calls config.Load against the real user config dir.
+	// Init returns a batch of the config load and the vault probe.
 	command := model.Init()
 	require.NotNil(t, command, "Init() returned nil cmd, want a non-nil tea.Cmd")
 }
@@ -147,6 +151,7 @@ func TestBindingsForState(t *testing.T) {
 				audio.NewLibrary(),
 				&audio.Player{},
 				scrobble.New(),
+				vault.New(),
 				func(tea.Msg) {},
 			)
 			require.NoError(t, err)
@@ -177,6 +182,7 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 		audio.NewLibrary(),
 		&audio.Player{},
 		scrobble.New(),
+		vault.New(),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)

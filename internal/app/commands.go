@@ -2,6 +2,9 @@ package ui
 
 import (
 	"context"
+	"errors"
+	"os/exec"
+	"runtime"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -10,6 +13,7 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/scrobble"
+	"wired/internal/core/vault"
 )
 
 // configLoadCommand returns a tea.Cmd that loads config from disk into a fresh *Config. The origin tag travels with the
@@ -25,6 +29,26 @@ func configLoadCommand(origin configLoadOrigin) tea.Cmd {
 			err:                 err,
 			origin:              origin,
 		}
+	}
+}
+
+// vaultProbeCommand returns a tea.Cmd that probes the secret store off the startup path, reporting whether it answers.
+func vaultProbeCommand(orchestratorContext context.Context, vaultStore *vault.Store) tea.Cmd {
+	return func() tea.Msg {
+		return vaultProbeResultMessage{err: vaultStore.Probe(orchestratorContext)}
+	}
+}
+
+// vaultLoadSessionCommand returns a tea.Cmd that reads the stored last.fm session key and account username.
+func vaultLoadSessionCommand(vaultStore *vault.Store) tea.Cmd {
+	return func() tea.Msg {
+		sessionKey, keyErr := vaultReadValue(vaultStore, scrobble.StorageService, scrobble.StorageSessionKey)
+		username, usernameErr := vaultReadValue(vaultStore, scrobble.StorageService, scrobble.StorageUsername)
+		if keyErr != nil || usernameErr != nil {
+			return vaultSessionLoadResultMessage{}
+		}
+
+		return vaultSessionLoadResultMessage{sessionKey: sessionKey, username: username}
 	}
 }
 
@@ -197,4 +221,101 @@ func waitForLastfmGetTokenResultCommand(result <-chan lastfmGetTokenResultMessag
 	return func() tea.Msg {
 		return <-result
 	}
+}
+
+// lastfmGetSessionStartCommand launches the last.fm session poll goroutine and returns a StartMessage carrying the auth's
+// cancel func, the generation tagging this auth, and the result channel a waiter command blocks on.
+func lastfmGetSessionStartCommand(
+	orchestratorContext context.Context,
+	generation uint64,
+	scrobbleClient *scrobble.Client,
+	token string,
+) tea.Cmd {
+	return func() tea.Msg {
+		authContext, authCancel := context.WithCancel(orchestratorContext)
+
+		resultChannel := make(chan lastfmGetSessionResultMessage, 1)
+		go func() {
+			sessionKey, username, err := scrobbleClient.PollSession(authContext, token)
+
+			resultChannel <- lastfmGetSessionResultMessage{
+				sessionKey: sessionKey,
+				username:   username,
+				err:        err,
+				generation: generation,
+			}
+		}()
+
+		return lastfmGetSessionStartMessage{
+			result:     resultChannel,
+			authCancel: authCancel,
+			generation: generation,
+		}
+	}
+}
+
+// waitForLastfmGetSessionResultCommand blocks on the session result channel so the result re-enters Update when ready.
+func waitForLastfmGetSessionResultCommand(result <-chan lastfmGetSessionResultMessage) tea.Cmd {
+	return func() tea.Msg {
+		return <-result
+	}
+}
+
+// browserOpenCommand opens the given URL in the operating system's default browser through `exec.Command`.
+func browserOpenCommand(url string) tea.Cmd {
+	return func() tea.Msg {
+		var command *exec.Cmd
+
+		switch runtime.GOOS {
+		case "darwin":
+			command = exec.Command("open", url)
+		case "windows":
+			command = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+		default:
+			command = exec.Command("xdg-open", url)
+		}
+
+		if err := command.Start(); err != nil {
+			return nil
+		}
+
+		go func() {
+			_ = command.Wait()
+		}()
+
+		return nil
+	}
+}
+
+// lastfmStoreSessionCommand persists the last.fm session key and username, reporting the failed operation and its cause.
+func lastfmStoreSessionCommand(vaultStore *vault.Store, sessionKey string, username string) tea.Cmd {
+	return func() tea.Msg {
+		storeError := vaultStore.Set(scrobble.StorageService, scrobble.StorageSessionKey, sessionKey)
+		storeError = errors.Join(
+			storeError,
+			vaultStore.Set(scrobble.StorageService, scrobble.StorageUsername, username),
+		)
+
+		return vaultWriteResultMessage{operation: "store the last.fm session", err: storeError}
+	}
+}
+
+// lastfmClearSessionCommand removes the last.fm session key and username, reporting the failed operation and its cause.
+func lastfmClearSessionCommand(vaultStore *vault.Store) tea.Cmd {
+	return func() tea.Msg {
+		deleteError := vaultStore.Delete(scrobble.StorageService, scrobble.StorageSessionKey)
+		deleteError = errors.Join(deleteError, vaultStore.Delete(scrobble.StorageService, scrobble.StorageUsername))
+
+		return vaultWriteResultMessage{operation: "clear the last.fm session", err: deleteError}
+	}
+}
+
+// vaultReadValue reads a secret from the vault, normalizing a missing secret into an empty value and no error.
+func vaultReadValue(vaultStore *vault.Store, service string, key string) (string, error) {
+	value, err := vaultStore.Get(service, key)
+	if err != nil && errors.Is(err, vault.ErrNotFound) {
+		return "", nil
+	}
+
+	return value, err
 }

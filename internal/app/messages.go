@@ -106,3 +106,39 @@ type lastfmGetTokenResultMessage struct {
 	err        error
 	generation uint64
 }
+
+// lastfmGetSessionStartMessage is produced on demand by the user after the authorization URL is opened. It carries the
+// cancel func that the cancel path shares, the generation tagging this auth, and the result channel a waiter command blocks on.
+type lastfmGetSessionStartMessage struct {
+	result     <-chan lastfmGetSessionResultMessage
+	authCancel context.CancelFunc
+	generation uint64
+}
+
+// lastfmGetSessionResultMessage is produced when the last.fm session poll finishes, carrying the session key and the
+// account username it obtained.
+type lastfmGetSessionResultMessage struct {
+	sessionKey string
+	username   string
+	err        error
+	generation uint64
+}
+
+// vaultProbeResultMessage is produced by vaultProbeCommand once the secret store probe settles, carrying the probe's failure
+// when the store did not answer.
+type vaultProbeResultMessage struct {
+	err error
+}
+
+// vaultSessionLoadResultMessage is produced by vaultLoadSessionCommand once the stored last.fm session has been read,
+// carrying the session key and account username when both are present.
+type vaultSessionLoadResultMessage struct {
+	sessionKey string
+	username   string
+}
+
+// vaultWriteResultMessage is produced when a last.fm vault write or delete finishes.
+type vaultWriteResultMessage struct {
+	operation string
+	err       error
+}

@@ -34,6 +34,7 @@ Completely unorganized and without a deep thought behind.
 	- [ ] Maybe it's better to have a dedicated logger service as a core to be used in many different places?
 - [ ] Once views are done and a PoC of the application is finished, it's important to revisit the UI/UX.
 - [X] Notifications should push older notifications as new ones are pushed.
+- [ ] Add trailing lines to the currently played track in the footer. Fix the rendering of the footer to never be pushed right in case width is not enough.
 
 ? - Maybe this is a bad idea. Needs more thought.
 

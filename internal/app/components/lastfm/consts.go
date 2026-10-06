@@ -2,8 +2,10 @@ package lastfm
 
 // Layout constants for the last.fm view.
 const (
-	compactGridWidth  = 30
-	compactGridHeight = 30
+	authCardWidth     = 34            // the pinned width of the account card.
+	authStatusHeight  = 2             // the fixed height of the auth status block below the grid.
+	compactGridWidth  = authCardWidth // the smallest window width the full grid fits in.
+	compactGridHeight = 30            // the smallest window height the full grid fits in.
 )
 
 // Decorative constants for the last.fm view.
@@ -16,6 +18,10 @@ const (
 	authGetTokenLabel       = "authenticate last.fm"  // the "authenticate last.fm" button's label.
 	authCancelGetTokenLabel = "abort authentication"  // the "abort authentication" button's label.
 	authEraseSessionLabel   = "clear last.fm session" // the "clear last.fm session" button's label.
+
+	// the account card's "username" label and its empty-value placeholder.
+	usernameLabel      = "Username:"
+	usernameEmptyValue = "--"
 
 	// the confirm dialog opened by the action buttons.
 	getTokenDialogText       = "start authentication with last.fm?"

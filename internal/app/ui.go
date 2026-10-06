@@ -21,6 +21,7 @@ import (
 	"wired/internal/core/keymap"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/theme"
+	"wired/internal/core/vault"
 )
 
 // UIModel holds the tea model state, primitives, and components.
@@ -57,6 +58,9 @@ type UIModel struct {
 	scrobbleClientAuthCancel context.CancelFunc // aborts the current authentication, if any.
 	scrobbleAuthGeneration   uint64             // tags the in-flight last.fm auth, incremented each time one starts.
 
+	// vaultStore is the orchestrator's owned secret store, persisting the last.fm session key.
+	vaultStore *vault.Store
+
 	// isConfigLoading guards against double-triggering a config load while one is already in flight.
 	isConfigLoading bool
 
@@ -85,6 +89,7 @@ func New(
 	audioLibrary *audio.Library,
 	player *audio.Player,
 	scrobbleClient *scrobble.Client,
+	vaultStore *vault.Store,
 	publishMessage func(msg tea.Msg),
 ) (*UIModel, error) {
 	model := &UIModel{
@@ -97,6 +102,7 @@ func New(
 		library:        audioLibrary,
 		player:         player,
 		scrobbleClient: scrobbleClient,
+		vaultStore:     vaultStore,
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),
@@ -119,9 +125,13 @@ func New(
 
 // Init is the first function that will be called. It returns an optional initial command. (bubbletea's own words)
 func (model *UIModel) Init() tea.Cmd {
-	// Init sends a tea.Cmd message to load the user's config. It's the very first thing ran, getting the app ready to use.
 	model.isConfigLoading = true
-	return configLoadCommand(configLoadOriginInit)
+
+	// Init kicks off the config load and, in parallel, the secret store probe.
+	return tea.Batch(
+		configLoadCommand(configLoadOriginInit),
+		vaultProbeCommand(model.orchestratorContext, model.vaultStore),
+	)
 }
 
 // PushNotification queues a notification for display and schedules its expiry command.

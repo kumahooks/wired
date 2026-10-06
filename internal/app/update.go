@@ -56,6 +56,21 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		commands = append(commands, model.handleLastfmAuthGetTokenStartMessage(message))
 	case lastfmGetTokenResultMessage:
 		commands = append(commands, model.handleLastfmAuthGetTokenResultMessage(message))
+	case lastfmGetSessionStartMessage:
+		commands = append(commands, model.handleLastfmAuthGetSessionStartMessage(message))
+	case lastfmGetSessionResultMessage:
+		commands = append(commands, model.handleLastfmAuthGetSessionResultMessage(message))
+
+	// Secret vault:
+	// the secret store probe settled.
+	case vaultProbeResultMessage:
+		commands = append(commands, model.handleVaultProbeResultMessage(message))
+	// the stored last.fm session has been read.
+	case vaultSessionLoadResultMessage:
+		commands = append(commands, model.handleVaultSessionLoadResultMessage(message))
+	// a last.fm vault write or delete finished.
+	case vaultWriteResultMessage:
+		commands = append(commands, model.handleVaultWriteResultMessage(message))
 
 	// Spinner frames are forwarded to the component owning the running spinner.
 	// TODO: with a second spinner consumer this needs per-owner routing...
