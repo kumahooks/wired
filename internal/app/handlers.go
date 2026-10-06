@@ -14,7 +14,6 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
 	"wired/internal/core/theme"
-	"wired/internal/core/vault"
 )
 
 // handleConfigLoadedMessage processes a configLoadedMessage. Feedback and failure branch on the origin: initialization
@@ -90,9 +89,12 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 		)
 	}
 
-	// Only the initialization pipeline continues into the library cache load.
+	// The initialization pipeline continues into the library cache load, and the secret store probe.
 	if message.origin == configLoadOriginInit {
-		return initializationLoadLibraryCacheCommand()
+		return tea.Batch(
+			initializationLoadLibraryCacheCommand(),
+			vaultProbeCommand(model.orchestratorContext, model.vaultStore, model.config.UnsafeSecretVaultFallback),
+		)
 	}
 
 	// For a user config reload push notification for the success.
@@ -566,9 +568,9 @@ func (model *UIModel) handleLastfmAuthGetSessionResultMessage(message lastfmGetS
 	}
 
 	model.scrobbleClient.SetSession(message.sessionKey, message.username)
-	model.PushNotification("authenticated with last.fm successfully~")
+	model.PushNotification(fmt.Sprintf("welcome %s!", message.username))
 
-	if model.vaultStore.State() != vault.StateReady {
+	if !model.vaultStore.State().IsOperational() {
 		model.PushNotification("last.fm session will not be saved as the secret storage is unavailable >.>")
 		return nil
 	}
@@ -597,7 +599,7 @@ func (model *UIModel) handleVaultSessionLoadResultMessage(message vaultSessionLo
 	}
 
 	model.scrobbleClient.SetSession(message.sessionKey, message.username)
-	model.PushNotification("last.fm session restored~")
+	model.PushNotification(fmt.Sprintf("welcome %s!", message.username))
 
 	return nil
 }
@@ -637,7 +639,7 @@ func (model *UIModel) handleLastfmAuthClearSessionAction() tea.Cmd {
 	model.scrobbleClient.ClearSession()
 	model.PushNotification("clear session~")
 
-	if model.vaultStore.State() != vault.StateReady {
+	if !model.vaultStore.State().IsOperational() {
 		return nil
 	}
 

@@ -15,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	keyring "github.com/zalando/go-keyring"
 
 	"wired/internal/app/action"
 	"wired/internal/app/components/dialog"
@@ -27,6 +28,7 @@ import (
 	"wired/internal/core/keymap"
 	"wired/internal/core/testutil"
 	"wired/internal/core/theme"
+	"wired/internal/core/vault"
 )
 
 func isTeaQuit(command tea.Cmd) bool {
@@ -290,7 +292,7 @@ func TestConfigLoadedInitOriginLibrariesEmitsCacheLoad(t *testing.T) {
 
 	require.NotNil(t, command, "returned cmd = nil, want a cache load command")
 
-	message := executeCmd(t, command)
+	message := unwrapBatchMsg(executeCmd(t, command))
 	_, ok := message.(initializationLoadLibraryCacheResultMessage)
 	require.True(t, ok, "cmd produced %T, want initializationLoadLibraryCacheResultMessage", message)
 }
@@ -312,7 +314,7 @@ func TestConfigLoadedInitOriginEmptyLibraryCacheWarnsUser(t *testing.T) {
 	})
 	require.NotNil(t, command)
 
-	message := executeCmd(t, command)
+	message := unwrapBatchMsg(executeCmd(t, command))
 	_, command = model.Update(message)
 
 	assert.Nil(t, command, "returned cmd should be nil on empty cache")
@@ -323,6 +325,60 @@ func TestConfigLoadedInitOriginEmptyLibraryCacheWarnsUser(t *testing.T) {
 		"empty cache with library paths is not a config error",
 	)
 	assert.Equal(t, uiInitializing, model.state, "empty cache with library paths should land on initialization")
+}
+
+func TestVaultProbeFallsBackWhenConfigEnablesIt(t *testing.T) {
+	// The keyring mock is process global, so this test does not run in parallel.
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	keyring.MockInitWithError(errors.New("keyring down"))
+
+	model := newTestUI(t)
+
+	loadedConfig := config.Defaults()
+	loadedConfig.LibrariesPaths = []string{t.TempDir()}
+	loadedConfig.UnsafeSecretVaultFallback = true
+
+	_, command := model.Update(configLoadedMessage{
+		config: &loadedConfig,
+		origin: configLoadOriginInit,
+	})
+	require.NotNil(t, command)
+
+	// The init config load batches the cache load with the secret store probe.
+	for _, batchCommand := range command().(tea.BatchMsg) {
+		message := executeCmd(t, batchCommand)
+		if probe, ok := message.(vaultProbeResultMessage); ok {
+			_, _ = model.Update(probe)
+		}
+	}
+
+	assert.Equal(t, vault.StateFallback, model.vaultStore.State())
+}
+
+func TestVaultProbeStaysUnavailableWhenFallbackDisabled(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	keyring.MockInitWithError(errors.New("keyring down"))
+
+	model := newTestUI(t)
+
+	loadedConfig := config.Defaults()
+	loadedConfig.LibrariesPaths = []string{t.TempDir()}
+	loadedConfig.UnsafeSecretVaultFallback = false
+
+	_, command := model.Update(configLoadedMessage{
+		config: &loadedConfig,
+		origin: configLoadOriginInit,
+	})
+	require.NotNil(t, command)
+
+	for _, batchCommand := range command().(tea.BatchMsg) {
+		message := executeCmd(t, batchCommand)
+		if probe, ok := message.(vaultProbeResultMessage); ok {
+			_, _ = model.Update(probe)
+		}
+	}
+
+	assert.Equal(t, vault.StateUnavailable, model.vaultStore.State())
 }
 
 func TestHandleUserConfigLoadedHappyPath(t *testing.T) {

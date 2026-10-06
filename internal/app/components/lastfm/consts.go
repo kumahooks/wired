@@ -14,10 +14,10 @@ const (
 	headerSeparator = " · "                                      // the screen's title separator, between the title and the subtitle.
 	headerSubtitle  = "they don't sleep anymore on the beach..." // the subtitle next to the header title.
 
-	buttonSpacing           = " "                     // the spacing string between every action button.
-	authGetTokenLabel       = "authenticate last.fm"  // the "authenticate last.fm" button's label.
-	authCancelGetTokenLabel = "abort authentication"  // the "abort authentication" button's label.
-	authEraseSessionLabel   = "clear last.fm session" // the "clear last.fm session" button's label.
+	buttonSpacing           = " "                    // the spacing string between every action button.
+	authGetTokenLabel       = "authenticate"         // the "authenticate" button's label.
+	authCancelGetTokenLabel = "abort authentication" // the "abort authentication" button's label.
+	authEraseSessionLabel   = "clear session"        // the "clear session" button's label.
 
 	// the account card's "username" label and its empty-value placeholder.
 	usernameLabel      = "Username:"

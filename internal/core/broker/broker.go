@@ -11,9 +11,9 @@ const subscriberBufferSize = 64
 
 // Broker delivers published values to every active subscriber.
 type Broker[T any] struct {
-	mu   sync.RWMutex
-	subs map[chan T]struct{}
-	done chan struct{}
+	mutex sync.RWMutex
+	subs  map[chan T]struct{}
+	done  chan struct{}
 }
 
 // New builds an empty broker.
@@ -26,8 +26,8 @@ func New[T any]() *Broker[T] {
 
 // Subscribe registers a new subscriber and returns its delivery channel.
 func (broker *Broker[T]) Subscribe(ctx context.Context) <-chan T {
-	broker.mu.Lock()
-	defer broker.mu.Unlock()
+	broker.mutex.Lock()
+	defer broker.mutex.Unlock()
 
 	select {
 	case <-broker.done:
@@ -44,8 +44,8 @@ func (broker *Broker[T]) Subscribe(ctx context.Context) <-chan T {
 	go func() {
 		<-ctx.Done()
 
-		broker.mu.Lock()
-		defer broker.mu.Unlock()
+		broker.mutex.Lock()
+		defer broker.mutex.Unlock()
 
 		select {
 		case <-broker.done:
@@ -66,8 +66,8 @@ func (broker *Broker[T]) Subscribe(ctx context.Context) <-chan T {
 
 // Publish delivers value to every active subscriber.
 func (broker *Broker[T]) Publish(value T) {
-	broker.mu.RLock()
-	defer broker.mu.RUnlock()
+	broker.mutex.RLock()
+	defer broker.mutex.RUnlock()
 
 	select {
 	case <-broker.done:
@@ -85,8 +85,8 @@ func (broker *Broker[T]) Publish(value T) {
 
 // Shutdown unsubscribes every active subscriber, closing their channels.
 func (broker *Broker[T]) Shutdown() {
-	broker.mu.Lock()
-	defer broker.mu.Unlock()
+	broker.mutex.Lock()
+	defer broker.mutex.Unlock()
 
 	select {
 	case <-broker.done:

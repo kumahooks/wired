@@ -49,6 +49,7 @@ func TestDefaults(t *testing.T) {
 
 	assert.Equal(t, "wire_d", defaults.Title)
 	assert.Empty(t, defaults.LibrariesPaths)
+	assert.False(t, defaults.UnsafeSecretVaultFallback)
 
 	themeValue := reflect.ValueOf(defaults.Theme)
 	themeType := themeValue.Type()

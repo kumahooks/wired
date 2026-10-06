@@ -14,7 +14,7 @@ func TestProbeReadyOnEmptyStore(t *testing.T) {
 	keyring.MockInit()
 
 	store := New()
-	require.NoError(t, store.Probe(context.Background()))
+	require.NoError(t, store.Probe(context.Background(), false))
 
 	assert.Equal(t, StateReady, store.State())
 }
@@ -23,7 +23,7 @@ func TestProbeAcceptsNotFoundAsHealthy(t *testing.T) {
 	keyring.MockInitWithError(keyring.ErrNotFound)
 
 	store := New()
-	require.NoError(t, store.Probe(context.Background()))
+	require.NoError(t, store.Probe(context.Background(), false))
 
 	assert.Equal(t, StateReady, store.State())
 }
@@ -33,7 +33,7 @@ func TestProbeFailureLatchesUnavailable(t *testing.T) {
 	keyring.MockInitWithError(sentinel)
 
 	store := New()
-	err := store.Probe(context.Background())
+	err := store.Probe(context.Background(), false)
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, sentinel)
@@ -47,7 +47,7 @@ func TestGetSetDeleteRoundTrip(t *testing.T) {
 	keyring.MockInit()
 
 	store := New()
-	require.NoError(t, store.Probe(context.Background()))
+	require.NoError(t, store.Probe(context.Background(), false))
 
 	require.NoError(t, store.Set("service", "key", "value"))
 
@@ -65,7 +65,7 @@ func TestSetOverwritesPreviousValue(t *testing.T) {
 	keyring.MockInit()
 
 	store := New()
-	require.NoError(t, store.Probe(context.Background()))
+	require.NoError(t, store.Probe(context.Background(), false))
 
 	require.NoError(t, store.Set("service", "key", "first"))
 	require.NoError(t, store.Set("service", "key", "second"))
@@ -79,7 +79,7 @@ func TestGetMissingIsErrNotFound(t *testing.T) {
 	keyring.MockInit()
 
 	store := New()
-	require.NoError(t, store.Probe(context.Background()))
+	require.NoError(t, store.Probe(context.Background(), false))
 
 	_, err := store.Get("service", "absent")
 
@@ -90,7 +90,7 @@ func TestDeleteMissingIsNotAnError(t *testing.T) {
 	keyring.MockInit()
 
 	store := New()
-	require.NoError(t, store.Probe(context.Background()))
+	require.NoError(t, store.Probe(context.Background(), false))
 
 	assert.NoError(t, store.Delete("service", "absent"))
 }
@@ -112,11 +112,23 @@ func TestUnavailableLatchSurvivesRepeatedCalls(t *testing.T) {
 	keyring.MockInitWithError(sentinel)
 
 	store := New()
-	require.Error(t, store.Probe(context.Background()))
+	require.Error(t, store.Probe(context.Background(), false))
 
 	for range 3 {
 		_, err := store.Get("service", "key")
 		assert.ErrorIs(t, err, sentinel)
 		assert.Equal(t, StateUnavailable, store.State())
 	}
+}
+
+func TestProbeFailureFallsBackWhenEnabled(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	keyring.MockInitWithError(errors.New("keyring down"))
+
+	store := New()
+	require.NoError(t, store.Probe(context.Background(), true))
+
+	assert.Equal(t, StateFallback, store.State())
+	assert.True(t, store.State().IsOperational())
 }

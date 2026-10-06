@@ -77,10 +77,11 @@ type KeybindMapping struct {
 }
 
 type Config struct {
-	Title          string         `toml:"title"`
-	LibrariesPaths []string       `toml:"libraries_paths"`
-	Theme          ThemeConfig    `toml:"theme"`
-	Keybinds       KeybindMapping `toml:"keybinds"`
+	Title                     string         `toml:"title"`
+	LibrariesPaths            []string       `toml:"libraries_paths"`
+	UnsafeSecretVaultFallback bool           `toml:"unsafe_secret_vault_fallback"`
+	Theme                     ThemeConfig    `toml:"theme"`
+	Keybinds                  KeybindMapping `toml:"keybinds"`
 }
 
 // Load reads the config file from disk, validates it, prunes invalid library paths, and persists the pruned form back.

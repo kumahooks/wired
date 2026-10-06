@@ -4,8 +4,9 @@ import "github.com/pelletier/go-toml/v2"
 
 func Defaults() Config {
 	return Config{
-		Title:          "wire_d",
-		LibrariesPaths: []string{},
+		Title:                     "wire_d",
+		LibrariesPaths:            []string{},
+		UnsafeSecretVaultFallback: false,
 		Theme: ThemeConfig{
 			Surface:                "#0d0d0d",
 			SurfaceAlt:             "#111111",

@@ -127,11 +127,8 @@ func New(
 func (model *UIModel) Init() tea.Cmd {
 	model.isConfigLoading = true
 
-	// Init kicks off the config load and, in parallel, the secret store probe.
-	return tea.Batch(
-		configLoadCommand(configLoadOriginInit),
-		vaultProbeCommand(model.orchestratorContext, model.vaultStore),
-	)
+	// Init kicks off the config load.
+	return configLoadCommand(configLoadOriginInit)
 }
 
 // PushNotification queues a notification for display and schedules its expiry command.

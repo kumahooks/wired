@@ -86,7 +86,7 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	// Init returns a batch of the config load and the vault probe.
+	// Init returns the config load, while the vault probe chains off the config load.
 	command := model.Init()
 	require.NotNil(t, command, "Init() returned nil cmd, want a non-nil tea.Cmd")
 }

@@ -33,9 +33,9 @@ func configLoadCommand(origin configLoadOrigin) tea.Cmd {
 }
 
 // vaultProbeCommand returns a tea.Cmd that probes the secret store off the startup path, reporting whether it answers.
-func vaultProbeCommand(orchestratorContext context.Context, vaultStore *vault.Store) tea.Cmd {
+func vaultProbeCommand(orchestratorContext context.Context, vaultStore *vault.Store, fallbackEnabled bool) tea.Cmd {
 	return func() tea.Msg {
-		return vaultProbeResultMessage{err: vaultStore.Probe(orchestratorContext)}
+		return vaultProbeResultMessage{err: vaultStore.Probe(orchestratorContext, fallbackEnabled)}
 	}
 }
 

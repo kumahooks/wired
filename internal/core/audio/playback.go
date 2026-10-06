@@ -42,8 +42,8 @@ type Player struct {
 	terminatedChannel chan struct{} // closes when Close has detached the source from the speaker.
 
 	// why the engine died, if it did.
-	terminatedErrMu sync.Mutex
-	terminatedErr   error
+	terminatedErrMutex sync.Mutex
+	terminatedErr      error
 }
 
 // ErrBusy is returned by Play when another play or pause call is still in flight.
@@ -355,16 +355,16 @@ func (player *Player) resumeSpeaker() {
 
 // terminatedCause reads the player's death reason.
 func (player *Player) terminatedCause() error {
-	player.terminatedErrMu.Lock()
-	defer player.terminatedErrMu.Unlock()
+	player.terminatedErrMutex.Lock()
+	defer player.terminatedErrMutex.Unlock()
 
 	return player.terminatedErr
 }
 
 // setTerminatedErr stores the player's death reason.
 func (player *Player) setTerminatedErr(reason error) {
-	player.terminatedErrMu.Lock()
-	defer player.terminatedErrMu.Unlock()
+	player.terminatedErrMutex.Lock()
+	defer player.terminatedErrMutex.Unlock()
 
 	player.terminatedErr = reason
 }

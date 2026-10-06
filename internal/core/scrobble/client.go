@@ -12,7 +12,7 @@ import (
 
 // Client talks to the last.fm web service.
 type Client struct {
-	mu sync.RWMutex
+	mutex sync.RWMutex
 
 	baseURL    string
 	httpClient *http.Client
@@ -41,48 +41,48 @@ func New() *Client {
 
 // IsAuthenticated reports whether the client currently holds a session key.
 func (client *Client) IsAuthenticated() bool {
-	client.mu.RLock()
-	defer client.mu.RUnlock()
+	client.mutex.RLock()
+	defer client.mutex.RUnlock()
 
 	return client.sessionKey != ""
 }
 
 // IsAuthenticating reports whether the client is currently authenticating or not.
 func (client *Client) IsAuthenticating() bool {
-	client.mu.RLock()
-	defer client.mu.RUnlock()
+	client.mutex.RLock()
+	defer client.mutex.RUnlock()
 
 	return client.isAuthenticating
 }
 
 // SetAuthenticatingStatus stores the given authenticating status.
 func (client *Client) SetAuthenticatingStatus(status bool) {
-	client.mu.Lock()
-	defer client.mu.Unlock()
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
 
 	client.isAuthenticating = status
 }
 
 // SessionKey returns the current session key, empty when the client is not authenticated.
 func (client *Client) SessionKey() string {
-	client.mu.RLock()
-	defer client.mu.RUnlock()
+	client.mutex.RLock()
+	defer client.mutex.RUnlock()
 
 	return client.sessionKey
 }
 
 // Username returns the authenticated account's username, empty when unknown.
 func (client *Client) Username() string {
-	client.mu.RLock()
-	defer client.mu.RUnlock()
+	client.mutex.RLock()
+	defer client.mutex.RUnlock()
 
 	return client.username
 }
 
 // SetSession stores the given session key and account username.
 func (client *Client) SetSession(sessionKey string, username string) {
-	client.mu.Lock()
-	defer client.mu.Unlock()
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
 
 	client.sessionKey = sessionKey
 	client.username = username
@@ -90,8 +90,8 @@ func (client *Client) SetSession(sessionKey string, username string) {
 
 // ClearSession drops the stored session key and username.
 func (client *Client) ClearSession() {
-	client.mu.Lock()
-	defer client.mu.Unlock()
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
 
 	client.sessionKey = ""
 	client.username = ""
