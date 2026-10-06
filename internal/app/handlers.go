@@ -13,6 +13,7 @@ import (
 	"wired/internal/app/components/library"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
+	"wired/internal/core/scrobble"
 	"wired/internal/core/theme"
 )
 
@@ -403,17 +404,39 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 	if message.isPaused {
 		model.footerModel.SetMode(footer.ModePaused)
 		model.PushNotification(fmt.Sprintf("paused %s", message.trackTitle))
-	} else {
-		model.footerModel.SetMode(footer.ModePlaying)
-		model.footerModel.SetTrackTitle(message.trackTitle)
 
-		// only notify play when the user triggered the action manually.
-		if !message.isNextTrack {
-			model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
-		}
+		return nil
 	}
 
-	return nil
+	model.footerModel.SetMode(footer.ModePlaying)
+	model.footerModel.SetTrackTitle(message.trackTitle)
+
+	// only pushes the notification of a play when the user triggered the action manually.
+	if !message.isNextTrack {
+		model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
+	}
+
+	return model.announceNowPlaying(message.filePath)
+}
+
+// announceNowPlaying sends the last.fm now-playing notification for a confirmed, non-paused play.
+func (model *UIModel) announceNowPlaying(filePath string) tea.Cmd {
+	if !model.scrobbleClient.IsAuthenticated() {
+		return nil
+	}
+
+	audioFile, isKnownTrack := model.library.File[filePath]
+	if !isKnownTrack || audioFile.Artist == "" || audioFile.Title == "" {
+		return nil
+	}
+
+	return nowPlayingCommand(model.orchestratorContext, model.scrobbleClient, scrobble.NowPlayingTrack{
+		Artist:      audioFile.Artist,
+		Title:       audioFile.Title,
+		Album:       audioFile.Album,
+		TrackNumber: audioFile.Track,
+		Duration:    audioFile.Length,
+	})
 }
 
 // handleTrackEndedMessage advances to the track after the finished one under the queue's play and repeat modes.
@@ -576,6 +599,15 @@ func (model *UIModel) handleLastfmAuthGetSessionResultMessage(message lastfmGetS
 	}
 
 	return lastfmStoreSessionCommand(model.vaultStore, message.sessionKey, message.username)
+}
+
+// handleNowPlayingResultMessage surfaces a now-playing notification when the last.fm API rejected with an invalid session key.
+func (model *UIModel) handleNowPlayingResultMessage(message nowPlayingResultMessage) tea.Cmd {
+	if errors.Is(message.err, scrobble.ErrInvalidSessionKey) {
+		model.PushNotification("last.fm rejected the session key, please authenticate again x_x")
+	}
+
+	return nil
 }
 
 // handleVaultProbeResultMessage reacts to the secret store probe settling.

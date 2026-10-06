@@ -142,3 +142,8 @@ type vaultWriteResultMessage struct {
 	operation string
 	err       error
 }
+
+// nowPlayingResultMessage is produced by nowPlayingCommand once the last.fm now-playing notification is answered.
+type nowPlayingResultMessage struct {
+	err error
+}

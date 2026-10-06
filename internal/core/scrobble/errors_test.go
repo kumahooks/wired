@@ -32,6 +32,14 @@ func TestApiErrorForAuthenticationFailed(t *testing.T) {
 	assert.Contains(t, err.Error(), "authentication failed")
 }
 
+func TestApiErrorForInvalidSessionKey(t *testing.T) {
+	t.Parallel()
+
+	err := apiErrorFor("UpdateNowPlaying", apiErrorInvalidSessionKey, "invalid session key")
+
+	assert.ErrorIs(t, err, ErrInvalidSessionKey)
+}
+
 func TestApiErrorForGenericCode(t *testing.T) {
 	t.Parallel()
 

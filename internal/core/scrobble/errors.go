@@ -9,9 +9,13 @@ import (
 // is the signal PollSession retries on.
 var ErrTokenNotAuthorized = errors.New("token not authorized")
 
+// ErrInvalidSessionKey is returned when the stored session key is empty or a write method rejects it.
+var ErrInvalidSessionKey = errors.New("invalid session key")
+
 // last.fm API error codes used for branching.
 const (
 	apiErrorAuthenticationFailed = 4
+	apiErrorInvalidSessionKey    = 9
 	apiErrorTokenNotAuthorized   = 14
 	apiErrorTokenExpired         = 15
 )
@@ -20,6 +24,10 @@ const (
 func apiErrorFor(funcName string, code int, message string) error {
 	if code == apiErrorTokenNotAuthorized {
 		return fmt.Errorf("[scrobble:%s] %w", funcName, ErrTokenNotAuthorized)
+	}
+
+	if code == apiErrorInvalidSessionKey {
+		return fmt.Errorf("[scrobble:%s] %w, reauthenticate: %s", funcName, ErrInvalidSessionKey, message)
 	}
 
 	if code == apiErrorTokenExpired {

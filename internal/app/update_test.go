@@ -26,6 +26,7 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
+	"wired/internal/core/scrobble"
 	"wired/internal/core/testutil"
 	"wired/internal/core/theme"
 	"wired/internal/core/vault"
@@ -2175,6 +2176,141 @@ func TestHandlePlaybackResultMessageRecordsPlayedTrackOnlyForManualPlays(t *test
 
 	path, _ = model.playlistModel.PlayingTrackPath()
 	assert.Equal(t, "/manual.flac", path, "an automatic advance must not re-record the played track")
+}
+
+func TestAnnounceNowPlayingCommand(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		authenticated bool
+		seedTrack     bool
+		tagArtist     string
+		tagTitle      string
+		wantCommand   bool
+	}{
+		{
+			name:          "an authenticated play of a tagged track announces",
+			authenticated: true,
+			seedTrack:     true,
+			tagArtist:     "artist",
+			tagTitle:      "title of /a.flac",
+			wantCommand:   true,
+		},
+		{
+			name:          "an unauthenticated play stays silent",
+			authenticated: false,
+			seedTrack:     true,
+			tagArtist:     "artist",
+			tagTitle:      "title of /a.flac",
+			wantCommand:   false,
+		},
+		{
+			name:          "a track missing an artist is skipped",
+			authenticated: true,
+			seedTrack:     true,
+			tagArtist:     "",
+			tagTitle:      "title of /a.flac",
+			wantCommand:   false,
+		},
+		{
+			name:          "a track missing a title is skipped",
+			authenticated: true,
+			seedTrack:     true,
+			tagArtist:     "artist",
+			tagTitle:      "",
+			wantCommand:   false,
+		},
+		{
+			name:          "an unknown track path is skipped",
+			authenticated: true,
+			seedTrack:     false,
+			wantCommand:   false,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			if test.authenticated {
+				model.scrobbleClient.SetSession("session123", "listener")
+			}
+
+			if test.seedTrack {
+				model.library.File["/a.flac"] = &audio.AudioFile{
+					Path:   "/a.flac",
+					Artist: test.tagArtist,
+					Title:  test.tagTitle,
+				}
+			}
+
+			command := model.announceNowPlaying("/a.flac")
+			if test.wantCommand {
+				assert.NotNil(t, command, "an authenticated tagged play must announce now playing")
+			} else {
+				assert.Nil(t, command, "the play must not announce now playing")
+			}
+		})
+	}
+}
+
+func TestHandlePlaybackResultMessageAnnouncesNowPlayingOnlyWhenPlaying(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.scrobbleClient.SetSession("session123", "listener")
+	seedLibraryTrack(model, "/a.flac")
+
+	command := model.handlePlaybackResultMessage(playbackResultMessage{trackTitle: "song", filePath: "/a.flac"})
+	assert.NotNil(t, command, "a confirmed play must announce now playing")
+
+	pausedCommand := model.handlePlaybackResultMessage(
+		playbackResultMessage{trackTitle: "song", filePath: "/a.flac", isPaused: true},
+	)
+	assert.Nil(t, pausedCommand, "a pause must not announce now playing")
+}
+
+func TestHandleNowPlayingResultMessage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name             string
+		err              error
+		wantNotification bool
+	}{
+		{
+			name:             "an invalid session key surfaces",
+			err:              scrobble.ErrInvalidSessionKey,
+			wantNotification: true,
+		},
+		{
+			name:             "an ordinary failure is dropped",
+			err:              errors.New("service unavailable"),
+			wantNotification: false,
+		},
+		{
+			name:             "a successful announcement is silent",
+			err:              nil,
+			wantNotification: false,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			model.handleNowPlayingResultMessage(nowPlayingResultMessage{err: test.err})
+
+			assert.Equal(t, test.wantNotification, model.notificationModel.HasActiveNotifications())
+			if test.wantNotification {
+				flattened := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+				assert.Contains(t, flattened, "last.fm rejected the session key")
+			}
+		})
+	}
 }
 
 func TestHandleTrackEndedMessage(t *testing.T) {

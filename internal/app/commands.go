@@ -287,6 +287,17 @@ func browserOpenCommand(url string) tea.Cmd {
 	}
 }
 
+// nowPlayingCommand runs the last.fm now-playing notification off the tea goroutine.
+func nowPlayingCommand(
+	orchestratorContext context.Context,
+	scrobbleClient *scrobble.Client,
+	track scrobble.NowPlayingTrack,
+) tea.Cmd {
+	return func() tea.Msg {
+		return nowPlayingResultMessage{err: scrobbleClient.UpdateNowPlaying(orchestratorContext, track)}
+	}
+}
+
 // lastfmStoreSessionCommand persists the last.fm session key and username, reporting the failed operation and its cause.
 func lastfmStoreSessionCommand(vaultStore *vault.Store, sessionKey string, username string) tea.Cmd {
 	return func() tea.Msg {

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 // getTokenResponse is the auth.gettoken JSON payload.
@@ -35,15 +36,7 @@ func (client *Client) signedGet(
 	method string,
 	params map[string]string,
 ) ([]byte, error) {
-	requestParams := map[string]string{
-		"method":  method,
-		"api_key": apiKey,
-		"format":  "json",
-	}
-	for name, value := range params {
-		requestParams[name] = value
-	}
-	requestParams["api_sig"] = sign(requestParams)
+	requestParams := client.signedParams(method, params)
 
 	requestURL, err := url.Parse(client.baseURL)
 	if err != nil {
@@ -62,15 +55,63 @@ func (client *Client) signedGet(
 	}
 	request.Header.Set("User-Agent", userAgent)
 
+	return client.doRequest("signedGet", request)
+}
+
+// signedPost performs a signed last.fm write API POST and returns the raw response body.
+func (client *Client) signedPost(
+	requestContext context.Context,
+	method string,
+	params map[string]string,
+) ([]byte, error) {
+	form := url.Values{}
+	for name, value := range client.signedParams(method, params) {
+		form.Set(name, value)
+	}
+
+	request, err := http.NewRequestWithContext(
+		requestContext,
+		http.MethodPost,
+		client.baseURL,
+		strings.NewReader(form.Encode()),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("[scrobble:signedPost] build request: %w", err)
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("User-Agent", userAgent)
+
+	return client.doRequest("signedPost", request)
+}
+
+// signedParams builds the signed parameter set of an API call.
+//
+// Reference: https://www.last.fm/api/desktopauth
+func (client *Client) signedParams(method string, params map[string]string) map[string]string {
+	requestParams := map[string]string{
+		"method":  method,
+		"api_key": apiKey,
+		"format":  "json",
+	}
+	for name, value := range params {
+		requestParams[name] = value
+	}
+	requestParams["api_sig"] = sign(requestParams)
+
+	return requestParams
+}
+
+// doRequest sends the given request and returns the raw response body, bounded by maxResponseBytes.
+func (client *Client) doRequest(funcName string, request *http.Request) ([]byte, error) {
 	response, err := client.httpClient.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("[scrobble:signedGet] do request: %w", err)
+		return nil, fmt.Errorf("[scrobble:%s] do request: %w", funcName, err)
 	}
 	defer response.Body.Close()
 
 	responseBody, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
 	if err != nil {
-		return nil, fmt.Errorf("[scrobble:signedGet] read response: %w", err)
+		return nil, fmt.Errorf("[scrobble:%s] read response: %w", funcName, err)
 	}
 
 	return responseBody, nil
