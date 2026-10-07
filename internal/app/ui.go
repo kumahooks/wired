@@ -55,8 +55,9 @@ type UIModel struct {
 
 	// last.fm scrobbling related.
 	scrobbleClient           *scrobble.Client   // a pointer to the orchestrator's owned last.fm scrobble client.
-	scrobbleClientAuthCancel context.CancelFunc // aborts the current authentication, if any.
+	scrobbleTracker          scrobble.Tracker   // times the playing track against the scrobble rules.
 	scrobbleAuthGeneration   uint64             // tags the in-flight last.fm auth, incremented each time one starts.
+	scrobbleClientAuthCancel context.CancelFunc // aborts the current authentication, if any.
 
 	// vaultStore is the orchestrator's owned secret store, persisting the last.fm session key.
 	vaultStore *vault.Store

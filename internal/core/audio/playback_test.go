@@ -110,6 +110,55 @@ func TestZeroValuePlayerIsSafe(t *testing.T) {
 	assert.NotPanics(t, player.Close, "Close on an uninitialized player must not panic")
 }
 
+// positionedDecoder is a decoder stub reporting a fixed position and never draining, so PlayedSeconds can be tested
+// without the audio callback moving or clearing it.
+type positionedDecoder struct {
+	position int
+}
+
+func (decoder *positionedDecoder) Stream(samples [][2]float64) (int, bool) { return len(samples), true }
+
+func (decoder *positionedDecoder) Err() error { return nil }
+
+func (decoder *positionedDecoder) Len() int { return 0 }
+
+func (decoder *positionedDecoder) Position() int { return decoder.position }
+
+func (decoder *positionedDecoder) Seek(int) error { return nil }
+
+func (decoder *positionedDecoder) Close() error { return nil }
+
+func TestPlayedSecondsFromDecoderPosition(t *testing.T) {
+	player := newPlayerForTest(t)
+	defer player.Close()
+
+	// 8820 samples at 22050 Hz is 0.4 seconds. A conversion through the 44100 Hz speaker rate would report 0.2 seconds.
+	decoder := &positionedDecoder{position: 8820}
+	player.source.pipeline.Store(&trackPipeline{
+		streamer:   decoder,
+		decoder:    decoder,
+		filePath:   "track.flac",
+		sampleRate: beep.SampleRate(22050),
+	})
+
+	played := player.PlayedSeconds()
+	assert.InDelta(
+		t,
+		0.4,
+		played,
+		0.0001,
+		"PlayedSeconds must convert through the decoder's own rate, not the speaker's",
+	)
+}
+
+func TestPlayedSecondsIsZeroWhenIdle(t *testing.T) {
+	player := newPlayerForTest(t)
+	defer player.Close()
+
+	assert.Zero(t, player.PlayedSeconds())
+	assert.Zero(t, (&Player{}).PlayedSeconds())
+}
+
 func TestStopDropsTrackAndKeepsPlayerAlive(t *testing.T) {
 	player := newPlayerForTest(t)
 	defer player.Close()

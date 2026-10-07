@@ -172,17 +172,20 @@ func notificationExpireCommand() tea.Cmd {
 	})
 }
 
-// playbackToggleCommand runs the player's play or pause call off the tea goroutine.
+// playbackToggleCommand runs the player's play or pause call off the tea goroutine. It samples how long the displaced
+// track played before the player swaps it out.
 func playbackToggleCommand(player *audio.Player, filePath string, trackTitle string, isNextTrack bool) tea.Cmd {
 	return func() tea.Msg {
+		displacedPlayedSeconds := player.PlayedSeconds()
 		isPaused, err := player.Play(filePath)
 
 		return playbackResultMessage{
-			trackTitle:  trackTitle,
-			filePath:    filePath,
-			err:         err,
-			isPaused:    isPaused,
-			isNextTrack: isNextTrack,
+			trackTitle:             trackTitle,
+			filePath:               filePath,
+			err:                    err,
+			isPaused:               isPaused,
+			isNextTrack:            isNextTrack,
+			displacedPlayedSeconds: displacedPlayedSeconds,
 		}
 	}
 }
@@ -295,6 +298,17 @@ func nowPlayingCommand(
 ) tea.Cmd {
 	return func() tea.Msg {
 		return nowPlayingResultMessage{err: scrobbleClient.UpdateNowPlaying(orchestratorContext, track)}
+	}
+}
+
+// scrobbleCommand runs the last.fm scrobble off the tea goroutine.
+func scrobbleCommand(
+	orchestratorContext context.Context,
+	scrobbleClient *scrobble.Client,
+	track scrobble.ScrobbleTrack,
+) tea.Cmd {
+	return func() tea.Msg {
+		return scrobbleResultMessage{err: scrobbleClient.Scrobble(orchestratorContext, track)}
 	}
 }
 

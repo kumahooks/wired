@@ -26,6 +26,12 @@ const sessionPollInterval = 2 * time.Second
 // sessionPollTimeout is the default duration PollSession waits for the user to authorize the token before giving up.
 const sessionPollTimeout = 2 * time.Minute
 
+// minScrobbleDuration is the shortest track last.fm accepts a scrobble for.
+const minScrobbleDuration = 30 * time.Second
+
+// scrobblePlayCap is the playtime past which a track is scrobbled regardless of its duration.
+const scrobblePlayCap = 1 * time.Minute
+
 // maxResponseBytes bounds how much of an API response is read.
 const maxResponseBytes = 1 << 20
 

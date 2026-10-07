@@ -78,13 +78,15 @@ type metatagParseResultMessage struct {
 // notificationExpireMessage is produced by notificationExpireCommand after a notification's lifetime ends.
 type notificationExpireMessage struct{}
 
-// playbackResultMessage is produced by playbackToggleCommand once the player answers a play or pause request.
+// playbackResultMessage is produced by playbackToggleCommand once the player answers a play or pause request. It carries
+// how many seconds of the displaced track were listened to before the swap.
 type playbackResultMessage struct {
-	trackTitle  string
-	filePath    string
-	err         error
-	isPaused    bool
-	isNextTrack bool
+	trackTitle             string
+	filePath               string
+	err                    error
+	isPaused               bool
+	isNextTrack            bool
+	displacedPlayedSeconds float64
 }
 
 // trackEndedMessage is produced by the playlist's track-end routine when the player reports a track that finished naturally.
@@ -145,5 +147,10 @@ type vaultWriteResultMessage struct {
 
 // nowPlayingResultMessage is produced by nowPlayingCommand once the last.fm now-playing notification is answered.
 type nowPlayingResultMessage struct {
+	err error
+}
+
+// scrobbleResultMessage is produced by scrobbleCommand once the last.fm scrobble is answered.
+type scrobbleResultMessage struct {
 	err error
 }

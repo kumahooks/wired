@@ -62,6 +62,8 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		commands = append(commands, model.handleLastfmAuthGetSessionResultMessage(message))
 	case nowPlayingResultMessage:
 		commands = append(commands, model.handleNowPlayingResultMessage(message))
+	case scrobbleResultMessage:
+		commands = append(commands, model.handleScrobbleResultMessage(message))
 
 	// Secret vault:
 	// the secret store probe settled.

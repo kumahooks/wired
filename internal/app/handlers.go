@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -328,13 +329,14 @@ func (model *UIModel) handlePopTrackAction() tea.Cmd {
 		return nil
 	}
 
+	var scrobbleCmd tea.Cmd
 	if wasPlaying && poppedAudioFile.Path == playingPath {
-		model.stopPlaybackOf(playingPath)
+		scrobbleCmd = model.stopPlaybackAndScrobble(playingPath)
 	}
 
 	model.PushNotification(fmt.Sprintf("popped %s", audio.TrackTitle(&poppedAudioFile)))
 
-	return nil
+	return scrobbleCmd
 }
 
 // handleClearPlaylistAction empties the playlist queue, stopping playback if it's currently active.
@@ -347,13 +349,14 @@ func (model *UIModel) handleClearPlaylistAction() tea.Cmd {
 		return nil
 	}
 
+	var scrobbleCmd tea.Cmd
 	if wasPlaying {
-		model.stopPlaybackOf(playingPath)
+		scrobbleCmd = model.stopPlaybackAndScrobble(playingPath)
 	}
 
 	model.PushNotification(fmt.Sprintf("cleared %d %s from the queue", removedCount, trackCountNoun(removedCount)))
 
-	return nil
+	return scrobbleCmd
 }
 
 // handlePlayOrPauseAction resolves the playlist's current track and hands the actual playback call to playbackToggleCommand.
@@ -416,7 +419,12 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 		model.PushNotification(fmt.Sprintf("playing %s", message.trackTitle))
 	}
 
-	return model.announceNowPlaying(message.filePath)
+	scrobbleCmd := model.scrobbleStartCommand(
+		message.filePath,
+		playedSecondsToDuration(message.displacedPlayedSeconds),
+	)
+
+	return tea.Batch(model.announceNowPlaying(message.filePath), scrobbleCmd)
 }
 
 // announceNowPlaying sends the last.fm now-playing notification for a confirmed, non-paused play.
@@ -439,6 +447,66 @@ func (model *UIModel) announceNowPlaying(filePath string) tea.Cmd {
 	})
 }
 
+// scrobbleStartCommand arms the tracker on a newly started play and returns the displaced play's scrobble command.
+func (model *UIModel) scrobbleStartCommand(filePath string, playedSeconds time.Duration) tea.Cmd {
+	if !model.scrobbleClient.IsAuthenticated() {
+		model.scrobbleTracker.Reset()
+		return nil
+	}
+
+	return model.scrobbleCommandFor(model.scrobbleTracker.Start(
+		filePath,
+		model.scrobbleTrackFor(filePath),
+		playedSeconds,
+		time.Now(),
+	))
+}
+
+// scrobbleStopCommand consumes the timed play on its listened time, for a track the user stopped before it ended.
+func (model *UIModel) scrobbleStopCommand(playedSeconds time.Duration) tea.Cmd {
+	if !model.scrobbleClient.IsAuthenticated() {
+		model.scrobbleTracker.Reset()
+		return nil
+	}
+
+	return model.scrobbleCommandFor(model.scrobbleTracker.Stop(playedSeconds))
+}
+
+// scrobbleEndCommand consumes the timed play on its own full duration, for a track that reached its natural end.
+func (model *UIModel) scrobbleEndCommand() tea.Cmd {
+	if !model.scrobbleClient.IsAuthenticated() {
+		model.scrobbleTracker.Reset()
+		return nil
+	}
+
+	return model.scrobbleCommandFor(model.scrobbleTracker.End())
+}
+
+// scrobbleCommandFor wraps a consumed play into its last.fm command, nil when the client decided nothing is to scrobble.
+func (model *UIModel) scrobbleCommandFor(track scrobble.ScrobbleTrack, shouldScrobble bool) tea.Cmd {
+	if !shouldScrobble {
+		return nil
+	}
+
+	return scrobbleCommand(model.orchestratorContext, model.scrobbleClient, track)
+}
+
+// scrobbleTrackFor maps a known, tagged library track to its scrobble payload.
+func (model *UIModel) scrobbleTrackFor(filePath string) scrobble.ScrobbleTrack {
+	audioFile, isKnownTrack := model.library.File[filePath]
+	if !isKnownTrack || audioFile.Artist == "" || audioFile.Title == "" {
+		return scrobble.ScrobbleTrack{}
+	}
+
+	return scrobble.ScrobbleTrack{
+		Artist:      audioFile.Artist,
+		Title:       audioFile.Title,
+		Album:       audioFile.Album,
+		TrackNumber: audioFile.Track,
+		Duration:    audioFile.Length,
+	}
+}
+
 // handleTrackEndedMessage advances to the track after the finished one under the queue's play and repeat modes.
 func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd {
 	playedPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
@@ -452,21 +520,26 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 		return nil
 	}
 
+	// as the track ended, it gets scrobbled automatically before deciding/playing the next one.
+	scrobbleCmd := model.scrobbleEndCommand()
+
 	nextTrack, hasTrack := model.playlistModel.AdvancePlayingTrack()
 	if !hasTrack {
 		model.footerModel.SetMode(footer.ModeIdle)
 		model.footerModel.SetTrackTitle("")
 
-		return nil
+		return scrobbleCmd
 	}
 
 	if playerError := model.player.Err(); playerError != nil {
 		model.PushNotification(fmt.Sprintf("playback is unavailable x_x: %v", playerError))
-
-		return nil
+		return scrobbleCmd
 	}
 
-	return playbackToggleCommand(model.player, nextTrack.Path, audio.TrackTitle(&nextTrack), true)
+	return tea.Batch(
+		scrobbleCmd,
+		playbackToggleCommand(model.player, nextTrack.Path, audio.TrackTitle(&nextTrack), true),
+	)
 }
 
 // handleVolumeUpAction increases the playback volume and reports it on the footer's volume item.
@@ -603,11 +676,21 @@ func (model *UIModel) handleLastfmAuthGetSessionResultMessage(message lastfmGetS
 
 // handleNowPlayingResultMessage surfaces a now-playing notification when the last.fm API rejected with an invalid session key.
 func (model *UIModel) handleNowPlayingResultMessage(message nowPlayingResultMessage) tea.Cmd {
-	if errors.Is(message.err, scrobble.ErrInvalidSessionKey) {
+	model.notifyInvalidLastfmSession(message.err)
+	return nil
+}
+
+// handleScrobbleResultMessage surfaces a scrobble notification when the last.fm API rejected with an invalid session key.
+func (model *UIModel) handleScrobbleResultMessage(message scrobbleResultMessage) tea.Cmd {
+	model.notifyInvalidLastfmSession(message.err)
+	return nil
+}
+
+// notifyInvalidLastfmSession asks the user to reauthenticate when a last.fm write was rejected with an invalid session key.
+func (model *UIModel) notifyInvalidLastfmSession(err error) {
+	if errors.Is(err, scrobble.ErrInvalidSessionKey) {
 		model.PushNotification("last.fm rejected the session key, please authenticate again x_x")
 	}
-
-	return nil
 }
 
 // handleVaultProbeResultMessage reacts to the secret store probe settling.
@@ -669,6 +752,7 @@ func (model *UIModel) handleLastfmAuthClearSessionAction() tea.Cmd {
 	}
 
 	model.scrobbleClient.ClearSession()
+	model.scrobbleTracker.Reset()
 	model.PushNotification("clear session~")
 
 	if !model.vaultStore.State().IsOperational() {

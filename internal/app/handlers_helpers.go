@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -181,16 +182,21 @@ func (model *UIModel) playbackToggleForResolvedTrack(trackPath string) tea.Cmd {
 	return playbackToggleCommand(model.player, trackPath, audio.TrackTitle(audioFile), false)
 }
 
-// stopPlaybackOf stops the player when it holds the given track and resets the footer to idle.
-func (model *UIModel) stopPlaybackOf(trackPath string) {
+// stopPlaybackAndScrobble stops the player when it holds the given track, scrobbling it on its listened time before the
+// player drops the track, and resets the footer to idle.
+func (model *UIModel) stopPlaybackAndScrobble(trackPath string) tea.Cmd {
 	if trackPath == "" {
-		return
+		return nil
 	}
+
+	scrobbleCmd := model.scrobbleStopCommand(playedSecondsToDuration(model.player.PlayedSeconds()))
 
 	model.player.Stop()
 	model.playlistModel.SetPlayingTrack("")
 	model.footerModel.SetMode(footer.ModeIdle)
 	model.footerModel.SetTrackTitle("")
+
+	return scrobbleCmd
 }
 
 // findCatalogAlbum returns the catalog's album entry with the given key, or nil.
@@ -226,4 +232,9 @@ func trackCountNoun(count int) string {
 	}
 
 	return "tracks"
+}
+
+// playedSecondsToDuration converts the listened seconds into a duration.
+func playedSecondsToDuration(playedSeconds float64) time.Duration {
+	return time.Duration(playedSeconds * float64(time.Second))
 }

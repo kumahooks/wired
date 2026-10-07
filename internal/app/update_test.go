@@ -2313,6 +2313,169 @@ func TestHandleNowPlayingResultMessage(t *testing.T) {
 	}
 }
 
+func TestHandleScrobbleResultMessage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name             string
+		err              error
+		wantNotification bool
+	}{
+		{
+			name:             "an invalid session key surfaces",
+			err:              scrobble.ErrInvalidSessionKey,
+			wantNotification: true,
+		},
+		{
+			name:             "an ordinary failure is dropped",
+			err:              errors.New("service unavailable"),
+			wantNotification: false,
+		},
+		{
+			name:             "a successful scrobble is silent",
+			err:              nil,
+			wantNotification: false,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			model.handleScrobbleResultMessage(scrobbleResultMessage{err: test.err})
+
+			assert.Equal(t, test.wantNotification, model.notificationModel.HasActiveNotifications())
+			if test.wantNotification {
+				flattened := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+				assert.Contains(t, flattened, "last.fm rejected the session key")
+			}
+		})
+	}
+}
+
+func TestScrobbleTrackForResolvesLibraryTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.library.File["/a.flac"] = &audio.AudioFile{
+		Path:   "/a.flac",
+		Artist: "fishmans",
+		Title:  "long season",
+		Album:  "98.12.28",
+		Track:  "3",
+		Length: 215,
+	}
+
+	track := model.scrobbleTrackFor("/a.flac")
+
+	assert.Equal(t, "fishmans", track.Artist)
+	assert.Equal(t, "long season", track.Title)
+	assert.Equal(t, "98.12.28", track.Album)
+	assert.Equal(t, "3", track.TrackNumber)
+	assert.Equal(t, 215, track.Duration)
+	assert.True(t, track.Timestamp.IsZero(), "the resolved payload carries no timestamp, the tracker stamps it")
+}
+
+func TestScrobbleTrackForRejectsUnknownOrUntagged(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		seed   bool
+		artist string
+		title  string
+	}{
+		{name: "an unknown path", seed: false},
+		{name: "a track without an artist", seed: true, title: "title"},
+		{name: "a track without a title", seed: true, artist: "artist"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			if test.seed {
+				model.library.File["/a.flac"] = &audio.AudioFile{
+					Path:   "/a.flac",
+					Artist: test.artist,
+					Title:  test.title,
+				}
+			}
+
+			assert.Equal(t, scrobble.ScrobbleTrack{}, model.scrobbleTrackFor("/a.flac"))
+		})
+	}
+}
+
+func TestScrobbleCommandForGatesOnShouldScrobble(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	assert.Nil(t, model.scrobbleCommandFor(scrobble.ScrobbleTrack{Artist: "a", Title: "t"}, false))
+	assert.NotNil(t, model.scrobbleCommandFor(scrobble.ScrobbleTrack{Artist: "a", Title: "t"}, true))
+}
+
+func TestHandlePlaybackResultMessageArmsTracker(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.scrobbleClient.SetSession("session123", "listener")
+	model.library.File["/a.flac"] = &audio.AudioFile{
+		Path: "/a.flac", Artist: "artist", Title: "title", Length: 200,
+	}
+
+	model.handlePlaybackResultMessage(playbackResultMessage{filePath: "/a.flac", trackTitle: "title"})
+
+	track, shouldScrobble := model.scrobbleTracker.Stop(100 * time.Second)
+	assert.True(t, shouldScrobble, "a confirmed play must arm the tracker")
+	assert.Equal(t, "artist", track.Artist)
+}
+
+func TestStopPlaybackAndScrobbleReturnsCommandAndResets(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.scrobbleClient.SetSession("session123", "listener")
+	model.library.File["/a.flac"] = &audio.AudioFile{
+		Path: "/a.flac", Artist: "artist", Title: "title", Length: 200,
+	}
+	model.scrobbleTracker.Start("/a.flac", model.scrobbleTrackFor("/a.flac"), 0, time.Now())
+	model.playlistModel.SetPlayingTrack("/a.flac")
+	model.footerModel.SetMode(footer.ModePlaying)
+
+	command := model.stopPlaybackAndScrobble("/a.flac")
+
+	assert.Nil(t, command, "a dead test player reports no listened time, so nothing scrobbles")
+
+	playingPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	assert.False(t, hasPlayingTrack, "stopping must clear the playing track")
+	assert.Empty(t, playingPath)
+}
+
+func TestHandleTrackEndedMessageScrobblesFinishedTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+	model.scrobbleClient.SetSession("session123", "listener")
+
+	seedLibraryTrack(model, "/a.flac")
+	model.library.File["/a.flac"].Length = 200
+	model.handlePlaylistEnqueueAction(trackTarget("/a.flac"), false)
+	model.playlistModel.SetPlayingTrack("/a.flac")
+	model.scrobbleTracker.Start("/a.flac", model.scrobbleTrackFor("/a.flac"), 0, time.Now())
+
+	command := model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
+
+	require.NotNil(t, command, "a finished track must produce a command")
+
+	_, shouldScrobble := model.scrobbleTracker.End()
+	assert.False(t, shouldScrobble, "the finished track's timer must clear")
+}
+
 func TestHandleTrackEndedMessage(t *testing.T) {
 	t.Parallel()
 

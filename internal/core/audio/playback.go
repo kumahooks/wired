@@ -168,6 +168,23 @@ func (player *Player) Close() {
 	})
 }
 
+// PlayedSeconds returns how many seconds of the current track have actually been listened to.
+func (player *Player) PlayedSeconds() float64 {
+	if player.source == nil {
+		return 0
+	}
+
+	speaker.Lock()
+	defer speaker.Unlock()
+
+	pipeline := player.source.pipeline.Load()
+	if pipeline == nil || pipeline.sampleRate <= 0 {
+		return 0
+	}
+
+	return pipeline.sampleRate.D(pipeline.decoder.Position()).Seconds()
+}
+
 // Stop drops the playing track and silences the speaker.
 func (player *Player) Stop() {
 	if player.terminatedChannel == nil {
@@ -302,7 +319,12 @@ func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 	default:
 	}
 
-	replaced := player.source.swap(&trackPipeline{streamer: volumedStream, decoder: decoder, filePath: filePath})
+	replaced := player.source.swap(&trackPipeline{
+		streamer:   volumedStream,
+		decoder:    decoder,
+		filePath:   filePath,
+		sampleRate: format.SampleRate,
+	})
 
 	player.ctrl.Paused = false
 	speaker.Unlock()

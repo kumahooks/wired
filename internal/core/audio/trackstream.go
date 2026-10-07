@@ -15,9 +15,10 @@ type trackStream struct {
 
 // trackPipeline bundles the playing track's decoder, the resampler over it, and its path.
 type trackPipeline struct {
-	decoder  beep.StreamSeekCloser // the raw decoder, closed when the track is replaced or ends.
-	streamer beep.Streamer         // the playing stream, decoder plus resample.
-	filePath string                // which track this pipeline plays.
+	decoder    beep.StreamSeekCloser // the raw decoder, closed when the track is replaced or ends.
+	streamer   beep.Streamer         // the playing stream, decoder plus resample.
+	filePath   string                // which track this pipeline plays.
+	sampleRate beep.SampleRate       // the decoder's own rate.
 }
 
 // newTrackStream builds an empty trackStream.
@@ -44,8 +45,8 @@ func (stream *trackStream) Stream(samples [][2]float64) (int, bool) {
 		return len(samples), true
 	}
 
-	n, ok := pipeline.streamer.Stream(samples)
-	if n < len(samples) || !ok {
+	totalWrittenFrames, hasMoreFrames := pipeline.streamer.Stream(samples)
+	if totalWrittenFrames < len(samples) || !hasMoreFrames {
 		if stream.pipeline.CompareAndSwap(pipeline, nil) {
 			select {
 			case stream.ended <- pipeline:
@@ -54,7 +55,7 @@ func (stream *trackStream) Stream(samples [][2]float64) (int, bool) {
 			}
 		}
 
-		clear(samples[n:])
+		clear(samples[totalWrittenFrames:])
 	}
 
 	return len(samples), true
