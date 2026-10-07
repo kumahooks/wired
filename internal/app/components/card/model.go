@@ -10,13 +10,15 @@ import (
 
 // Model holds the selectable list card's view state.
 type Model struct {
-	focused              bool                       // whether the card is the focused card on screen.
-	focusedRow           int                        // the highlighted row index.
-	alwaysRenderCursor   bool                       // whether the cursor's row highlight renders while the card is unfocused.
-	rows                 []Row                      // the card's inner content, in render order.
-	emptyText            string                     // the muted hint rendered inside the card when rows is empty.
+	focused            bool   // whether the card is the focused card on screen.
+	focusedRow         int    // the highlighted row index.
+	alwaysRenderCursor bool   // whether the cursor's row highlight renders while the card is unfocused.
+	rows               []Row  // the card's inner content, in render order.
+	emptyText          string // the muted hint rendered inside the card when rows is empty.
+
 	columnHeaders        []string                   // the header label per column, rendered above the rows.
 	columnWidthPercents  []int                      // the width of each column, as percents of the card's inner width.
+	columnConstraints    []ColumnConstraint         // the cap and overflow behavior of each column.
 	bottomTexts          []string                   // the texts embedded in the bottom border, in render order.
 	bottomTextsDirection BottomBorderTextsDirection // which corner the bottom border's texts fill from.
 	scrollOffset         int                        // the first row index rendered when the rows overflow the card's inner height.
@@ -70,6 +72,22 @@ func (model *Model) SetColumnWidths(percents []int) {
 	}
 
 	model.columnWidthPercents = append([]int(nil), percents...)
+}
+
+// SetColumnConstraints stores each column's cap and overflow behavior.
+func (model *Model) SetColumnConstraints(constraints []ColumnConstraint) {
+	for _, constraint := range constraints {
+		if constraint.MaxWidth < 0 {
+			panic(
+				fmt.Sprintf(
+					"[card:SetColumnConstraints] column max width must be non-negative, got %d",
+					constraint.MaxWidth,
+				),
+			)
+		}
+	}
+
+	model.columnConstraints = append([]ColumnConstraint(nil), constraints...)
 }
 
 // SetFocusedRow stores the highlighted row index.

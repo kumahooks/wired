@@ -44,13 +44,13 @@ const noShufflePosition = -1
 
 // queueColumns defines the queue card's columns, in render order.
 var queueColumns = []queueColumn{
-	{"#", 5},
-	{"title", 19},
-	{"album", 19},
-	{"artist", 19},
-	{"len", 6},
-	{"fmt", 6},
-	{"rate", 8},
-	{"bitrate", 9},
-	{"size", 9},
+	{header: "#", widthPercent: 5},
+	{header: "title", widthPercent: 19, absorbsOverflow: true},
+	{header: "album", widthPercent: 19, absorbsOverflow: true},
+	{header: "artist", widthPercent: 19},
+	{header: "len", widthPercent: 6, maxWidth: 7},
+	{header: "fmt", widthPercent: 6, maxWidth: 7},
+	{header: "rate", widthPercent: 8, maxWidth: 10},
+	{header: "bitrate", widthPercent: 9, maxWidth: 10},
+	{header: "size", widthPercent: 9, maxWidth: 11},
 }

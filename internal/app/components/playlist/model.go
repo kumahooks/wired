@@ -38,6 +38,7 @@ func New(defaultKeyMap keymap.KeyMap, player *audio.Player, publishTrackEnded fu
 	)
 	model.playlistCard.card.SetColumnHeaders(queueColumnHeaders())
 	model.playlistCard.card.SetColumnWidths(queueColumnWidthPercents())
+	model.playlistCard.card.SetColumnConstraints(queueColumnConstraints())
 	model.rebuildCard()
 
 	go listenTrackEnded(model.publishTrackEnded, player.TrackEnded())
@@ -240,6 +241,19 @@ func queueColumnWidthPercents() []int {
 	}
 
 	return percents
+}
+
+// queueColumnConstraints returns each queue card column's cap and overflow behavior, in render order.
+func queueColumnConstraints() []card.ColumnConstraint {
+	constraints := make([]card.ColumnConstraint, 0, len(queueColumns))
+	for _, queueColumn := range queueColumns {
+		constraints = append(constraints, card.ColumnConstraint{
+			MaxWidth:        queueColumn.maxWidth,
+			AbsorbsOverflow: queueColumn.absorbsOverflow,
+		})
+	}
+
+	return constraints
 }
 
 // listenTrackEnded publishes every naturally finished track's file path to the playlist's track-end subscriber.

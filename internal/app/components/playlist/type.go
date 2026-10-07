@@ -65,8 +65,11 @@ type Model struct {
 	style Style
 }
 
-// queueColumn defines one queue card column, with its header label and its width weight percent relative to the other columns.
+// queueColumn defines one queue card column, with its header label, its width weight percent relative to the other columns,
+// its maximum cell width, and whether it receives the width freed by the other columns' caps.
 type queueColumn struct {
-	header       string // the column's header label.
-	widthPercent int    // the column's width weight percent.
+	header          string // the column's header label.
+	widthPercent    int    // the column's width weight percent.
+	maxWidth        int    // the column's maximum cell width with 0 meaning unbounded.
+	absorbsOverflow bool   // whether the column receives width freed by the other columns' caps.
 }

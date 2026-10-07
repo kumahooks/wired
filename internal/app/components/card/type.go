@@ -12,6 +12,12 @@ type Row struct {
 	VisualStyle *lipgloss.Style // the row's own style, replacing the normal row style.
 }
 
+// ColumnConstraint bounds one column's cell width and marks whether the width freed by the other columns' caps flows into it.
+type ColumnConstraint struct {
+	MaxWidth        int  // the column's maximum cell width in display columns, 0 for unbounded.
+	AbsorbsOverflow bool // whether the column receives the width freed by other's columns caps.
+}
+
 // BottomBorderTextsDirection marks from which corner the bottom border's texts are rendered.
 type BottomBorderTextsDirection uint8
 

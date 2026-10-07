@@ -194,8 +194,9 @@ func (model *Model) renderColumnRow(row Row, columnWidths []int) string {
 	return strings.Join(body, columnCellGap)
 }
 
-// columnCellWidths resolves each column's width in display columns from relative weight percents, against the width
-// available to the row's body once the gaps between cells are taken out.
+// columnCellWidths resolves each column's width in display columns from relative weight percents, against the width available
+// to the row's body once the gaps between cells are taken out. Columns past their cap are clamped and the freed width flows
+// into the absorbing columns, in proportion to their percents.
 func (model *Model) columnCellWidths(availableWidth int) []int {
 	if len(model.columnWidthPercents) == 0 {
 		return nil
@@ -221,7 +222,60 @@ func (model *Model) columnCellWidths(availableWidth int) []int {
 		widths[len(widths)-1] += remainder
 	}
 
+	model.distributeColumnOverflow(widths)
+
 	return widths
+}
+
+// distributeColumnOverflow clamps every column above its cap and hands the freed width to the absorbing columns.
+func (model *Model) distributeColumnOverflow(widths []int) {
+	overflow := 0
+	for columnIndex := range widths {
+		if columnIndex >= len(model.columnConstraints) {
+			continue
+		}
+
+		maxWidth := model.columnConstraints[columnIndex].MaxWidth
+		if maxWidth > 0 && widths[columnIndex] > maxWidth {
+			overflow += widths[columnIndex] - maxWidth
+			widths[columnIndex] = maxWidth
+		}
+	}
+	if overflow == 0 {
+		return
+	}
+
+	absorbPercentTotal := 0
+	for columnIndex := range widths {
+		if model.columnAbsorbsOverflow(columnIndex) {
+			absorbPercentTotal += model.columnWidthPercents[columnIndex]
+		}
+	}
+	if absorbPercentTotal <= 0 {
+		return
+	}
+
+	overflowUsed := 0
+	lastAbsorber := -1
+	for columnIndex := range widths {
+		if !model.columnAbsorbsOverflow(columnIndex) {
+			continue
+		}
+
+		share := overflow * model.columnWidthPercents[columnIndex] / absorbPercentTotal
+		widths[columnIndex] += share
+		overflowUsed += share
+		lastAbsorber = columnIndex
+	}
+
+	if lastAbsorber >= 0 {
+		widths[lastAbsorber] += overflow - overflowUsed
+	}
+}
+
+// columnAbsorbsOverflow reports whether the column receives the width freed by the other columns' caps.
+func (model *Model) columnAbsorbsOverflow(columnIndex int) bool {
+	return columnIndex < len(model.columnConstraints) && model.columnConstraints[columnIndex].AbsorbsOverflow
 }
 
 // renderRowBody draws one row's text, with a single text line for plain rows, or the column cell line for column rows.

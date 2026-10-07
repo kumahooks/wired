@@ -59,3 +59,11 @@ func TestRenderTinyWindowShowsMessage(t *testing.T) {
 		rendered,
 	)
 }
+
+func TestRenderWideWindowCapsMetadataColumns(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	testutil.AssertSnapshot(t, "render_wide_window", model.Render(160, 24))
+}

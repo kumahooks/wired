@@ -367,6 +367,37 @@ func TestSetColumnNilHeadersRenderLikePlainRow(t *testing.T) {
 	assert.Contains(t, lines[1], "abc", "render output:\n%s", rendered)
 }
 
+func TestSetColumnConstraintsCallerSliceMutationIsNotVisible(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	constraints := []ColumnConstraint{{MaxWidth: 6, AbsorbsOverflow: true}, {MaxWidth: 9}}
+	model.SetColumnConstraints(constraints)
+	model.SetColumnWidths([]int{50, 50})
+	model.SetRows([]Row{{Columns: []string{"1", "2"}}})
+
+	renderedBeforeMutation := testutil.StripANSI(model.Render(60, 5))
+
+	constraints[0] = ColumnConstraint{}
+
+	assert.Equal(
+		t,
+		renderedBeforeMutation,
+		testutil.StripANSI(model.Render(60, 5)),
+		"the model must copy the constraint table at the boundary",
+	)
+}
+
+func TestSetColumnConstraintsNegativeMaxWidthPanics(t *testing.T) {
+	t.Parallel()
+
+	assert.PanicsWithValue(
+		t,
+		"[card:SetColumnConstraints] column max width must be non-negative, got -1",
+		func() { New().SetColumnConstraints([]ColumnConstraint{{MaxWidth: 4}, {MaxWidth: -1}}) },
+	)
+}
+
 func TestSetRowsVisualStyleCallerMutationIsNotVisible(t *testing.T) {
 	t.Parallel()
 

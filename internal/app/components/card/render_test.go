@@ -821,3 +821,64 @@ func TestRenderColumnRowMoreCellsThanColumnsDropsTail(t *testing.T) {
 		rendered,
 	)
 }
+
+func TestColumnCellWidthsCapsClampAndDistributeOverflow(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetColumnWidths([]int{5, 19, 19, 19, 6, 6, 8, 9, 9})
+	model.SetColumnConstraints([]ColumnConstraint{
+		{MaxWidth: 0},
+		{AbsorbsOverflow: true},
+		{AbsorbsOverflow: true},
+		{MaxWidth: 0},
+		{MaxWidth: 6},
+		{MaxWidth: 6},
+		{MaxWidth: 9},
+		{MaxWidth: 9},
+		{MaxWidth: 10},
+	})
+
+	assert.Equal(t, []int{14, 88, 89, 53, 6, 6, 9, 9, 10}, model.columnCellWidths(300))
+}
+
+func TestColumnCellWidthsBelowCapsKeepsPercentMath(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetColumnWidths([]int{5, 19, 19, 19, 6, 6, 8, 9, 9})
+	model.SetColumnConstraints([]ColumnConstraint{
+		{MaxWidth: 0},
+		{AbsorbsOverflow: true},
+		{AbsorbsOverflow: true},
+		{MaxWidth: 0},
+		{MaxWidth: 6},
+		{MaxWidth: 6},
+		{MaxWidth: 9},
+		{MaxWidth: 9},
+		{MaxWidth: 10},
+	})
+
+	uncappedModel := New()
+	uncappedModel.SetColumnWidths([]int{5, 19, 19, 19, 6, 6, 8, 9, 9})
+
+	// width 80 leaves 64 cells, everything lands under its cap.
+	for _, availableWidth := range []int{40, 50, 64, 72} {
+		assert.Equal(
+			t,
+			uncappedModel.columnCellWidths(availableWidth),
+			model.columnCellWidths(availableWidth),
+			"availableWidth=%d, caps must not engage below their limit", availableWidth,
+		)
+	}
+}
+
+func TestColumnCellWidthsWithoutAbsorbersLeavesFreedWidthUnused(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetColumnWidths([]int{50, 50})
+	model.SetColumnConstraints([]ColumnConstraint{{MaxWidth: 4}, {MaxWidth: 4}})
+
+	assert.Equal(t, []int{4, 4}, model.columnCellWidths(60))
+}
