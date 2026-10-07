@@ -23,7 +23,10 @@ Completely unorganized and without a deep thought behind.
 - [ ] Playback: formats without a pure-Go decoder (m4a, aac, opus, wma, alac, ape, etc.) are rejected with a notification. Long term, bind libmpv for full codec coverage and an established playback engine.
 - [ ] Playback: gapless queue transitions (preloaded next track streamed in the same audio buffer).
 - [ ] Playback: spectrum/waveform visualizer from a tap streamer in the beep chain, or from libmpv once bound.
-- [ ] Last.fm scrobbling.
+- [X] Last.fm scrobbling.
+	- [X] Auth
+	- [X] Now Playing
+	- [X] Scrobble
 - [ ] Radio integration.
 - [ ] Metatag editing
 	- [ ] Introduce edition in CGO bindings for wiretag.
@@ -34,8 +37,8 @@ Completely unorganized and without a deep thought behind.
 	- [ ] Maybe it's better to have a dedicated logger service as a core to be used in many different places?
 - [ ] Once views are done and a PoC of the application is finished, it's important to revisit the UI/UX.
 - [X] Notifications should push older notifications as new ones are pushed.
-- [ ] Add trailing lines to the currently played track in the footer. Fix the rendering of the footer to never be pushed right in case width is not enough.
-- [ ] Playlist: "length" and "format" header columns should be smaller AND change dynamically depending on window size.
+- [X] Add trailing lines to the currently played track in the footer. Fix the rendering of the footer to never be pushed right in case width is not enough.
+- [X] Playlist: "length" and "format" header columns should be smaller AND change dynamically depending on window size.
 
 ? - Maybe this is a bad idea. Needs more thought.
 

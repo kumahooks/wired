@@ -4,15 +4,14 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
-// Render draws the footer bar.
+// Render draws the footer bar. The mode, volume, and app name items keep their cells pinned to the corners, and the track
+// title takes the width left between them inside the padded content area.
 func (model *Model) Render(windowWidth int) string {
 	modeText := model.renderMode()
 	modeTextLength := lipgloss.Width(modeText)
-
-	trackText := model.renderTrack()
-	trackTextLength := lipgloss.Width(trackText)
 
 	separatorText := model.renderLeftSeparator()
 	separatorTextLength := lipgloss.Width(separatorText)
@@ -26,11 +25,13 @@ func (model *Model) Render(windowWidth int) string {
 	appNameText := model.renderAppName()
 	appNameTextLength := lipgloss.Width(appNameText)
 
-	fillerLength := max(
-		windowWidth-2*horizontalPadding-modeTextLength-separatorTextLength-trackTextLength-volumeTextLength-rightSeparatorTextLength-appNameTextLength,
-		0,
-	)
-	fillerText := strings.Repeat(" ", fillerLength)
+	fixedLength := modeTextLength + separatorTextLength + volumeTextLength + rightSeparatorTextLength + appNameTextLength
+	trackWidth := max(windowWidth-2*horizontalPadding-fixedLength, 0)
+
+	trackText := ansi.Truncate(model.renderTrack(), trackWidth, "...")
+	trackTextLength := lipgloss.Width(trackText)
+
+	fillerText := strings.Repeat(" ", max(trackWidth-trackTextLength, 0))
 
 	content := lipgloss.JoinHorizontal(
 		lipgloss.Left,
