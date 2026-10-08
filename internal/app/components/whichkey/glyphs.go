@@ -9,6 +9,10 @@ func actionGlyph(element action.Action) (string, bool) {
 	switch element := element.(type) {
 	case action.ReloadConfigAction:
 		return "󰑓", true
+	case action.OpenLibraryStatsAction:
+		return "󱖫", true
+	case action.OpenLastfmAction:
+		return "󰒿", true
 	case action.EnqueueAction:
 		if element.ClearBefore {
 			return "󰝛", true

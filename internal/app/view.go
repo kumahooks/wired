@@ -38,10 +38,6 @@ func (model *UIModel) baseView() string {
 		return model.joinWithFooter(
 			model.playlistModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()),
 		)
-	case uiLibraryStats:
-		return model.libraryStatsModel.Render(model.windowWidth, model.windowHeight)
-	case uiLastfm:
-		return model.lastfmModel.Render(model.windowWidth, model.windowHeight)
 	default:
 		return ""
 	}

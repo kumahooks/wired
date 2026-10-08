@@ -86,10 +86,11 @@ func TestDefaults(t *testing.T) {
 	assertKeybinds("volume_down", defaults.Keybinds.VolumeDown)
 	assertKeybinds("view_library", defaults.Keybinds.ViewLibrary)
 	assertKeybinds("view_playlist", defaults.Keybinds.ViewPlaylist)
-	assertKeybinds("view_library_stats", defaults.Keybinds.ViewLibraryStats)
 
 	assertKeybinds("open_actions", defaults.Keybinds.OpenActions)
 	assertKeybinds("actions.reload_config", defaults.Keybinds.Actions.ReloadConfig)
+	assertKeybinds("actions.library_stats", defaults.Keybinds.Actions.LibraryStats)
+	assertKeybinds("actions.lastfm", defaults.Keybinds.Actions.Lastfm)
 	assertKeybinds("actions.toggle_mute", defaults.Keybinds.Actions.ToggleMute)
 }
 

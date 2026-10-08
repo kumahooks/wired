@@ -170,13 +170,22 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "keybinds.view_playlist must have at least one binding",
 		},
 		{
-			name: "empty view_library_stats fails",
+			name: "empty actions.library_stats fails",
 			config: func() Config {
 				config := Defaults()
-				config.Keybinds.ViewLibraryStats = []string{}
+				config.Keybinds.Actions.LibraryStats = []string{}
 				return config
 			}(),
-			wantError: "keybinds.view_library_stats must have at least one binding",
+			wantError: "keybinds.actions.library_stats must have at least one binding",
+		},
+		{
+			name: "empty actions.lastfm fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.Actions.Lastfm = []string{}
+				return config
+			}(),
+			wantError: "keybinds.actions.lastfm must have at least one binding",
 		},
 		{
 			name: "empty surface color fails",

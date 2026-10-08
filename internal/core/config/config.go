@@ -39,6 +39,8 @@ type ThemeConfig struct {
 
 type ActionsMapping struct {
 	ReloadConfig    []string `toml:"reload_config"`
+	LibraryStats    []string `toml:"library_stats"`
+	Lastfm          []string `toml:"lastfm"`
 	Enqueue         []string `toml:"enqueue"`
 	EnqueueAndClear []string `toml:"enqueue_and_clear"`
 	PopTrack        []string `toml:"pop_track"`
@@ -67,10 +69,8 @@ type KeybindMapping struct {
 	VolumeUp   []string `toml:"volume_up"`
 	VolumeDown []string `toml:"volume_down"`
 
-	ViewLibrary      []string `toml:"view_library"`
-	ViewPlaylist     []string `toml:"view_playlist"`
-	ViewLibraryStats []string `toml:"view_library_stats"`
-	ViewLastfm       []string `toml:"view_lastfm"`
+	ViewLibrary  []string `toml:"view_library"`
+	ViewPlaylist []string `toml:"view_playlist"`
 
 	OpenActions []string       `toml:"open_actions"`
 	Actions     ActionsMapping `toml:"actions"`
@@ -176,6 +176,8 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.volume_down", config.Keybinds.VolumeDown)
 
 	nonEmptyArray("keybinds.actions.reload_config", config.Keybinds.Actions.ReloadConfig)
+	nonEmptyArray("keybinds.actions.library_stats", config.Keybinds.Actions.LibraryStats)
+	nonEmptyArray("keybinds.actions.lastfm", config.Keybinds.Actions.Lastfm)
 	nonEmptyArray("keybinds.actions.enqueue", config.Keybinds.Actions.Enqueue)
 	nonEmptyArray("keybinds.actions.enqueue_and_clear", config.Keybinds.Actions.EnqueueAndClear)
 	nonEmptyArray("keybinds.actions.pop_track", config.Keybinds.Actions.PopTrack)
@@ -186,8 +188,6 @@ func (config *Config) validateConfigValues() error {
 
 	nonEmptyArray("keybinds.view_library", config.Keybinds.ViewLibrary)
 	nonEmptyArray("keybinds.view_playlist", config.Keybinds.ViewPlaylist)
-	nonEmptyArray("keybinds.view_library_stats", config.Keybinds.ViewLibraryStats)
-	nonEmptyArray("keybinds.view_lastfm", config.Keybinds.ViewLastfm)
 
 	nonEmptyArray("keybinds.open_actions", config.Keybinds.OpenActions)
 

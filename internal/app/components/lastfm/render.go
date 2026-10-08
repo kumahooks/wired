@@ -8,17 +8,30 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Render draws the last.fm view centered in the terminal.
+// Render draws the last.fm overlay card.
 func (model *Model) Render(windowWidth int, windowHeight int) string {
-	content := lipgloss.JoinVertical(
-		lipgloss.Center,
-		model.renderHeader(),
-		model.renderGrid(windowWidth, windowHeight),
-		model.renderAuthStatusLines(max(windowWidth, 0)),
-	)
+	windowWidth = max(windowWidth, 0)
+	windowHeight = max(windowHeight, 0)
 
-	placed := lipgloss.Place(windowWidth, windowHeight, lipgloss.Center, lipgloss.Center, content)
-	return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(placed)
+	naturalWidth := max(authCardWidth, lipgloss.Width(model.renderHeader()))
+	contentWidth := min(naturalWidth, max(windowWidth-frameOverhead, 0))
+	contentHeight := max(windowHeight-frameVerticalOverhead, 0)
+
+	header := lipgloss.NewStyle().MaxWidth(contentWidth).Render(model.renderHeader())
+
+	gridHeight := contentHeight - headerHeight
+	rows := []string{header, model.renderGrid(contentWidth, gridHeight)}
+	if contentHeight >= headerHeight+compactGridBodyHeight+authStatusHeight {
+		gridHeight -= authStatusHeight
+
+		rows[1] = model.renderGrid(contentWidth, gridHeight)
+		rows = append(rows, model.renderAuthStatusLines(contentWidth))
+	}
+
+	content := lipgloss.JoinVertical(lipgloss.Center, rows...)
+
+	card := model.style.frame.Width(contentWidth + frameOverhead).Render(content)
+	return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(card)
 }
 
 // renderHeader draws the screen title, separator, and subtitle.
@@ -31,7 +44,7 @@ func (model *Model) renderHeader() string {
 }
 
 func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
-	if windowWidth < compactGridWidth || windowHeight < compactGridHeight {
+	if windowWidth < compactGridBodyWidth || windowHeight < compactGridBodyHeight {
 		wrappedMessage := ansi.Wordwrap(smallWindowText, max(windowWidth, 0), " ")
 		return model.style.muted.Width(max(windowWidth, 0)).Align(lipgloss.Center).Render(wrappedMessage)
 	}

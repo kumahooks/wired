@@ -35,6 +35,11 @@ func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 	model.keyMap = resolvedKeyMap
 }
 
+// Open resets the overlay's cursor position.
+func (model *Model) Open() {
+	model.cursorPosition = 0
+}
+
 // StartSpinnerTick arms the spinner's frame chain while an authentication is happening.
 func (model *Model) StartSpinnerTick() tea.Cmd {
 	return model.spinner.Tick
@@ -52,6 +57,7 @@ func (model *Model) UpdateSpinner(message spinner.TickMsg) tea.Cmd {
 	return command
 }
 
+// HandleMessage handles keyboard navigation and selection for the button row.
 func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	keyPress, ok := message.(tea.KeyPressMsg)
 	if !ok {

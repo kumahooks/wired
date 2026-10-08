@@ -1,6 +1,7 @@
 package lastfm
 
 import (
+	"strings"
 	"testing"
 
 	"charm.land/lipgloss/v2"
@@ -65,11 +66,15 @@ func TestRenderBoundaryHeightSwitchesTier(t *testing.T) {
 
 	model := New(testutil.DefaultKeyMap(t), scrobble.New())
 
-	// at exactly compactGridHeight the grid fits, one row shorter it degrades to the message.
+	// at exactly compactGridHeight the full card fits, one row shorter the auth status block drops (grid still fits).
 	withGrid := testutil.StripANSI(model.Render(80, compactGridHeight))
 	assert.Contains(t, withGrid, usernameLabel, "render output:\n%s", withGrid)
 
-	degenerate := testutil.StripANSI(model.Render(80, compactGridHeight-1))
+	statusDropped := testutil.StripANSI(model.Render(80, compactGridHeight-1))
+	assert.Contains(t, statusDropped, usernameLabel, "render output:\n%s", statusDropped)
+
+	// at minimumGridHeight the grid fits, one row shorter it degrades to the message.
+	degenerate := testutil.StripANSI(model.Render(80, minimumGridHeight-1))
 	assert.Contains(t, degenerate, "the window is too small", "render output:\n%s", degenerate)
 }
 
@@ -185,6 +190,17 @@ func TestRenderFitsWindow(t *testing.T) {
 			t,
 			lipgloss.Height(rendered) <= windowSize.height && lipgloss.Width(rendered) <= windowSize.width,
 			"render at %dx%d overflows the window:\n%s",
+			windowSize.width,
+			windowSize.height,
+			testutil.StripANSI(rendered),
+		)
+
+		lines := strings.Split(testutil.StripANSI(rendered), "\n")
+		lastLine := lines[len(lines)-1]
+		assert.True(
+			t,
+			strings.HasPrefix(lastLine, "╰") && strings.HasSuffix(lastLine, "╯"),
+			"render at %dx%d clipped the card's bottom border:\n%s",
 			windowSize.width,
 			windowSize.height,
 			testutil.StripANSI(rendered),

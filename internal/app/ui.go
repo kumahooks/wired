@@ -33,6 +33,9 @@ type UIModel struct {
 	// state decides what state the view is, essentially separating between initialization and idle.
 	state uiState
 
+	// openOverlay is the modal view overlay currently shown over the active state, if any.
+	openOverlay uiOverlay
+
 	// keymaps are the shortcuts (default or user's) for the application's actions.
 	keyMap keymap.KeyMap
 
@@ -161,6 +164,8 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 		bindings = append(
 			bindings,
 			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
+			action.Binding{Keys: model.keyMap.Actions.LibraryStats, Action: action.OpenLibraryStatsAction{}},
+			action.Binding{Keys: model.keyMap.Actions.Lastfm, Action: action.OpenLastfmAction{}},
 			action.Binding{Keys: model.keyMap.Actions.Enqueue, Action: action.EnqueueAction{ClearBefore: false}},
 			action.Binding{Keys: model.keyMap.Actions.EnqueueAndClear, Action: action.EnqueueAction{ClearBefore: true}},
 			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
@@ -169,16 +174,13 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 		bindings = append(
 			bindings,
 			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
+			action.Binding{Keys: model.keyMap.Actions.LibraryStats, Action: action.OpenLibraryStatsAction{}},
+			action.Binding{Keys: model.keyMap.Actions.Lastfm, Action: action.OpenLastfmAction{}},
 			action.Binding{Keys: model.keyMap.Actions.PopTrack, Action: action.PopTrackAction{}},
 			action.Binding{Keys: model.keyMap.Actions.RepeatMode, Action: action.ToggleRepeatModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.PlayMode, Action: action.TogglePlayModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ClearPlaylist, Action: action.ClearPlaylistAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
-		)
-	case uiLibraryStats:
-		bindings = append(
-			bindings,
-			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
 		)
 	}
 

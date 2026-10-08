@@ -10,8 +10,15 @@ const (
 	uiInitializing
 	uiLibrary
 	uiPlaylist
-	uiLibraryStats
-	uiLastfm
+)
+
+// uiOverlay is the modal view overlay drawn on top of the active state, if any.
+type uiOverlay uint8
+
+const (
+	overlayNone uiOverlay = iota
+	overlayLibraryStats
+	overlayLastfm
 )
 
 // Constants for the UI dimensions.
@@ -25,3 +32,6 @@ const volumeStepPercent = 5
 
 // discoveryProgressTickInterval is how often the UI ticks the discovery progress reporter while a discovery is running.
 const discoveryProgressTickInterval = 100 * time.Millisecond
+
+// fogOpaqueFactor is how far the base view's cell colors fade toward the surface color while an overlay is open.
+const fogOpaqueFactor = 0.85

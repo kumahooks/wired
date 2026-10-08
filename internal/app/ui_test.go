@@ -105,8 +105,8 @@ func TestNewTestUIAppliesWindowSize(t *testing.T) {
 func TestBindingsForState(t *testing.T) {
 	t.Parallel()
 
-	// View switching is a global keybind (1/2/3), not a whichkey action, so the
-	// whichkey bindings only ever carry reload config for the view states.
+	// View switching is a global keybind (1/2), not a whichkey action, so the whichkey bindings carry the view actions
+	// plus reload config for the view states.
 	tests := []struct {
 		name             string
 		state            uiState
@@ -130,11 +130,6 @@ func TestBindingsForState(t *testing.T) {
 		{
 			name:             "playlist has reload config",
 			state:            uiPlaylist,
-			wantReloadConfig: true,
-		},
-		{
-			name:             "library stats has reload config",
-			state:            uiLibraryStats,
 			wantReloadConfig: true,
 		},
 	}
@@ -186,15 +181,15 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
-	model.setState(uiLibraryStats)
+	model.setState(uiLibrary)
 
-	// The whichkey card in a view state carries only the reload config binding.
+	// The whichkey card in a view state carries the library view actions.
 	model.Update(tea.KeyPressMsg{Code: ' '})
 	require.True(t, model.whichkeyModel.IsVisible(), "open actions press must show the card")
 
-	// 'p' is not a whichkey binding anymore, view switching went to the 1/2/3 quick-jumps.
-	updatedModel, _ := model.Update(tea.KeyPressMsg{Code: 'p'})
+	// 'z' is not a whichkey binding, so it must neither change state nor dispatch.
+	updatedModel, _ := model.Update(tea.KeyPressMsg{Code: 'z'})
 	model = updatedModel.(*UIModel)
-	assert.Equal(t, uiLibraryStats, model.state, "an unmapped whichkey key must not change state")
+	assert.Equal(t, uiLibrary, model.state, "an unmapped whichkey key must not change state")
 	assert.False(t, model.whichkeyModel.IsVisible(), "an unmapped whichkey key must close the card")
 }

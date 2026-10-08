@@ -125,6 +125,51 @@ func TestViewContentInitializingHasNoFooter(t *testing.T) {
 	assert.NotContains(t, rendered, "wire_d ", "initializing view should not render the footer:\n%s", rendered)
 }
 
+func TestViewContentOverlayFogsBase(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+
+	// An open overlay fogs the base.
+	withoutOverlay := model.viewContent()
+	assert.NotContains(t, withoutOverlay, "\x1b[2m", "plain view must not be fogged")
+
+	model.openOverlay = overlayLibraryStats
+	withOverlay := model.viewContent()
+
+	assert.Contains(t, withOverlay, "\x1b[2m", "an open overlay must faint the base view")
+	assert.NotEqual(t, withoutOverlay, withOverlay, "an open overlay must recede the base view's colors")
+	assert.Contains(t, withOverlay, "library stats", "the overlay card must render on top")
+}
+
+func TestViewContentOverlayComposition(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	updatedModel, _ := model.Update(tea.WindowSizeMsg{Width: 79, Height: 40})
+	model = updatedModel.(*UIModel)
+	model.footerModel.SetAppName(model.config.Title)
+	model.setState(uiLibrary)
+	model.openOverlay = overlayLibraryStats
+
+	testutil.AssertSnapshot(t, "view_composition_library_stats_overlay", model.viewContent())
+}
+
+func TestViewContentLastfmOverlayComposition(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	updatedModel, _ := model.Update(tea.WindowSizeMsg{Width: 79, Height: 40})
+	model = updatedModel.(*UIModel)
+	model.footerModel.SetAppName(model.config.Title)
+	model.setState(uiLibrary)
+	model.lastfmModel.Open()
+	model.openOverlay = overlayLastfm
+
+	testutil.AssertSnapshot(t, "view_composition_lastfm_overlay", model.viewContent())
+}
+
 func TestView(t *testing.T) {
 	t.Parallel()
 

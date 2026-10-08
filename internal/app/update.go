@@ -140,6 +140,20 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(model.dialogModel.HandleMessage(message))
 	}
 
+	// The librarystats and last.fm overlays are modal too, consuming every key while open.
+	if model.openOverlay != overlayNone {
+		if key.Matches(message, model.keyMap.GoBack) {
+			model.openOverlay = overlayNone
+			return nil
+		}
+
+		if model.openOverlay == overlayLibraryStats {
+			return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
+		}
+
+		return model.handleComponentAction(model.lastfmModel.HandleMessage(message))
+	}
+
 	// The init screen is "unskippable": user must click the "proceed" button to close it.
 	if model.state == uiInitializing {
 		return model.handleComponentAction(model.initializationModel.HandleMessage(message))
@@ -156,12 +170,6 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	}
 	if key.Matches(message, model.keyMap.ViewPlaylist) {
 		return model.handleComponentAction(action.OpenPlaylistAction{})
-	}
-	if key.Matches(message, model.keyMap.ViewLibraryStats) {
-		return model.handleComponentAction(action.OpenLibraryStatsAction{})
-	}
-	if key.Matches(message, model.keyMap.ViewLastfm) {
-		return model.handleComponentAction(action.OpenLastfmAction{})
 	}
 
 	// Volume keys work wherever the footer renders.
@@ -180,12 +188,6 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	}
 	if model.state == uiPlaylist {
 		return model.handleComponentAction(model.playlistModel.HandleMessage(message))
-	}
-	if model.state == uiLibraryStats {
-		return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
-	}
-	if model.state == uiLastfm {
-		return model.handleComponentAction(model.lastfmModel.HandleMessage(message))
 	}
 
 	return nil
@@ -252,10 +254,12 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		model.setState(uiPlaylist)
 		return nil
 	case action.OpenLibraryStatsAction:
-		model.setState(uiLibraryStats)
+		model.openOverlay = overlayLibraryStats
+		model.libraryStatsModel.Open()
 		return nil
 	case action.OpenLastfmAction:
-		model.setState(uiLastfm)
+		model.openOverlay = overlayLastfm
+		model.lastfmModel.Open()
 		return nil
 
 	// Playlist enqueue and pop actions.

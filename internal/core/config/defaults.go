@@ -44,14 +44,14 @@ func Defaults() Config {
 			VolumeUp:   []string{"+"},
 			VolumeDown: []string{"-"},
 
-			ViewLibrary:      []string{"1"},
-			ViewPlaylist:     []string{"2"},
-			ViewLibraryStats: []string{"3"},
-			ViewLastfm:       []string{"4"},
+			ViewLibrary:  []string{"1"},
+			ViewPlaylist: []string{"2"},
 
 			OpenActions: []string{"space"},
 			Actions: ActionsMapping{
 				ReloadConfig:    []string{"R"},
+				LibraryStats:    []string{"s"},
+				Lastfm:          []string{"l"},
 				Enqueue:         []string{"p"},
 				EnqueueAndClear: []string{"P"},
 				PopTrack:        []string{"x"},

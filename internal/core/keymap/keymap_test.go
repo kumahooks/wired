@@ -190,12 +190,20 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 			wantError: "[keymap:New] view_playlist must have at least one binding",
 		},
 		{
-			name: "empty view_library_stats fails",
+			name: "empty actions.library_stats fails",
 			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
-				bindings.ViewLibraryStats = []string{}
+				bindings.Actions.LibraryStats = []string{}
 				return bindings
 			},
-			wantError: "[keymap:New] view_library_stats must have at least one binding",
+			wantError: "[keymap:New] library_stats must have at least one binding",
+		},
+		{
+			name: "empty actions.lastfm fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.Actions.Lastfm = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] lastfm must have at least one binding",
 		},
 		{
 			name: "empty actions.reload_config fails",

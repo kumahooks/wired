@@ -71,6 +71,17 @@ func TestSetLibraryPaths(t *testing.T) {
 	assert.Equal(t, paths, model.libraryPaths)
 }
 
+func TestOpenResetsButtonCursor(t *testing.T) {
+	t.Parallel()
+
+	model := New(defaultKeyMap(t), audio.NewLibrary())
+	model.cursorPosition = 1
+
+	model.Open()
+
+	assert.Zero(t, model.cursorPosition, "Open must place the button cursor at the first button")
+}
+
 func TestComputeStats(t *testing.T) {
 	t.Parallel()
 

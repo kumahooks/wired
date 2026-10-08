@@ -37,6 +37,11 @@ func (model *Model) SetLibraryPaths(libraryPaths []string) {
 	model.libraryPaths = libraryPaths
 }
 
+// Open resets the overlay's cursor position.
+func (model *Model) Open() {
+	model.cursorPosition = 0
+}
+
 // ComputeStats recomputes the current library stats from the library pointer.
 func (model *Model) ComputeStats() {
 	model.libraryStats = audio.ComputeStats(model.library)

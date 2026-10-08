@@ -11,6 +11,8 @@ import (
 
 type ActionsKeyMap struct {
 	ReloadConfig    key.Binding
+	LibraryStats    key.Binding
+	Lastfm          key.Binding
 	Enqueue         key.Binding
 	EnqueueAndClear key.Binding
 	PopTrack        key.Binding
@@ -39,10 +41,8 @@ type KeyMap struct {
 	VolumeUp   key.Binding
 	VolumeDown key.Binding
 
-	ViewLibrary      key.Binding
-	ViewPlaylist     key.Binding
-	ViewLibraryStats key.Binding
-	ViewLastfm       key.Binding
+	ViewLibrary  key.Binding
+	ViewPlaylist key.Binding
 
 	OpenActions key.Binding
 	Actions     ActionsKeyMap
@@ -71,12 +71,12 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 
 	viewLibraryKeys := canonicalTeaKeyNames(bindings.ViewLibrary)
 	viewPlaylistKeys := canonicalTeaKeyNames(bindings.ViewPlaylist)
-	viewLibraryStatsKeys := canonicalTeaKeyNames(bindings.ViewLibraryStats)
-	viewLastfmKeys := canonicalTeaKeyNames(bindings.ViewLastfm)
 
 	// Action keybinds (triggered through the whichkey flow).
 	openActionsKeys := canonicalTeaKeyNames(bindings.OpenActions)
 	reloadConfigKeys := canonicalTeaKeyNames(bindings.Actions.ReloadConfig)
+	libraryStatsKeys := canonicalTeaKeyNames(bindings.Actions.LibraryStats)
+	lastfmKeys := canonicalTeaKeyNames(bindings.Actions.Lastfm)
 	enqueueKeys := canonicalTeaKeyNames(bindings.Actions.Enqueue)
 	enqueueAndClearKeys := canonicalTeaKeyNames(bindings.Actions.EnqueueAndClear)
 	popTrackKeys := canonicalTeaKeyNames(bindings.Actions.PopTrack)
@@ -137,12 +137,6 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.ViewPlaylist) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] view_playlist must have at least one binding")
 	}
-	if len(bindings.ViewLibraryStats) == 0 {
-		return KeyMap{}, fmt.Errorf("[keymap:New] view_library_stats must have at least one binding")
-	}
-	if len(bindings.ViewLastfm) == 0 {
-		return KeyMap{}, fmt.Errorf("[keymap:New] view_lastfm must have at least one binding")
-	}
 
 	// Specific actions through the whichkey flow (lead_key + keybind).
 	if len(bindings.OpenActions) == 0 {
@@ -150,6 +144,12 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	}
 	if len(bindings.Actions.ReloadConfig) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] reload_config must have at least one binding")
+	}
+	if len(bindings.Actions.LibraryStats) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] library_stats must have at least one binding")
+	}
+	if len(bindings.Actions.Lastfm) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] lastfm must have at least one binding")
 	}
 	if len(bindings.Actions.Enqueue) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] enqueue must have at least one binding")
@@ -194,13 +194,13 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 
 		viewLibraryKeys,
 		viewPlaylistKeys,
-		viewLibraryStatsKeys,
-		viewLastfmKeys,
 
 		openActionsKeys,
 	}
 	actionKeys := [][]string{
 		reloadConfigKeys,
+		libraryStatsKeys,
+		lastfmKeys,
 		enqueueKeys,
 		enqueueAndClearKeys,
 		popTrackKeys,
@@ -237,13 +237,13 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		VolumeUp:   newBinding(volumeUpKeys, "increase the volume"),
 		VolumeDown: newBinding(volumeDownKeys, "decrease the volume"),
 
-		ViewLibrary:      newBinding(viewLibraryKeys, "view library ui"),
-		ViewPlaylist:     newBinding(viewPlaylistKeys, "view playlist ui"),
-		ViewLibraryStats: newBinding(viewLibraryStatsKeys, "view library stats ui"),
-		ViewLastfm:       newBinding(viewLastfmKeys, "view last.fm ui"),
+		ViewLibrary:  newBinding(viewLibraryKeys, "view library ui"),
+		ViewPlaylist: newBinding(viewPlaylistKeys, "view playlist ui"),
 
 		Actions: ActionsKeyMap{
 			ReloadConfig:    newBinding(reloadConfigKeys, "reload config"),
+			LibraryStats:    newBinding(libraryStatsKeys, "open library stats"),
+			Lastfm:          newBinding(lastfmKeys, "open last.fm"),
 			Enqueue:         newBinding(enqueueKeys, "enqueue selection"),
 			EnqueueAndClear: newBinding(enqueueAndClearKeys, "clear then enqueue selection"),
 			PopTrack:        newBinding(popTrackKeys, "pop track under cursor"),

@@ -926,7 +926,7 @@ func TestHandleKeyPressMsgDialogGate(t *testing.T) {
 		{
 			name: "key inside the grace quiet period is dropped",
 			prepare: func(model *UIModel) {
-				model.setState(uiLibraryStats)
+				model.setState(uiLibrary)
 				model.handleComponentAction(action.OpenConfirmDialogAction{
 					Text:          "question?",
 					ConfirmAction: action.DiscoverLibraryFullAction{},
@@ -939,7 +939,7 @@ func TestHandleKeyPressMsgDialogGate(t *testing.T) {
 		{
 			name: "key after the grace quiet period reaches the dialog",
 			prepare: func(model *UIModel) {
-				model.setState(uiLibraryStats)
+				model.setState(uiLibrary)
 				model.handleComponentAction(action.OpenConfirmDialogAction{
 					Text:          "question?",
 					ConfirmAction: action.DiscoverLibraryFullAction{},
@@ -953,7 +953,7 @@ func TestHandleKeyPressMsgDialogGate(t *testing.T) {
 		{
 			name: "go back closes the dialog without dispatching",
 			prepare: func(model *UIModel) {
-				model.setState(uiLibraryStats)
+				model.setState(uiLibrary)
 				model.handleComponentAction(action.OpenConfirmDialogAction{
 					Text:          "question?",
 					ConfirmAction: action.DiscoverLibraryFullAction{},
@@ -967,13 +967,13 @@ func TestHandleKeyPressMsgDialogGate(t *testing.T) {
 		{
 			name: "keys while the dialog is open do not reach the whichkey overlay",
 			prepare: func(model *UIModel) {
-				model.setState(uiLibraryStats)
+				model.setState(uiLibrary)
 				model.handleComponentAction(action.OpenConfirmDialogAction{
 					Text:          "question?",
 					ConfirmAction: action.DiscoverLibraryFullAction{},
 				})
 				time.Sleep(dialog.KeyGraceQuietPeriod + dialogKeyGraceTestMargin)
-				model.whichkeyModel.SetBindings(model.commandBindingsFor(uiLibraryStats))
+				model.whichkeyModel.SetBindings(model.commandBindingsFor(uiLibrary))
 				model.whichkeyModel.HandleMessage(tea.KeyPressMsg{Code: ' '})
 			},
 			keyPress:       tea.KeyPressMsg{Code: 'x', Text: "x"},
@@ -1017,7 +1017,7 @@ func TestHandleKeyPressMsgDialogConfirmDispatchesDiscovery(t *testing.T) {
 	t.Parallel()
 
 	model := newTestUI(t)
-	model.setState(uiLibraryStats)
+	model.setState(uiLibrary)
 	model.handleComponentAction(action.OpenConfirmDialogAction{
 		Text:          "question?",
 		ConfirmAction: action.DiscoverLibraryFullAction{},
@@ -1047,7 +1047,7 @@ func TestHandleKeyPressMsgQuitWhileDialogOpen(t *testing.T) {
 	t.Parallel()
 
 	model := newTestUI(t)
-	model.setState(uiLibraryStats)
+	model.setState(uiLibrary)
 	model.handleComponentAction(action.OpenConfirmDialogAction{
 		Text:          "question?",
 		ConfirmAction: action.DiscoverLibraryFullAction{},
@@ -1068,6 +1068,7 @@ func TestHandleComponentAction(t *testing.T) {
 		wantCmdNonNil bool
 		wantState     uiState
 		wantStateSet  bool
+		wantOverlay   uiOverlay
 		wantLogSubstr string
 		wantCanceled  bool
 		wantCleared   bool
@@ -1124,10 +1125,15 @@ func TestHandleComponentAction(t *testing.T) {
 			skipLogCheck: true,
 		},
 		{
-			name:         "OpenLibraryStatsAction returns nil and goes to library stats",
+			name:         "OpenLibraryStatsAction returns nil and opens the stats overlay",
 			action:       action.OpenLibraryStatsAction{},
-			wantState:    uiLibraryStats,
-			wantStateSet: true,
+			wantOverlay:  overlayLibraryStats,
+			skipLogCheck: true,
+		},
+		{
+			name:         "OpenLastfmAction returns nil and opens the last.fm overlay",
+			action:       action.OpenLastfmAction{},
+			wantOverlay:  overlayLastfm,
 			skipLogCheck: true,
 		},
 		{
@@ -1190,6 +1196,15 @@ func TestHandleComponentAction(t *testing.T) {
 				assert.Equal(t, test.wantState, model.state)
 			}
 
+			if test.wantOverlay != overlayNone {
+				assert.Equal(
+					t,
+					test.wantOverlay,
+					model.openOverlay,
+					"the expected overlay must be open after its action",
+				)
+			}
+
 			if !test.skipLogCheck {
 				assert.True(
 					t,
@@ -1200,6 +1215,101 @@ func TestHandleComponentAction(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHandleKeyPressMsgLibraryStatsOverlayIsModal(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	model.openOverlay = overlayLibraryStats
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	assert.Equal(t, overlayNone, model.openOverlay, "escape must close the library stats overlay")
+
+	model.openOverlay = overlayLibraryStats
+	model.Update(tea.KeyPressMsg{Code: ' '})
+	assert.False(t, model.whichkeyModel.IsVisible(), "whichkey must stay disabled while an overlay is open")
+
+	model.Update(tea.KeyPressMsg{Code: '2'})
+	assert.Equal(t, uiLibrary, model.state, "a quick-jump must not fire while an overlay is open")
+}
+
+func TestHandleKeyPressMsgLastfmOverlayIsModal(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiPlaylist)
+	model.openOverlay = overlayLastfm
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	assert.Equal(t, overlayNone, model.openOverlay, "escape must close the last.fm overlay")
+
+	model.openOverlay = overlayLastfm
+	model.Update(tea.KeyPressMsg{Code: ' '})
+	assert.False(t, model.whichkeyModel.IsVisible(), "whichkey must stay disabled while an overlay is open")
+}
+
+func TestHandleKeyPressMsgWhichKeyOpensOverlays(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		openKey     rune
+		wantOverlay uiOverlay
+	}{
+		{name: "library_stats action opens the stats overlay", openKey: 's', wantOverlay: overlayLibraryStats},
+		{name: "lastfm action opens the last.fm overlay", openKey: 'l', wantOverlay: overlayLastfm},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			model.setState(uiLibrary)
+
+			model.Update(tea.KeyPressMsg{Code: ' '})
+			require.True(t, model.whichkeyModel.IsVisible(), "open actions must show the card")
+
+			model.Update(tea.KeyPressMsg{Code: test.openKey, Text: string(test.openKey)})
+
+			assert.Equal(t, test.wantOverlay, model.openOverlay, "the whichkey action must open its overlay")
+			assert.False(t, model.whichkeyModel.IsVisible(), "the whichkey card must hide once an action fires")
+		})
+	}
+}
+
+func TestHandleKeyPressMsgOverlayResizeDoesNotPanic(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	model.openOverlay = overlayLibraryStats
+
+	model.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	require.NotPanics(t, func() { model.View() }, "resizing while an overlay is open must not panic")
+	assert.Equal(t, overlayLibraryStats, model.openOverlay, "the overlay must survive a resize")
+}
+
+func TestHandleKeyPressMsgDialogStacksOverOverlay(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	model.openOverlay = overlayLibraryStats
+
+	// a dialog opened while the overlay is up consumes keys first.
+	model.handleComponentAction(action.OpenConfirmDialogAction{
+		Text:          "question?",
+		ConfirmAction: action.DiscoverLibraryFullAction{},
+	})
+	time.Sleep(dialog.KeyGraceQuietPeriod + dialogKeyGraceTestMargin)
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	assert.False(t, model.dialogModel.IsOpen(), "escape must close the stacked dialog")
+	assert.Equal(t, overlayLibraryStats, model.openOverlay, "the overlay must survive the dialog's close")
 }
 
 func TestDiscoverFilesStartCommandAsync(t *testing.T) {
@@ -1568,7 +1678,7 @@ func TestHandleMetatagParseResultMessageStaleGeneration(t *testing.T) {
 	assert.Nil(t, command)
 	assert.NotNil(t, model.libraryDiscoveryCancel, "stale result cleared discoveryCancel")
 
-	rendered := testutil.StripANSI(model.libraryStatsModel.Render(80, 24))
+	rendered := testutil.StripANSI(model.libraryStatsModel.Render(80, 40))
 	assert.Contains(t, rendered, "audio files", "stale result should not clear discovery state")
 }
 
@@ -1627,7 +1737,7 @@ func TestHandleDiscoverFilesResultMessageKeepsParseActiveUntilDone(t *testing.T)
 	})
 	require.NotNil(t, command, "returned cmd = nil, want the progress tick cmd")
 
-	rendered := testutil.StripANSI(model.libraryStatsModel.Render(80, 24))
+	rendered := testutil.StripANSI(model.libraryStatsModel.Render(80, 40))
 
 	assert.Contains(t, rendered, "3 audio files have been found", "render output:\n%s", rendered)
 	assert.Contains(t, rendered, "parsing 0/3 files", "render output:\n%s", rendered)

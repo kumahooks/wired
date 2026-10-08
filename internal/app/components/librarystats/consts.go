@@ -17,10 +17,19 @@ const (
 	buttonRowHeight      = 1 // the buttons row's fixed height.
 
 	// the columns row is a stack of two cards per column group.
-	columnsRowHeight  = librarySizeCardHeight + pathsCardHeight + 2*cardVerticalOverhead
-	lengthsRowHeight  = lengthsGroupHeight + cardVerticalOverhead
-	fullGridHeight    = headerHeight + columnsRowHeight + lengthsRowHeight + buttonRowHeight + discoveryStatusHeight
-	compactGridHeight = headerHeight + columnsRowHeight + buttonRowHeight + discoveryStatusHeight
+	columnsRowHeight = librarySizeCardHeight + pathsCardHeight + 2*cardVerticalOverhead
+	lengthsRowHeight = lengthsGroupHeight + cardVerticalOverhead
+
+	// the grid body is every row except the header and the discovery status block.
+	compactGridBodyHeight = columnsRowHeight + buttonRowHeight
+	fullGridBodyHeight    = compactGridBodyHeight + lengthsRowHeight
+
+	// the window heights at which the framed card fits, discovery status block included.
+	fullGridHeight    = fullGridBodyHeight + headerHeight + discoveryStatusHeight + frameVerticalOverhead
+	compactGridHeight = compactGridBodyHeight + headerHeight + discoveryStatusHeight + frameVerticalOverhead
+
+	// minimumGridHeight is the window height at which the compact grid fits with the discovery status block dropped.
+	minimumGridHeight = compactGridBodyHeight + headerHeight + frameVerticalOverhead
 
 	buttonRowLeftPadding  = 1 // column of whitespaces kept at the left of the actions buttons.
 	discoveryStatusHeight = 2 // the fixed height of the discovery status lines below the grid.
@@ -115,4 +124,12 @@ const (
 
 	// the fallback message rendered on tiny windows.
 	smallWindowText = "the window is too small to render the library stats."
+)
+
+// Overlay constants for the librarystats card.
+const (
+	frameHorizontalPadding = 1                            // the blank columns the card keeps on each side of its content.
+	frameVerticalOverhead  = 2                            // the top and bottom border rows the frame adds around its content.
+	frameOverhead          = 2*frameHorizontalPadding + 2 // the horizontal space the card's border and padding add around its content.
+	zIndex                 = 20                           // the library stats card's z-order in the overlay compositor.
 )

@@ -8,6 +8,7 @@ import (
 
 // Style holds the component-specific lipgloss styles for the last.fm screen.
 type Style struct {
+	frame           lipgloss.Style // the bordered overlay card the whole view renders within.
 	header          lipgloss.Style // renders the screen title line.
 	headerSeparator lipgloss.Style // renders the dot separator between the header and its subtitle.
 	headerSubtitle  lipgloss.Style // renders the subtitle next to the screen's title.
@@ -24,6 +25,12 @@ type Style struct {
 
 func newStyle(resolvedTheme theme.Theme) Style {
 	return Style{
+		// frame wraps the whole overlay in a rounded border.
+		frame: lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(resolvedTheme.BorderPanel).
+			Padding(0, frameHorizontalPadding),
+
 		// header is the very first text in the screen, with its subtitle right next to it.
 		header:          lipgloss.NewStyle().Foreground(resolvedTheme.TextStrong).Bold(true),
 		headerSeparator: lipgloss.NewStyle().Foreground(resolvedTheme.TextFaint),

@@ -71,6 +71,17 @@ func TestApplyKeyMapStoresKeyMap(t *testing.T) {
 	assert.Equal(t, replacementKeyMap, model.keyMap)
 }
 
+func TestOpenResetsButtonCursor(t *testing.T) {
+	t.Parallel()
+
+	model := New(testutil.DefaultKeyMap(t), newAuthenticatedClient("kuma"))
+	model.cursorPosition = 1
+
+	model.Open()
+
+	assert.Zero(t, model.cursorPosition, "Open must place the button cursor at the first button")
+}
+
 func TestHandleMessageNonKeyPressIsIgnored(t *testing.T) {
 	t.Parallel()
 

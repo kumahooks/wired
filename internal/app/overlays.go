@@ -4,6 +4,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"wired/internal/app/components/dialog"
+	"wired/internal/app/components/lastfm"
+	"wired/internal/app/components/librarystats"
 	"wired/internal/app/components/whichkey"
 )
 
@@ -13,10 +15,15 @@ import (
 // this *could* be problematic... if wired starts getting performance issues later on, it will be necessary to revisit this.
 // for reference, crush avoids this by drawing into a uv.ScreenBuffer.
 func (model *UIModel) composeOverlays(base string) string {
+	if model.isOverlayOpen() {
+		base = model.fogBase(base)
+	}
+
 	baseLayer := lipgloss.NewLayer(base)
 
 	// whichkey is the "command palette" overlay. it basically maps all the currently available commands.
-	if model.state != uiBootstrapping && model.state != uiInitializing && model.whichkeyModel.IsVisible() {
+	if model.state != uiBootstrapping && model.state != uiInitializing && !model.isOverlayOpen() &&
+		model.whichkeyModel.IsVisible() {
 		baseLayer.AddLayers(whichkey.Anchor(
 			model.whichkeyModel.Render(model.windowWidth, model.overlayWindowHeight()),
 			model.windowWidth,
@@ -29,6 +36,24 @@ func (model *UIModel) composeOverlays(base string) string {
 		baseLayer.AddLayers(model.notificationModel.Anchors(model.windowWidth, model.overlayWindowHeight())...)
 	}
 
+	// the library stats overlay is a centered card.
+	if model.openOverlay == overlayLibraryStats {
+		baseLayer.AddLayers(librarystats.Anchor(
+			model.libraryStatsModel.Render(model.windowWidth, model.overlayWindowHeight()),
+			model.windowWidth,
+			model.overlayWindowHeight(),
+		))
+	}
+
+	// the last.fm overlay is a centered card.
+	if model.openOverlay == overlayLastfm {
+		baseLayer.AddLayers(lastfm.Anchor(
+			model.lastfmModel.Render(model.windowWidth, model.overlayWindowHeight()),
+			model.windowWidth,
+			model.overlayWindowHeight(),
+		))
+	}
+
 	// the confirm dialog is a modal question rendered on top of every other overlay.
 	if model.dialogModel.IsOpen() {
 		baseLayer.AddLayers(dialog.Anchor(
@@ -39,6 +64,11 @@ func (model *UIModel) composeOverlays(base string) string {
 	}
 
 	return lipgloss.NewCompositor(baseLayer).Render()
+}
+
+// isOverlayOpen reports whether one of the modal view overlays is currently shown.
+func (model *UIModel) isOverlayOpen() bool {
+	return model.openOverlay != overlayNone
 }
 
 // overlayWindowHeight is the height the bottom-anchored overlays live in, minus the footer's lines.

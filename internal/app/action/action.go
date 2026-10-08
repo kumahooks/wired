@@ -43,10 +43,10 @@ type OpenLibraryAction struct{}
 // OpenPlaylistAction goes to the playlist screen.
 type OpenPlaylistAction struct{}
 
-// OpenLibraryStatsAction goes to the library stats screen.
+// OpenLibraryStatsAction opens the library stats overlay.
 type OpenLibraryStatsAction struct{}
 
-// OpenLastfmAction goes to the last.fm screen.
+// OpenLastfmAction opens the last.fm overlay.
 type OpenLastfmAction struct{}
 
 // EnqueueAction requests the library's selection under the cursor to be appended to the playlist queue.
