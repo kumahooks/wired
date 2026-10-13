@@ -166,6 +166,8 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 		model.moveCursorVertically(-1)
 	case key.Matches(keyPress, model.keyMap.MoveDown):
 		model.moveCursorVertically(1)
+	case key.Matches(keyPress, model.keyMap.PlayPause):
+		return action.PlayOrPauseAction{}
 	}
 
 	return action.NoAction{}

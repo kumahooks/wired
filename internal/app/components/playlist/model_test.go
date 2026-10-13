@@ -275,6 +275,15 @@ func TestHandleMessageCyclesModes(t *testing.T) {
 	assert.Contains(t, model.Render(80, 24), repeatOffModeLabel, "the repeat mode label must render after cycling")
 }
 
+func TestHandleMessagePlayPauseReturnsAction(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	assert.Equal(t, action.PlayOrPauseAction{}, pressKey(model, 'p'))
+	assert.Equal(t, action.NoAction{}, pressKey(model, 'P'), "play/pause loaded is global, not playlist-scoped")
+}
+
 func TestMoveCursorVerticallyWraps(t *testing.T) {
 	t.Parallel()
 

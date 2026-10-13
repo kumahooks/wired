@@ -842,44 +842,67 @@ func TestHandleKeyPressMsgMoveLeftIsNoOp(t *testing.T) {
 	assert.Nil(t, command, "returned cmd should be nil for move left (NoAction)")
 }
 
-func TestHandleKeyPressMsgPlayPauseIsGlobal(t *testing.T) {
+func TestHandleKeyPressMsgPlayPauseIsPlaylistScoped(t *testing.T) {
 	t.Parallel()
 
-	states := []struct {
-		name  string
-		state uiState
+	tests := []struct {
+		name       string
+		state      uiState
+		keyPress   tea.KeyPressMsg
+		wantRouted bool
 	}{
-		{name: "library", state: uiLibrary},
-		{name: "playlist", state: uiPlaylist},
+		{
+			name:       "playlist play or pause",
+			state:      uiPlaylist,
+			keyPress:   tea.KeyPressMsg{Code: 'p', Text: "p"},
+			wantRouted: true,
+		},
+		{
+			name:       "library play or pause",
+			state:      uiLibrary,
+			keyPress:   tea.KeyPressMsg{Code: 'p', Text: "p"},
+			wantRouted: false,
+		},
+		{
+			name:       "playlist play or pause loaded",
+			state:      uiPlaylist,
+			keyPress:   tea.KeyPressMsg{Code: 'P', Text: "P"},
+			wantRouted: true,
+		},
+		{
+			name:       "library play or pause loaded",
+			state:      uiLibrary,
+			keyPress:   tea.KeyPressMsg{Code: 'P', Text: "P"},
+			wantRouted: true,
+		},
 	}
 
-	keyPresses := []struct {
-		name     string
-		keyPress tea.KeyPressMsg
-	}{
-		{name: "play or pause", keyPress: tea.KeyPressMsg{Code: 'p', Text: "p"}},
-		{name: "play or pause loaded", keyPress: tea.KeyPressMsg{Code: 'P', Text: "P"}},
-	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-	for _, state := range states {
-		for _, keyPress := range keyPresses {
-			t.Run(state.name+"/"+keyPress.name, func(t *testing.T) {
-				t.Parallel()
+			model := newTestUI(t)
+			model.setState(test.state)
 
-				model := newTestUI(t)
-				model.setState(state.state)
+			model.Update(test.keyPress)
 
-				model.Update(keyPress.keyPress)
-
-				renderedNotifications := model.notificationModel.Render(80, 24)
+			renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+			if test.wantRouted {
 				assert.Contains(
 					t,
-					flattenRender(testutil.StripANSI(renderedNotifications)),
+					renderedNotifications,
 					"the queue is empty, nothing to play w_w",
-					"the play/pause key must reach the playback handler wherever the footer renders",
+					"the play/pause key must reach the playback handler where it is bound",
 				)
-			})
-		}
+			} else {
+				assert.NotContains(
+					t,
+					renderedNotifications,
+					"the queue is empty, nothing to play w_w",
+					"the play/pause key must not route outside the playlist screen",
+				)
+			}
+		})
 	}
 }
 
