@@ -170,8 +170,14 @@ func (player *Player) Close() {
 
 // PlayedSeconds returns how many seconds of the current track have actually been listened to.
 func (player *Player) PlayedSeconds() float64 {
+	elapsed, _ := player.Progress()
+	return elapsed.Seconds()
+}
+
+// Progress returns how far the playing track is and how long it is, both zero when nothing is loaded.
+func (player *Player) Progress() (elapsed time.Duration, total time.Duration) {
 	if player.source == nil {
-		return 0
+		return 0, 0
 	}
 
 	speaker.Lock()
@@ -179,10 +185,10 @@ func (player *Player) PlayedSeconds() float64 {
 
 	pipeline := player.source.pipeline.Load()
 	if pipeline == nil || pipeline.sampleRate <= 0 {
-		return 0
+		return 0, 0
 	}
 
-	return pipeline.sampleRate.D(pipeline.decoder.Position()).Seconds()
+	return pipeline.sampleRate.D(pipeline.decoder.Position()), pipeline.sampleRate.D(pipeline.decoder.Len())
 }
 
 // Stop drops the playing track and silences the speaker.

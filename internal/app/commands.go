@@ -165,6 +165,13 @@ func parseFilesMetatagStartCommand(
 	}
 }
 
+// playbackProgressTickCommand ticks the progress bar every playbackProgressTickInterval while a track plays.
+func playbackProgressTickCommand(generation uint64) tea.Cmd {
+	return tea.Tick(playbackProgressTickInterval, func(time.Time) tea.Msg {
+		return playbackProgressTickMessage{generation: generation}
+	})
+}
+
 // notificationExpireCommand returns a tea.Cmd that emits notificationExpireMessage after a notification's lifetime ends.
 func notificationExpireCommand() tea.Cmd {
 	return tea.Tick(notification.Lifetime, func(time.Time) tea.Msg {

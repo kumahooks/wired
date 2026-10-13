@@ -74,7 +74,7 @@ func (model *UIModel) isOverlayOpen() bool {
 // overlayWindowHeight is the height the bottom-anchored overlays live in, minus the footer's lines.
 func (model *UIModel) overlayWindowHeight() int {
 	if model.isFooterVisible() {
-		return model.windowHeight - model.footerModel.Height()
+		return model.windowHeight - model.progressBarModel.Height() - model.footerModel.Height()
 	}
 
 	return model.windowHeight

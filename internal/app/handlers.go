@@ -409,6 +409,7 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 	if message.err != nil {
 		model.PushNotification(fmt.Sprintf("playback did not respond x_x: %v", message.err))
 		model.footerModel.SetMode(footer.ModeIdle)
+		model.resetProgressBar()
 
 		return nil
 	}
@@ -419,6 +420,7 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 
 	if message.isPaused {
 		model.footerModel.SetMode(footer.ModePaused)
+		model.playbackProgressGeneration++
 		model.PushNotification(fmt.Sprintf("paused %s", message.trackTitle))
 
 		return nil
@@ -426,6 +428,11 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 
 	model.footerModel.SetMode(footer.ModePlaying)
 	model.footerModel.SetTrackTitle(message.trackTitle)
+	model.syncProgressBar()
+
+	// a new play owns a fresh tick chain, invalidating any chain left over from the previous track.
+	model.playbackProgressGeneration++
+	progressCommand := playbackProgressTickCommand(model.playbackProgressGeneration)
 
 	// only pushes the notification of a play when the user triggered the action manually.
 	if !message.isNextTrack {
@@ -437,7 +444,30 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 		playedSecondsToDuration(message.displacedPlayedSeconds),
 	)
 
-	return tea.Batch(model.announceNowPlaying(message.filePath), scrobbleCmd)
+	return tea.Batch(progressCommand, model.announceNowPlaying(message.filePath), scrobbleCmd)
+}
+
+// handlePlaybackProgressTickMessage refreshes the progress bar from the player.
+func (model *UIModel) handlePlaybackProgressTickMessage(message playbackProgressTickMessage) tea.Cmd {
+	if message.generation != model.playbackProgressGeneration {
+		return nil
+	}
+
+	model.syncProgressBar()
+
+	return playbackProgressTickCommand(message.generation)
+}
+
+// syncProgressBar reads the player's progress and pushes it into the progress bar.
+func (model *UIModel) syncProgressBar() {
+	elapsed, total := model.player.Progress()
+	model.progressBarModel.SetProgress(elapsed, total)
+}
+
+// resetProgressBar drops the progress bar to zero and invalidates its tick chain.
+func (model *UIModel) resetProgressBar() {
+	model.progressBarModel.Reset()
+	model.playbackProgressGeneration++
 }
 
 // announceNowPlaying sends the last.fm now-playing notification for a confirmed, non-paused play.
@@ -526,6 +556,7 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 	if !hasPlayingTrack {
 		model.footerModel.SetMode(footer.ModeIdle)
 		model.footerModel.SetTrackTitle("")
+		model.resetProgressBar()
 
 		return nil
 	}
@@ -540,6 +571,7 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 	if !hasTrack {
 		model.footerModel.SetMode(footer.ModeIdle)
 		model.footerModel.SetTrackTitle("")
+		model.resetProgressBar()
 
 		return scrobbleCmd
 	}

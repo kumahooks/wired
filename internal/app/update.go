@@ -50,6 +50,9 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	// the playlist's track-end routine reported a track finished playing.
 	case trackEndedMessage:
 		commands = append(commands, model.handleTrackEndedMessage(message))
+	// ticking the progress bar while a track plays.
+	case playbackProgressTickMessage:
+		commands = append(commands, model.handlePlaybackProgressTickMessage(message))
 
 	// Last.fm messages.
 	case lastfmGetTokenStartMessage:

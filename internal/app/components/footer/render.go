@@ -92,11 +92,6 @@ func (model *Model) renderVolume() string {
 	return model.style.volume.Render(model.volumeText)
 }
 
-// Height is the bar's height.
-func (model *Model) Height() int {
-	return height
-}
-
 // renderAppName renders the right corner app text.
 func (model *Model) renderAppName() string {
 	if model.appNameText == "" {

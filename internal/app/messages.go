@@ -94,6 +94,12 @@ type trackEndedMessage struct {
 	trackPath string
 }
 
+// playbackProgressTickMessage is produced by playbackProgressTickCommand on each tick while a track plays, carrying the
+// generation of the play it belongs to.
+type playbackProgressTickMessage struct {
+	generation uint64
+}
+
 // lastfmGetTokenStartMessage is produced on demand by the user. It carries the cancel func that the cancel path shares,
 // the generation tagging this auth, and the result channel a waiter command blocks on.
 type lastfmGetTokenStartMessage struct {

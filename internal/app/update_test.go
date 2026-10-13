@@ -2620,8 +2620,8 @@ func TestHandlePlaybackResultMessageScrobblesDisplacedTrack(t *testing.T) {
 	})
 
 	batch, isBatch := executeCmd(t, command).(tea.BatchMsg)
-	require.True(t, isBatch, "an authenticated displaced play must return the now-playing and scrobble commands")
-	assert.Len(t, batch, 2, "the displaced track crossed the threshold and must add its scrobble command")
+	require.True(t, isBatch, "an authenticated displaced play must return the now-playing, scrobble, and progress-tick commands")
+	assert.Len(t, batch, 3, "the displaced track crossed the threshold and must add its scrobble command alongside the progress tick")
 
 	_, shouldScrobbleNewTrack := model.scrobbleTracker.Stop(0)
 	assert.False(t, shouldScrobbleNewTrack, "the new track is the timed one now, not yet scrobbled")

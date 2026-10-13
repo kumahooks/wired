@@ -15,6 +15,7 @@ import (
 	"wired/internal/app/components/librarystats"
 	"wired/internal/app/components/notification"
 	"wired/internal/app/components/playlist"
+	"wired/internal/app/components/progressbar"
 	"wired/internal/app/components/whichkey"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
@@ -68,6 +69,9 @@ type UIModel struct {
 	// isConfigLoading guards against double-triggering a config load while one is already in flight.
 	isConfigLoading bool
 
+	// playbackProgressGeneration tags the in-flight progress-bar tick chain, incremented each time a track starts playing.
+	playbackProgressGeneration uint64
+
 	// expireNotificationCmds holds expire commands queued by PushNotification. Update drains it into the batch before returning.
 	expireNotificationCmds []tea.Cmd
 
@@ -81,6 +85,7 @@ type UIModel struct {
 	notificationModel   *notification.Model
 	dialogModel         *dialog.Model
 	footerModel         *footer.Model
+	progressBarModel    *progressbar.Model
 }
 
 // New initializes the UIModel, which is basically the UI orchestrator of the application. It starts with the state
@@ -116,6 +121,7 @@ func New(
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),
 		footerModel:         footer.New(),
+		progressBarModel:    progressbar.New(),
 		playlistModel: playlist.New(defaultKeyMap, player, func(finishedTrackPath string) {
 			publishMessage(trackEndedMessage{trackPath: finishedTrackPath})
 		}),

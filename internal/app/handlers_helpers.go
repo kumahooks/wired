@@ -29,6 +29,7 @@ func (model *UIModel) applyThemeToComponents() {
 	model.notificationModel.ApplyTheme(model.theme)
 	model.dialogModel.ApplyTheme(model.theme)
 	model.footerModel.ApplyTheme(model.theme)
+	model.progressBarModel.ApplyTheme(model.theme)
 }
 
 // applyKeyMapToComponents pushes the UIModel's current keymap to every component that renders or matches keys.
@@ -195,6 +196,7 @@ func (model *UIModel) stopPlaybackAndScrobble(trackPath string) tea.Cmd {
 	model.playlistModel.SetPlayingTrack("")
 	model.footerModel.SetMode(footer.ModeIdle)
 	model.footerModel.SetTrackTitle("")
+	model.resetProgressBar()
 
 	return scrobbleCmd
 }

@@ -33,5 +33,8 @@ const volumeStepPercent = 5
 // discoveryProgressTickInterval is how often the UI ticks the discovery progress reporter while a discovery is running.
 const discoveryProgressTickInterval = 100 * time.Millisecond
 
+// playbackProgressTickInterval is how often the UI refreshes the progress bar while a track is playing.
+const playbackProgressTickInterval = 500 * time.Millisecond
+
 // fogOpaqueFactor is how far the base view's cell colors fade toward the surface color while an overlay is open.
 const fogOpaqueFactor = 0.95

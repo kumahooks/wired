@@ -31,19 +31,29 @@ func (model *UIModel) baseView() string {
 	case uiInitializing:
 		return model.initializationModel.Render(model.windowWidth, model.windowHeight)
 	case uiLibrary:
-		return model.joinWithFooter(
-			model.libraryModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()),
+		return model.joinWithBottomBars(
+			model.libraryModel.Render(model.windowWidth, model.contentHeight()),
 		)
 	case uiPlaylist:
-		return model.joinWithFooter(
-			model.playlistModel.Render(model.windowWidth, model.windowHeight-model.footerModel.Height()),
+		return model.joinWithBottomBars(
+			model.playlistModel.Render(model.windowWidth, model.contentHeight()),
 		)
 	default:
 		return ""
 	}
 }
 
-// joinWithFooter shrinks the content one line and stacks the footer below it.
-func (model *UIModel) joinWithFooter(content string) string {
-	return lipgloss.JoinVertical(lipgloss.Left, content, model.footerModel.Render(model.windowWidth))
+// joinWithBottomBars stacks the progress bar and the footer below the content.
+func (model *UIModel) joinWithBottomBars(content string) string {
+	return lipgloss.JoinVertical(
+		lipgloss.Left,
+		content,
+		model.progressBarModel.Render(model.windowWidth),
+		model.footerModel.Render(model.windowWidth),
+	)
+}
+
+// contentHeight is the window height left for the active component, above the bars.
+func (model *UIModel) contentHeight() int {
+	return model.windowHeight - model.progressBarModel.Height() - model.footerModel.Height()
 }

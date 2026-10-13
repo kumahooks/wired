@@ -44,3 +44,8 @@ func (model *Model) SetAppName(appName string) {
 func (model *Model) SetVolume(percent int) {
 	model.volumeText = fmt.Sprintf("%s %3d%%", volumeIcon(percent), percent)
 }
+
+// Height is the bar's height.
+func (model *Model) Height() int {
+	return height
+}
