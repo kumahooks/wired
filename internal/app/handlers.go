@@ -303,6 +303,19 @@ func (model *UIModel) handlePlaylistEnqueueAction(target library.EnqueueTarget, 
 		return nil
 	}
 
+	var commands []tea.Cmd
+
+	// beep mixes into an oto playback buffer (speakerBufferMs) that Player.Stop only suspends and never flushes, so resuming
+	// for the autoplay replays up to speakerBufferMs of the old track first. beep's speaker.Clear states:
+	// "previously buffered samples may still be played", and oto's Player.Reset, the only call that drops that buffer,
+	// is not surfaced by beep.
+	// TODO: remove this library for a CGo binding of a good audio playback.
+	if clearBefore {
+		if heldPath, hasHeldTrack := model.playlistModel.PlayingTrackPath(); hasHeldTrack {
+			commands = append(commands, model.stopPlaybackAndScrobble(heldPath))
+		}
+	}
+
 	clearedCount := 0
 	if clearBefore {
 		clearedCount = model.playlistModel.Clear()
@@ -313,11 +326,11 @@ func (model *UIModel) handlePlaylistEnqueueAction(target library.EnqueueTarget, 
 
 	if queued > 0 {
 		if _, hasPlayingTrack := model.playlistModel.PlayingTrackPath(); !hasPlayingTrack {
-			return model.playbackToggleForResolvedTrack(firstAccepted.Path)
+			commands = append(commands, model.playbackToggleForResolvedTrack(firstAccepted.Path))
 		}
 	}
 
-	return nil
+	return tea.Batch(commands...)
 }
 
 // handlePopTrackAction pops the track under the playlist queue's cursor from the queue.

@@ -34,4 +34,4 @@ const volumeStepPercent = 5
 const discoveryProgressTickInterval = 100 * time.Millisecond
 
 // fogOpaqueFactor is how far the base view's cell colors fade toward the surface color while an overlay is open.
-const fogOpaqueFactor = 0.85
+const fogOpaqueFactor = 0.95

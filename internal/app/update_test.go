@@ -2544,6 +2544,31 @@ func TestHandlePlaybackResultMessageArmsTracker(t *testing.T) {
 	assert.Equal(t, "artist", track.Artist)
 }
 
+func TestHandlePlaybackResultMessageScrobblesDisplacedTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.scrobbleClient.SetSession("session123", "listener")
+	model.library.File["/old.flac"] = &audio.AudioFile{Path: "/old.flac", Artist: "artist", Title: "old", Length: 200}
+	model.library.File["/new.flac"] = &audio.AudioFile{Path: "/new.flac", Artist: "artist", Title: "new", Length: 200}
+
+	model.scrobbleTracker.Start("/old.flac", model.scrobbleTrackFor("/old.flac"), 0, time.Now())
+
+	// a fresh load of a different path displaces the timed track and scrobbles it on the displaced seconds.
+	command := model.handlePlaybackResultMessage(playbackResultMessage{
+		filePath:               "/new.flac",
+		trackTitle:             "new",
+		displacedPlayedSeconds: 150,
+	})
+
+	batch, isBatch := executeCmd(t, command).(tea.BatchMsg)
+	require.True(t, isBatch, "an authenticated displaced play must return the now-playing and scrobble commands")
+	assert.Len(t, batch, 2, "the displaced track crossed the threshold and must add its scrobble command")
+
+	_, shouldScrobbleNewTrack := model.scrobbleTracker.Stop(0)
+	assert.False(t, shouldScrobbleNewTrack, "the new track is the timed one now, not yet scrobbled")
+}
+
 func TestStopPlaybackAndScrobbleReturnsCommandAndResets(t *testing.T) {
 	t.Parallel()
 
@@ -2891,6 +2916,72 @@ func TestHandleEnqueueActionClearsBefore(t *testing.T) {
 
 	flattened := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
 	assert.Contains(t, flattened, "cleared 1 track and queued 2 tracks from album x", "notifications: %s", flattened)
+}
+
+func TestHandleEnqueueActionClearsLoadedTrackBeforeAutoplay(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.player = newLivePlayerForTest(t)
+
+	testTonePath := "testdata/test_tone.wav"
+	seedLibraryTrackWithTags(model, testTonePath, "artist a", "album x")
+
+	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+	albumKey := model.libraryModel.Catalog().Albums[0].Key
+
+	// the player really holds the track, so the clear must stop it synchronously before the autoplay decodes a new one.
+	_, playErr := model.player.Play(testTonePath)
+	require.NoError(t, playErr)
+	model.playlistModel.Push(audio.AudioFile{Path: testTonePath})
+	model.playlistModel.SetPlayingTrack(testTonePath)
+	model.footerModel.SetMode(footer.ModePlaying)
+
+	command := model.handlePlaylistEnqueueAction(albumTarget(albumKey), true)
+	require.NotNil(t, command, "an enqueue into the cleared queue must autoplay")
+
+	// the stop runs inside the handler, so the footer is already idle before the autoplay command resolves.
+	assert.Contains(
+		t,
+		testutil.StripANSI(model.footerModel.Render(80)),
+		"Idle",
+		"clearing a playing track must stop the player synchronously",
+	)
+
+	message := unwrapBatchMsg(executeCmd(t, command))
+	result, ok := message.(playbackResultMessage)
+
+	require.True(t, ok, "the autoplay must surface a playbackResultMessage, got %T", message)
+	assert.Equal(t, testTonePath, result.filePath)
+	assert.False(t, result.isPaused, "the stopped track must be loaded fresh, not toggled")
+	model.handlePlaybackResultMessage(result)
+	assert.Contains(t, testutil.StripANSI(model.footerModel.Render(80)), "Playing")
+
+	// the autoplay left the track playing, so pause it to cover the clear of a paused held track.
+	_, pauseErr := model.player.Play(testTonePath)
+	require.NoError(t, pauseErr)
+
+	model.playlistModel.Push(audio.AudioFile{Path: testTonePath})
+	model.playlistModel.SetPlayingTrack(testTonePath)
+	model.footerModel.SetMode(footer.ModePaused)
+
+	command = model.handlePlaylistEnqueueAction(albumTarget(albumKey), true)
+	require.NotNil(t, command, "an enqueue into the cleared queue must autoplay")
+
+	// a paused track is held too, so the clear must stop it synchronously as well.
+	assert.Contains(
+		t,
+		testutil.StripANSI(model.footerModel.Render(80)),
+		"Idle",
+		"clearing a paused track must stop the player synchronously",
+	)
+
+	message = unwrapBatchMsg(executeCmd(t, command))
+	result, ok = message.(playbackResultMessage)
+
+	require.True(t, ok, "the autoplay must surface a playbackResultMessage, got %T", message)
+	assert.Equal(t, testTonePath, result.filePath)
+	assert.False(t, result.isPaused, "the stopped track must be loaded fresh, not resumed")
 }
 
 func TestHandleEnqueueActionFailedTargetKeepsQueue(t *testing.T) {
