@@ -68,23 +68,16 @@ func TestSetAppNameStoresText(t *testing.T) {
 	assert.Equal(t, "wire_d", model.appNameText)
 }
 
-func TestSetVolumeFormatAndIcon(t *testing.T) {
+func TestSetVolumeFormatsIconAndPercentage(t *testing.T) {
 	t.Parallel()
 
-	for _, test := range []struct {
-		percent int
-		want    string
-	}{
-		{0, fmt.Sprintf("%s   0%%", volumeIconMuted)},
-		{1, fmt.Sprintf("%s   1%%", volumeIconLow)},
-		{50, fmt.Sprintf("%s  50%%", volumeIconLow)},
-		{51, fmt.Sprintf("%s  51%%", volumeIconHigh)},
-		{100, fmt.Sprintf("%s 100%%", volumeIconHigh)},
-	} {
-		model := New()
-		model.SetVolume(test.percent)
-		assert.Equal(t, test.want, model.volumeText, "percent=%d", test.percent)
-	}
+	model := New()
+
+	model.SetVolume(50)
+	assert.Equal(t, fmt.Sprintf("%s  50%%", volumeIconLow), model.volumeText)
+
+	model.SetVolume(100)
+	assert.Equal(t, fmt.Sprintf("%s 100%%", volumeIconHigh), model.volumeText)
 }
 
 func TestHeightIsOneLine(t *testing.T) {

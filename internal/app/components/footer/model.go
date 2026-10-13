@@ -42,7 +42,7 @@ func (model *Model) SetAppName(appName string) {
 
 // SetVolume sets the bar's volume text to the volume's icon plus a space and the percentage.
 func (model *Model) SetVolume(percent int) {
-	model.volumeText = fmt.Sprintf("%s %3d%%", volumeIcon(percent), percent)
+	model.volumeText = fmt.Sprintf("%s %3d%%", formatVolumeIcon(percent), percent)
 }
 
 // Height is the bar's height.
