@@ -36,6 +36,14 @@ var supportedDecoders = map[string]decodeFunc{
 	".ogg":  vorbis.Decode,
 }
 
+// IsTrackFormatSupported reports whether the track at filePath has a decoder, judged by its file extension.
+func IsTrackFormatSupported(filePath string) bool {
+	fileExtension := strings.ToLower(filepath.Ext(filePath))
+	_, isSupported := supportedDecoders[fileExtension]
+
+	return isSupported
+}
+
 // openDecoder decodes the track at filePath, picking the decoder by file extension.
 func openDecoder(filePath string) (beep.StreamSeekCloser, beep.Format, error) {
 	fileExtension := strings.ToLower(filepath.Ext(filePath))

@@ -408,8 +408,12 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 
 	if message.err != nil {
 		model.PushNotification(fmt.Sprintf("playback did not respond x_x: %v", message.err))
-		model.footerModel.SetMode(footer.ModeIdle)
-		model.resetProgressBar()
+
+		if model.player.HasTrack() {
+			return nil
+		}
+
+		model.setPlaybackToIdle()
 
 		return nil
 	}
@@ -420,6 +424,7 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 
 	if message.isPaused {
 		model.footerModel.SetMode(footer.ModePaused)
+		model.syncProgressBar()
 		model.playbackProgressGeneration++
 		model.PushNotification(fmt.Sprintf("paused %s", message.trackTitle))
 
@@ -468,6 +473,14 @@ func (model *UIModel) syncProgressBar() {
 func (model *UIModel) resetProgressBar() {
 	model.progressBarModel.Reset()
 	model.playbackProgressGeneration++
+}
+
+// setPlaybackToIdle drops the footer, progress bar, and queue highlight to idle.
+func (model *UIModel) setPlaybackToIdle() {
+	model.footerModel.SetMode(footer.ModeIdle)
+	model.footerModel.SetTrackTitle("")
+	model.resetProgressBar()
+	model.playlistModel.ClearPlayingTrack()
 }
 
 // announceNowPlaying sends the last.fm now-playing notification for a confirmed, non-paused play.
@@ -554,30 +567,28 @@ func (model *UIModel) scrobbleTrackFor(filePath string) scrobble.ScrobbleTrack {
 func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd {
 	playedPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
 	if !hasPlayingTrack {
-		model.footerModel.SetMode(footer.ModeIdle)
-		model.footerModel.SetTrackTitle("")
-		model.resetProgressBar()
-
+		model.setPlaybackToIdle()
 		return nil
 	}
 	if message.trackPath != playedPath {
 		return nil
 	}
 
+	model.resetProgressBar()
+
 	// as the track ended, it gets scrobbled automatically before deciding/playing the next one.
 	scrobbleCmd := model.scrobbleEndCommand()
 
-	nextTrack, hasTrack := model.playlistModel.AdvancePlayingTrack()
+	nextTrack, hasTrack := model.advanceToPlayableTrack()
 	if !hasTrack {
-		model.footerModel.SetMode(footer.ModeIdle)
-		model.footerModel.SetTrackTitle("")
-		model.resetProgressBar()
-
+		model.setPlaybackToIdle()
 		return scrobbleCmd
 	}
 
 	if playerError := model.player.Err(); playerError != nil {
 		model.PushNotification(fmt.Sprintf("playback is unavailable x_x: %v", playerError))
+		model.setPlaybackToIdle()
+
 		return scrobbleCmd
 	}
 
@@ -585,6 +596,24 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 		scrobbleCmd,
 		playbackToggleCommand(model.player, nextTrack.Path, audio.TrackTitle(&nextTrack), true),
 	)
+}
+
+// advanceToPlayableTrack advances the queue past tracks that have no decoder.
+func (model *UIModel) advanceToPlayableTrack() (audio.AudioFile, bool) {
+	queueLength := model.playlistModel.QueueLength()
+	for attempt := 0; attempt < queueLength; attempt++ {
+		nextTrack, hasTrack := model.playlistModel.AdvancePlayingTrack()
+		if !hasTrack {
+			return audio.AudioFile{}, false
+		}
+		if audio.IsTrackFormatSupported(nextTrack.Path) {
+			return nextTrack, true
+		}
+
+		model.PushNotification(fmt.Sprintf("skipping %s, unsupported format", audio.TrackTitle(&nextTrack)))
+	}
+
+	return audio.AudioFile{}, false
 }
 
 // handleVolumeUpAction increases the playback volume and reports it on the footer's volume item.

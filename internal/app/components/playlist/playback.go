@@ -20,6 +20,16 @@ func (model *Model) SetPlayingTrack(filePath string) {
 	model.rebuildCard()
 }
 
+// ClearPlayingTrack drops the recorded played track, clearing the queue card's playing highlight.
+func (model *Model) ClearPlayingTrack() {
+	if model.playedPath == "" {
+		return
+	}
+
+	model.playedPath = ""
+	model.rebuildCard()
+}
+
 // Clear empties the playlist queue, resets the playing track, and returns how many tracks were removed.
 func (model *Model) Clear() int {
 	removedCount := len(model.playlistQueue)

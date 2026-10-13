@@ -133,10 +133,12 @@ func (player *Player) Close() {
 		if player.ctrl != nil {
 			speaker.Lock()
 			player.ctrl.Streamer = nil
-			speaker.Unlock()
-		}
 
-		if player.source != nil {
+			if pipeline := player.source.swap(nil); pipeline != nil {
+				_ = pipeline.decoder.Close()
+			}
+			speaker.Unlock()
+		} else if player.source != nil {
 			if pipeline := player.source.swap(nil); pipeline != nil {
 				_ = pipeline.decoder.Close()
 			}
@@ -189,6 +191,11 @@ func (player *Player) Progress() (elapsed time.Duration, total time.Duration) {
 	}
 
 	return pipeline.sampleRate.D(pipeline.decoder.Position()), pipeline.sampleRate.D(pipeline.decoder.Len())
+}
+
+// HasTrack reports whether the speaker currently holds a track, paused or playing.
+func (player *Player) HasTrack() bool {
+	return player.source != nil && player.source.loaded()
 }
 
 // Stop drops the playing track and silences the speaker.

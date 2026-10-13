@@ -125,6 +125,11 @@ func (model *Model) FirstTrackPath() (string, bool) {
 	return model.playlistQueue[0].audioFile.Path, true
 }
 
+// QueueLength returns how many tracks the queue holds.
+func (model *Model) QueueLength() int {
+	return len(model.playlistQueue)
+}
+
 // PlayMode returns the queue's current play mode.
 func (model *Model) PlayMode() playMode {
 	return model.playMode

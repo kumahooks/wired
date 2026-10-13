@@ -2620,8 +2620,17 @@ func TestHandlePlaybackResultMessageScrobblesDisplacedTrack(t *testing.T) {
 	})
 
 	batch, isBatch := executeCmd(t, command).(tea.BatchMsg)
-	require.True(t, isBatch, "an authenticated displaced play must return the now-playing, scrobble, and progress-tick commands")
-	assert.Len(t, batch, 3, "the displaced track crossed the threshold and must add its scrobble command alongside the progress tick")
+	require.True(
+		t,
+		isBatch,
+		"an authenticated displaced play must return the now-playing, scrobble, and progress-tick commands",
+	)
+	assert.Len(
+		t,
+		batch,
+		3,
+		"the displaced track crossed the threshold and must add its scrobble command alongside the progress tick",
+	)
 
 	_, shouldScrobbleNewTrack := model.scrobbleTracker.Stop(0)
 	assert.False(t, shouldScrobbleNewTrack, "the new track is the timed one now, not yet scrobbled")
@@ -2761,6 +2770,93 @@ func TestHandleTrackEndedMessageQueueWithoutRepeatDoesNotAdvance(t *testing.T) {
 	command := model.handleTrackEndedMessage(trackEndedMessage{trackPath: "/a.flac"})
 	assert.Nil(t, command)
 	assert.Contains(t, testutil.StripANSI(model.footerModel.Render(80)), "Idle")
+	assert.NotContains(
+		t,
+		testutil.StripANSI(model.playlistModel.Render(80, 24)),
+		"▶",
+		"the queue highlight must drop with the idle transition",
+	)
+}
+
+func TestAdvanceToPlayableTrackSkipsUnsupportedFormats(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.playlistModel.PushBatch([]audio.AudioFile{
+		{Path: "/music/playing.flac", Title: "playing"},
+		{Path: "/music/unsupported.m4a", Title: "unsupported"},
+		{Path: "/music/playable.wav", Title: "playable"},
+	})
+	model.playlistModel.SetPlayingTrack("/music/playing.flac")
+
+	nextTrack, hasTrack := model.advanceToPlayableTrack()
+
+	require.True(t, hasTrack, "a supported track behind the unsupported one must be returned")
+	assert.Equal(t, "/music/playable.wav", nextTrack.Path)
+
+	playingPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	assert.True(t, hasPlayingTrack, "the played track must land on the returned one")
+	assert.Equal(t, "/music/playable.wav", playingPath)
+
+	renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Contains(t, renderedNotifications, "skipping unsupported, unsupported format")
+}
+
+func TestAdvanceToPlayableTrackReturnsSupportedNeighbourWithoutSkipping(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.playlistModel.PushBatch([]audio.AudioFile{
+		{Path: "/music/a.flac"},
+		{Path: "/music/b.mp3"},
+	})
+	model.playlistModel.SetPlayingTrack("/music/a.flac")
+
+	nextTrack, hasTrack := model.advanceToPlayableTrack()
+
+	require.True(t, hasTrack)
+	assert.Equal(t, "/music/b.mp3", nextTrack.Path)
+	assert.False(
+		t,
+		model.notificationModel.HasActiveNotifications(),
+		"a supported neighbour must be played without notifying",
+	)
+}
+
+func TestAdvanceToPlayableTrackExhaustsQueueWithoutPlayableTrack(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.playlistModel.PushBatch([]audio.AudioFile{
+		{Path: "/music/a.m4a", Title: "a"},
+		{Path: "/music/b.aac", Title: "b"},
+	})
+	model.playlistModel.SetPlayingTrack("/music/a.m4a")
+
+	nextTrack, hasTrack := model.advanceToPlayableTrack()
+
+	assert.False(t, hasTrack, "a queue without decoders must exhaust instead of looping forever")
+	assert.Equal(t, audio.AudioFile{}, nextTrack)
+
+	// the probe is bounded by the queue length, so each position is skipped exactly once.
+	renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Equal(
+		t,
+		model.playlistModel.QueueLength(),
+		strings.Count(renderedNotifications, "unsupported format"),
+		"the skip probe must be bounded by the queue length",
+	)
+}
+
+func TestAdvanceToPlayableTrackEmptyQueue(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	_, hasTrack := model.advanceToPlayableTrack()
+
+	assert.False(t, hasTrack, "an empty queue must not advance")
+	assert.False(t, model.notificationModel.HasActiveNotifications(), "an empty queue must not notify")
 }
 
 func TestTrackEndedMessageRoundsTripThroughUpdate(t *testing.T) {
