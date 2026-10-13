@@ -842,6 +842,64 @@ func TestHandleKeyPressMsgMoveLeftIsNoOp(t *testing.T) {
 	assert.Nil(t, command, "returned cmd should be nil for move left (NoAction)")
 }
 
+func TestHandleKeyPressMsgPlayPauseIsGlobal(t *testing.T) {
+	t.Parallel()
+
+	states := []struct {
+		name  string
+		state uiState
+	}{
+		{name: "library", state: uiLibrary},
+		{name: "playlist", state: uiPlaylist},
+	}
+
+	keyPresses := []struct {
+		name     string
+		keyPress tea.KeyPressMsg
+	}{
+		{name: "play or pause", keyPress: tea.KeyPressMsg{Code: 'p', Text: "p"}},
+		{name: "play or pause loaded", keyPress: tea.KeyPressMsg{Code: 'P', Text: "P"}},
+	}
+
+	for _, state := range states {
+		for _, keyPress := range keyPresses {
+			t.Run(state.name+"/"+keyPress.name, func(t *testing.T) {
+				t.Parallel()
+
+				model := newTestUI(t)
+				model.setState(state.state)
+
+				model.Update(keyPress.keyPress)
+
+				renderedNotifications := model.notificationModel.Render(80, 24)
+				assert.Contains(
+					t,
+					flattenRender(testutil.StripANSI(renderedNotifications)),
+					"the queue is empty, nothing to play w_w",
+					"the play/pause key must reach the playback handler wherever the footer renders",
+				)
+			})
+		}
+	}
+}
+
+func TestHandleKeyPressMsgPlayPauseIgnoredWithoutFooter(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiInitializing)
+
+	model.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
+
+	renderedNotifications := model.notificationModel.Render(80, 24)
+	assert.NotContains(
+		t,
+		flattenRender(testutil.StripANSI(renderedNotifications)),
+		"the queue is empty, nothing to play w_w",
+		"play/pause must not route while the footer is not rendered",
+	)
+}
+
 func TestHandleKeyPressMsgWhichKeyRouting(t *testing.T) {
 	t.Parallel()
 

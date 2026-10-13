@@ -211,22 +211,6 @@ func TestHandleMessageIgnoresNonKeyMessages(t *testing.T) {
 	assert.Len(t, model.playlistQueue, 3)
 }
 
-func TestHandleMessagePlayPauseReturnsAction(t *testing.T) {
-	t.Parallel()
-
-	model := newPopulatedTestModel(t)
-
-	assert.Equal(t, action.PlayOrPauseAction{}, pressKey(model, 'p'))
-}
-
-func TestHandleMessagePlayPauseLoadedReturnsAction(t *testing.T) {
-	t.Parallel()
-
-	model := newPopulatedTestModel(t)
-
-	assert.Equal(t, action.PlayPauseLoadedAction{}, pressKey(model, 'P'))
-}
-
 func TestClearEmptyQueueReturnsZero(t *testing.T) {
 	t.Parallel()
 

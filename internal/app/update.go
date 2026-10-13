@@ -172,8 +172,14 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(action.OpenPlaylistAction{})
 	}
 
-	// Volume keys work wherever the footer renders.
+	// Playback keys work wherever the footer renders.
 	if model.isFooterVisible() {
+		if key.Matches(message, model.keyMap.PlayPause) {
+			return model.handleComponentAction(action.PlayOrPauseAction{})
+		}
+		if key.Matches(message, model.keyMap.PlayPauseLoaded) {
+			return model.handleComponentAction(action.PlayPauseLoadedAction{})
+		}
 		if key.Matches(message, model.keyMap.VolumeUp) {
 			return model.handleComponentAction(action.VolumeUpAction{})
 		}

@@ -147,7 +147,7 @@ func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 	model.keyMap = resolvedKeyMap
 }
 
-// HandleMessage handles keyboard navigation and the play or pause key for the queue card.
+// HandleMessage handles keyboard navigation for the queue card.
 func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	keyPress, ok := message.(tea.KeyPressMsg)
 	if !ok {
@@ -157,10 +157,6 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	switch {
 	case key.Matches(keyPress, model.keyMap.ChangeMode):
 		model.CyclePlayMode()
-	case key.Matches(keyPress, model.keyMap.PlayPause):
-		return action.PlayOrPauseAction{}
-	case key.Matches(keyPress, model.keyMap.PlayPauseLoaded):
-		return action.PlayPauseLoadedAction{}
 	case key.Matches(keyPress, model.keyMap.MoveUp):
 		model.moveCursorVertically(-1)
 	case key.Matches(keyPress, model.keyMap.MoveDown):
