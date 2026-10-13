@@ -70,7 +70,7 @@ func TestNewDefaults(t *testing.T) {
 	assert.Equal(t, RepeatModeAll, model.RepeatMode(), "repeat mode = %v, want all", model.RepeatMode())
 
 	rendered := model.playlistCard.card.Render(60, 10)
-	assert.Contains(t, rendered, "the queue is empty. enqueue tracks")
+	assert.Contains(t, rendered, "the queue is empty~ enqueue tracks")
 	assert.Contains(t, rendered, "queue · 0 tracks")
 }
 

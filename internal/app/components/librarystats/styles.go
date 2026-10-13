@@ -69,7 +69,7 @@ func newStyle(resolvedTheme theme.Theme) Style {
 
 		// the buttons in this component have two states: either the cursor is selecting them, or not.
 		buttonFocused: lipgloss.NewStyle().
-			Foreground(resolvedTheme.TextStrong).
+			Foreground(resolvedTheme.Surface).
 			Background(resolvedTheme.AccentInteractive).
 			Bold(true).
 			Padding(0, 2),

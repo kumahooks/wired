@@ -26,7 +26,7 @@ const (
 	smallWindowText = "the window is too small to render the playlist."
 
 	// the hint rendered inside the queue card when the queue holds no tracks.
-	emptyQueueHint = "the queue is empty. enqueue tracks from the library."
+	emptyQueueHint = "the queue is empty~ enqueue tracks from the library. owo"
 
 	sequentialModeLabel = "sequential" // the label of the sequential play mode.
 	shuffleModeLabel    = "shuffle"    // the label of the shuffle play mode.
