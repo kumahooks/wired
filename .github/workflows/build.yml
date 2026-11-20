@@ -1,8 +1,11 @@
 name: Build
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 jobs:
-  build:
+  linux:
     name: Build (linux, amd64)
     runs-on: ubuntu-latest
     steps:
@@ -65,3 +68,69 @@ jobs:
         with:
           name: wired (linux, amd64)
           path: wired-linux-amd64.tar.gz
+
+  windows:
+    name: Build (windows, amd64)
+    needs: linux
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 (UCRT64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          # Windows links the MSYS2 packaged taglib instead of the 2.3.1 pin used by Linux.
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-ntldd
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-taglib
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+          CC: gcc
+          CXX: g++
+          PKG_CONFIG_PATH: /ucrt64/lib/pkgconfig
+        run: |
+          go version
+          pkg-config --cflags --libs taglib
+          go build -trimpath -buildvcs=false -ldflags="-s -w" -o wired.exe ./cmd/wired
+
+      - name: Collect runtime DLLs
+        run: |
+          set -euo pipefail
+
+          mkdir -p dist
+          cp wired.exe dist/
+
+          ntldd -R dist/wired.exe > "$RUNNER_TEMP/ntldd.txt" 2>&1 || true
+          sed -n 's/.*=> \(.*\.dll\).*/\1/p' "$RUNNER_TEMP/ntldd.txt" \
+            | grep -i 'ucrt64' \
+            | while read -r dll; do
+                cp "$(cygpath -u "$dll")" dist/
+              done
+
+          test -f dist/libtag_c-2.dll
+          test -f dist/libtag-2.dll
+          test -f dist/libstdc++-6.dll
+          test -f dist/libgcc_s_seh-1.dll
+          test -f dist/libwinpthread-1.dll
+          test -f dist/zlib1.dll || test -f dist/libz-1.dll
+          ls -l dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: wired (windows, amd64)
+          path: dist/
+          if-no-files-found: error
