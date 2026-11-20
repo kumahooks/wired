@@ -1,0 +1,47 @@
+name: Setup Linux build environment
+description: Restore or build taglib 2.3.1, register it, and install the ALSA headers.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore taglib from cache
+      id: taglib-cache
+      uses: actions/cache@v4
+      with:
+        path: /opt/taglib
+        key: taglib-2.3.1-${{ runner.os }}-shared
+
+    - name: Install build tools
+      if: steps.taglib-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake pkg-config ninja-build zlib1g-dev
+
+    - name: Build taglib 2.3.1
+      if: steps.taglib-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo mkdir -p /opt/taglib
+        sudo chown "$(whoami)" /opt/taglib
+        curl -fsSL -o "$RUNNER_TEMP/taglib.tar.gz" \
+          https://github.com/taglib/taglib/releases/download/v2.3.1/taglib-2.3.1.tar.gz
+        tar -xzf "$RUNNER_TEMP/taglib.tar.gz" -C "$RUNNER_TEMP"
+        cmake -S "$RUNNER_TEMP/taglib-2.3.1" -B "$RUNNER_TEMP/taglib-build" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=/opt/taglib \
+          -DBUILD_SHARED_LIBS=ON
+        cmake --build "$RUNNER_TEMP/taglib-build"
+        cmake --install "$RUNNER_TEMP/taglib-build"
+
+    - name: Register taglib
+      shell: bash
+      run: |
+        echo "PKG_CONFIG_PATH=/opt/taglib/lib/pkgconfig" >> "$GITHUB_ENV"
+        echo "LD_LIBRARY_PATH=/opt/taglib/lib" >> "$GITHUB_ENV"
+
+    - name: Install ALSA headers (necessary for oto/v3 linux build)
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libasound2-dev

@@ -5,50 +5,15 @@ on:
   workflow_dispatch:
 
 jobs:
-  linux:
-    name: Build (linux, amd64)
+  test:
+    name: Test (linux, amd64)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Restore taglib from cache
-        id: taglib-cache
-        uses: actions/cache@v4
-        with:
-          path: /opt/taglib
-          key: taglib-2.3.1-${{ runner.os }}-shared
-
-      - name: Install build tools
-        if: steps.taglib-cache.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake pkg-config ninja-build zlib1g-dev
-
-      - name: Build taglib 2.3.1
-        if: steps.taglib-cache.outputs.cache-hit != 'true'
-        run: |
-          sudo mkdir -p /opt/taglib
-          sudo chown "$(whoami)" /opt/taglib
-          curl -fsSL -o "$RUNNER_TEMP/taglib.tar.gz" \
-            https://github.com/taglib/taglib/releases/download/v2.3.1/taglib-2.3.1.tar.gz
-          tar -xzf "$RUNNER_TEMP/taglib.tar.gz" -C "$RUNNER_TEMP"
-          cmake -S "$RUNNER_TEMP/taglib-2.3.1" -B "$RUNNER_TEMP/taglib-build" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/opt/taglib \
-            -DBUILD_SHARED_LIBS=ON
-          cmake --build "$RUNNER_TEMP/taglib-build"
-          cmake --install "$RUNNER_TEMP/taglib-build"
-
-      - name: Register taglib
-        run: |
-          echo "PKG_CONFIG_PATH=/opt/taglib/lib/pkgconfig" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=/opt/taglib/lib" >> "$GITHUB_ENV"
-
-      - name: Install ALSA headers (necessary for oto/v3 linux build)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev
+      - name: Setup Linux build environment
+        uses: ./.github/actions/setup-linux
 
       - uses: actions/setup-go@v5
         with:
@@ -56,6 +21,21 @@ jobs:
 
       - name: Test
         run: go test ./...
+
+  linux:
+    name: Build (linux, amd64)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Linux build environment
+        uses: ./.github/actions/setup-linux
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
 
       - name: Build
         run: go build -trimpath -ldflags="-s -w" -o wired ./cmd/wired
@@ -71,7 +51,7 @@ jobs:
 
   windows:
     name: Build (windows, amd64)
-    needs: linux
+    needs: test
     runs-on: windows-latest
     defaults:
       run:
@@ -95,6 +75,10 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Locate Go
+        shell: bash
+        run: echo "GO_BIN_DIR=$(cygpath -u "$(go env GOROOT)")/bin" >> "$GITHUB_ENV"
+
       - name: Build
         env:
           CGO_ENABLED: "1"
@@ -102,6 +86,7 @@ jobs:
           CXX: g++
           PKG_CONFIG_PATH: /ucrt64/lib/pkgconfig
         run: |
+          export PATH="$GO_BIN_DIR:$PATH"
           go version
           pkg-config --cflags --libs taglib
           go build -trimpath -buildvcs=false -ldflags="-s -w" -o wired.exe ./cmd/wired
