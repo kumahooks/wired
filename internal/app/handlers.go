@@ -147,7 +147,7 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 		model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
 
 		model.setState(uiLibrary)
-		return nil
+		return model.reconcileCoverSupport()
 	}
 
 	// without any cache, show to the user warnings/errors if any, and let them proceed if willing.
@@ -292,7 +292,7 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 		fmt.Sprintf("%d files have been discovered and parsed successfully", message.parsedCount),
 	)
 
-	return nil
+	return model.reconcileCoverSupport()
 }
 
 // handlePlaylistEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.
@@ -618,16 +618,38 @@ func (model *UIModel) advanceToPlayableTrack() (audio.AudioFile, bool) {
 
 // handleVolumeUpAction increases the playback volume and reports it on the footer's volume item.
 func (model *UIModel) handleVolumeUpAction() tea.Cmd {
-	model.player.SetVolume(model.player.Volume() + volumeStepPercent)
-	model.footerModel.SetVolume(model.player.Volume())
+	volumeResult := model.player.Volume()
+	if volumeResult == 100 {
+		return nil
+	}
+
+	if volumeResult < 10 {
+		volumeResult += 1
+	} else {
+		volumeResult += volumeStepPercent
+	}
+
+	model.player.SetVolume(volumeResult)
+	model.footerModel.SetVolume(volumeResult)
 
 	return nil
 }
 
 // handleVolumeDownAction decreases the playback volume and reports it on the footer's volume item.
 func (model *UIModel) handleVolumeDownAction() tea.Cmd {
-	model.player.SetVolume(model.player.Volume() - volumeStepPercent)
-	model.footerModel.SetVolume(model.player.Volume())
+	volumeResult := model.player.Volume()
+	if volumeResult == 0 {
+		return nil
+	}
+
+	if volumeResult <= 10 {
+		volumeResult -= 1
+	} else {
+		volumeResult -= volumeStepPercent
+	}
+
+	model.player.SetVolume(volumeResult)
+	model.footerModel.SetVolume(volumeResult)
 
 	return nil
 }
