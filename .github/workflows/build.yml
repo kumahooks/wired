@@ -79,6 +79,11 @@ jobs:
         shell: bash
         run: echo "GO_BIN_DIR=$(cygpath -u "$(go env GOROOT)")/bin" >> "$GITHUB_ENV"
 
+      - name: Download modules
+        run: |
+          export PATH="$GO_BIN_DIR:$PATH"
+          go mod download
+
       - name: Build
         env:
           CGO_ENABLED: "1"
@@ -89,7 +94,7 @@ jobs:
           export PATH="$GO_BIN_DIR:$PATH"
           go version
           pkg-config --cflags --libs taglib
-          go build -trimpath -buildvcs=false -ldflags="-s -w" -o wired.exe ./cmd/wired
+          go build -v -trimpath -buildvcs=false -ldflags="-s -w" -o wired.exe ./cmd/wired
 
       - name: Collect runtime DLLs
         run: |
