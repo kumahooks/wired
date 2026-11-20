@@ -43,15 +43,20 @@ func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
 
 // renderCards draws the card grid: two side-by-side cards, each exactly half the available width, both full height.
 func (model *Model) renderCards(windowWidth int, windowHeight int) string {
-	availableWidth := windowWidth - screenPaddingWidth*2
-	availableHeight := windowHeight - screenPaddingHeight*2 - headerHeight
-
-	mainWidth := availableWidth / 2
-	secondWidth := availableWidth - mainWidth
+	mainWidth, secondWidth, availableHeight := gridDimensions(windowWidth, windowHeight)
 
 	return lipgloss.JoinHorizontal(
 		lipgloss.Left,
-		model.cards[0].card.Render(mainWidth, availableHeight),
-		model.cards[1].card.Render(secondWidth, availableHeight),
+		model.mainCard.card.Render(mainWidth, availableHeight),
+		model.albumCard.Render(secondWidth, availableHeight),
 	)
+}
+
+// gridDimensions resolves the card grid's widths and content height from the library's window size.
+func gridDimensions(windowWidth int, windowHeight int) (mainWidth int, secondWidth int, cardHeight int) {
+	availableWidth := windowWidth - screenPaddingWidth*2
+	availableHeight := windowHeight - screenPaddingHeight*2 - headerHeight
+	mainWidth = availableWidth / 2
+
+	return mainWidth, availableWidth - mainWidth, availableHeight
 }

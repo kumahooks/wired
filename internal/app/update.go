@@ -13,6 +13,8 @@ import (
 func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	var commands []tea.Cmd
 
+	featuresChanged := foldTerminalFeatures(&model.terminalFeatures, message)
+
 	switch message := message.(type) {
 	// Initialization Step 1: Config loaded.
 	case configLoadedMessage:
@@ -100,7 +102,38 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 
 	// Notification expiration: drain expire commands queued, if any.
 	commands = append(commands, model.drainNotificationCmds()...)
+
+	// A terminal feature message can change the cover support, so the cover is reconciled only then.
+	if featuresChanged {
+		if _, isResize := message.(tea.WindowSizeMsg); isResize {
+			model.libraryModel.InvalidateCoverTransmit()
+		}
+
+		commands = append(commands, model.reconcileCoverSupport())
+	}
+
 	return model, tea.Batch(commands...)
+}
+
+// reconcileCoverSupport pushes the terminal's graphics support and cell size into the library view. The cover only renders
+// in the library, so a hidden or empty library transmits nothing.
+func (model *UIModel) reconcileCoverSupport() tea.Cmd {
+	if model.state != uiLibrary {
+		return nil
+	}
+
+	catalog := model.libraryModel.Catalog()
+	if catalog == nil || (len(catalog.Artists) == 0 && len(catalog.Albums) == 0) {
+		return nil
+	}
+
+	cellPixelWidth, cellPixelHeight := model.terminalFeatures.CellPixelSize()
+
+	return model.libraryModel.ApplyCoverSupport(
+		model.terminalFeatures.SupportsKittyGraphics(),
+		cellPixelWidth,
+		cellPixelHeight,
+	)
 }
 
 // cancelCurrentLibraryDiscovery aborts the current library discovery, if any, so its goroutine exits and stops feeding the waiter.
@@ -122,6 +155,7 @@ func (model *UIModel) cancelCurrentLastfmAuthentication() {
 func (model *UIModel) handleWindowResize(message tea.WindowSizeMsg) tea.Cmd {
 	model.windowWidth = message.Width
 	model.windowHeight = message.Height
+	model.libraryModel.SetViewport(model.windowWidth, model.contentHeight())
 
 	return nil
 }
@@ -146,7 +180,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	// The librarystats and last.fm overlays are modal too, consuming every key while open.
 	if model.openOverlay != overlayNone {
 		if key.Matches(message, model.keyMap.GoBack) {
-			model.openOverlay = overlayNone
+			model.setOpenOverlay(overlayNone)
 			return nil
 		}
 
@@ -255,16 +289,16 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	// UI movement actions.
 	case action.OpenLibraryAction:
 		model.setState(uiLibrary)
-		return nil
+		return model.reconcileCoverSupport()
 	case action.OpenPlaylistAction:
 		model.setState(uiPlaylist)
 		return nil
 	case action.OpenLibraryStatsAction:
-		model.openOverlay = overlayLibraryStats
+		model.setOpenOverlay(overlayLibraryStats)
 		model.libraryStatsModel.Open()
 		return nil
 	case action.OpenLastfmAction:
-		model.openOverlay = overlayLastfm
+		model.setOpenOverlay(overlayLastfm)
 		model.lastfmModel.Open()
 		return nil
 

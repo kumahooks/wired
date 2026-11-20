@@ -5,88 +5,27 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"wired/internal/app/components/box"
 )
 
 // Render draws the card with the bottom texts embedded in the bottom border, wrapping the row content.
 func (model *Model) Render(width int, height int) string {
-	cardBorder := lipgloss.RoundedBorder()
-	if bottom := renderBottomBorder(model.bottomTexts, model.bottomTextsDirection, width-borderWidth); bottom != "" {
-		cardBorder.Bottom = bottom
-	}
-
-	content := lipgloss.NewStyle().
-		Width(width - borderWidth).
-		Height(height - borderHeight).
-		AlignVertical(lipgloss.Top).
-		Render(model.renderContent(width, height-borderHeight))
-
+	border := model.style.card
 	if model.focused {
-		return model.style.cardFocused.Border(cardBorder).Render(content)
+		border = model.style.cardFocused
 	}
 
-	return model.style.card.Border(cardBorder).Render(content)
-}
-
-// renderBottomBorder composes the full bottom edge with as many texts as fit.
-func renderBottomBorder(bottomTexts []string, direction BottomBorderTextsDirection, edgeWidth int) string {
-	if len(bottomTexts) == 0 {
-		return ""
-	}
-
-	// each rendered text costs its own width plus its two tee edges.
-	widthUsedTotal := 0
-	var renderedTextsWidths []int
-	for index, text := range bottomTexts {
-		widthCost := ansi.StringWidth(text) + bottomBorderEdgesWidth
-		if index > 0 {
-			widthCost++
-		}
-
-		if widthUsedTotal+widthCost+bottomBorderMinLeftSize+bottomBorderMinRightSize > edgeWidth {
-			break
-		}
-
-		widthUsedTotal += widthCost
-		renderedTextsWidths = append(renderedTextsWidths, widthCost)
-	}
-	if widthUsedTotal == 0 {
-		return ""
-	}
-
-	widthLeft := edgeWidth - widthUsedTotal
-	bottomBorderText := make([]string, 0, len(renderedTextsWidths)*2+bottomBorderEdgesWidth)
-	switch direction {
-	case RightToLeft:
-		bottomBorderText = append(
-			bottomBorderText,
-			strings.Repeat(bottomBorderCharacter, widthLeft-bottomBorderMinLeftSize),
-		)
-		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsWidths)])...)
-		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, bottomBorderMinRightSize))
-	case LeftToRight:
-		bottomBorderText = append(bottomBorderText, strings.Repeat(bottomBorderCharacter, bottomBorderMinLeftSize))
-		bottomBorderText = append(bottomBorderText, renderBottomTexts(bottomTexts[:len(renderedTextsWidths)])...)
-		bottomBorderText = append(
-			bottomBorderText,
-			strings.Repeat(bottomBorderCharacter, widthLeft-bottomBorderMinRightSize),
-		)
-	}
-
-	return strings.Join(bottomBorderText, "")
-}
-
-// renderBottomTexts renders each text within tee-shaped "gates".
-func renderBottomTexts(texts []string) []string {
-	renderedTexts := make([]string, 0, len(texts))
-	for index, text := range texts {
-		if index > 0 {
-			renderedTexts = append(renderedTexts, bottomBorderCharacter)
-		}
-
-		renderedTexts = append(renderedTexts, bottomBorderLeftEdge+text+bottomBorderRightEdge)
-	}
-
-	return renderedTexts
+	return box.Render(
+		model.renderContent(width, height-box.BorderHeight),
+		box.Options{
+			Width:       width,
+			Height:      height,
+			Border:      border,
+			BottomTexts: model.bottomTexts,
+			Direction:   model.bottomTextsDirection,
+		},
+	)
 }
 
 // renderContent draws the card's inner content: either its rows, or the empty-text hint when the card holds no rows.
@@ -96,7 +35,7 @@ func (model *Model) renderContent(width int, innerHeight int) string {
 			return ""
 		}
 
-		return model.style.emptyText.Render(ansi.Wordwrap(model.emptyText, max(width-borderWidth, 0), " "))
+		return model.style.emptyText.Render(ansi.Wordwrap(model.emptyText, max(width-box.BorderWidth, 0), " "))
 	}
 
 	return model.renderRows(width, innerHeight)
@@ -295,5 +234,5 @@ func (model *Model) renderRowBody(row Row, width int, columnWidths []int) string
 
 // rowWidthFor resolves the width available to a row's body: the card's inner width minus the indent gutter.
 func rowWidthFor(row Row, width int) int {
-	return width - borderWidth - row.Indent*rowIndentWidth
+	return width - box.BorderWidth - row.Indent*rowIndentWidth
 }

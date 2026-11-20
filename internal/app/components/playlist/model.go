@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"wired/internal/app/action"
+	"wired/internal/app/components/box"
 	"wired/internal/app/components/card"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
@@ -34,7 +35,7 @@ func New(defaultKeyMap keymap.KeyMap, player *audio.Player, publishTrackEnded fu
 			repeatModeLabel(model.repeatMode),
 			queueLabel(0),
 		},
-		card.RightToLeft,
+		box.RightToLeft,
 	)
 	model.playlistCard.card.SetColumnHeaders(queueColumnHeaders())
 	model.playlistCard.card.SetColumnWidths(queueColumnWidthPercents())
@@ -196,7 +197,7 @@ func (model *Model) rebuildCard() {
 			repeatModeLabel(model.repeatMode),
 			queueLabel(len(model.playlistQueue)),
 		},
-		card.RightToLeft,
+		box.RightToLeft,
 	)
 }
 

@@ -1,6 +1,7 @@
 package library
 
 import (
+	"wired/internal/app/components/albumcard"
 	"wired/internal/app/components/card"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
@@ -29,13 +30,12 @@ type EnqueueTarget struct {
 	Value string      // an artist key, an album key, or a file path, based on Kind.
 }
 
-// listCard holds the state of one card in the library view's card grid.
+// listCard holds the main card's state.
 type listCard struct {
-	card      *card.Model     // the rendered card box.
-	rows      []card.Row      // rows is the card's logical row list, the source of truth for navigation.
-	cursor    int             // cursor is the focused row index within rows, -1 for no selection.
-	cursorKey string          // cursorKey is the key of the row under the cursor.
-	expanded  map[string]bool // expanded tracks which album keys render their files inline in artist mode.
+	card      *card.Model // the rendered card box.
+	rows      []card.Row  // rows is the card's logical row list, the source of truth for navigation.
+	cursor    int         // cursor is the focused row index within rows, -1 for no selection.
+	cursorKey string      // cursorKey is the key of the row under the cursor.
 }
 
 // Model holds the library browser view state and data.
@@ -44,7 +44,8 @@ type Model struct {
 	catalog *audio.Catalog
 
 	mode        artistAlbumState // mode is the main card's artist/album list mode.
-	cards       []listCard       // index 0 is the main card, index 1 the mode's second card.
+	mainCard    *listCard        // mainCard is the left card, listing artists or albums.
+	albumCard   *albumcard.Model // albumCard is the right card, listing the selected artist's albums or album's tracks.
 	focusedCard int              // which card is focused.
 
 	// keymap is used to properly map actions.

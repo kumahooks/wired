@@ -74,11 +74,10 @@ func TestNewSeedsEmptyDefaults(t *testing.T) {
 	model := newTestModel(t)
 
 	assert.Equal(t, artistList, model.mode)
-	require.Len(t, model.cards, 2)
-	assert.NotNil(t, model.cards[0].card)
-	assert.NotNil(t, model.cards[1].card)
-	assert.Empty(t, model.cards[0].rows)
-	assert.Empty(t, model.cards[1].rows)
+	assert.NotNil(t, model.mainCard.card)
+	assert.NotNil(t, model.albumCard)
+	assert.Empty(t, model.mainCard.rows)
+	assert.Equal(t, 0, model.albumCard.RowCount())
 	assert.Equal(t, "Artist", model.mainCardLabel())
 	assert.Equal(t, "Albums", model.secondCardLabel())
 	assert.Equal(t, testutil.DefaultKeyMap(t), model.keyMap)
@@ -91,9 +90,9 @@ func TestNewEmptyCatalogMainCursorSeedsToZero(t *testing.T) {
 	model := newTestModel(t)
 
 	// the main card owns a selection whenever rows exist, but an empty catalog leaves cursor at 0 with no key.
-	assert.Equal(t, 0, model.mainCard().cursor)
-	assert.Equal(t, "", model.mainCard().cursorKey)
-	assert.Equal(t, -1, model.secondCard().cursor)
+	assert.Equal(t, 0, model.mainCard.cursor)
+	assert.Equal(t, "", model.mainCard.cursorKey)
+	assert.Equal(t, -1, model.albumCard.Cursor())
 }
 
 func TestSetCatalogResolvesCursorByKeptKey(t *testing.T) {
@@ -101,15 +100,15 @@ func TestSetCatalogResolvesCursorByKeptKey(t *testing.T) {
 
 	model := newTestModel(t)
 	model.SetCatalog(buildTestCatalog())
-	artistBKey := model.mainCard().rows[1].Key
+	artistBKey := model.mainCard.rows[1].Key
 
 	// move onto artist b, then adopt a catalog that still contains artist b.
 	model.moveCursorVertically(1)
-	require.Equal(t, artistBKey, model.mainCard().cursorKey)
+	require.Equal(t, artistBKey, model.mainCard.cursorKey)
 	model.SetCatalog(model.catalog)
 
-	assert.Equal(t, artistBKey, model.mainCard().cursorKey)
-	assert.Equal(t, 1, model.mainCard().cursor)
+	assert.Equal(t, artistBKey, model.mainCard.cursorKey)
+	assert.Equal(t, 1, model.mainCard.cursor)
 }
 
 func TestSetCatalogStaleKeyReSeedsToFirstRow(t *testing.T) {
@@ -120,59 +119,50 @@ func TestSetCatalogStaleKeyReSeedsToFirstRow(t *testing.T) {
 
 	// cursor on artist b, then adopt a catalog without it.
 	model.moveCursorVertically(1)
-	artistBKey := model.mainCard().cursorKey
+	artistBKey := model.mainCard.cursorKey
 
 	catalog := &audio.Catalog{Artists: model.catalog.Artists[:1]}
 	model.SetCatalog(catalog)
 
-	assert.Equal(t, 0, model.mainCard().cursor)
-	assert.Equal(t, model.mainCard().rows[0].Key, model.mainCard().cursorKey)
-	assert.NotEqual(t, artistBKey, model.mainCard().cursorKey)
+	assert.Equal(t, 0, model.mainCard.cursor)
+	assert.Equal(t, model.mainCard.rows[0].Key, model.mainCard.cursorKey)
+	assert.NotEqual(t, artistBKey, model.mainCard.cursorKey)
 }
 
-func TestSetCatalogNilResetsSelectionAndExpansion(t *testing.T) {
+func TestSetCatalogNilResetsSelection(t *testing.T) {
 	t.Parallel()
 
 	model := newPopulatedTestModel(t)
 
-	// expand the first album of the first artist, then adopt a nil catalog.
+	// select a track in the album card, then adopt a nil catalog.
 	model.moveCursorHorizontally(1)
-	model.toggleExpansion()
-	require.Len(t, model.secondCard().rows, 5)
+	model.moveCursorVertically(1)
+	require.NotEqual(t, -1, model.albumCard.Cursor())
 	model.SetCatalog(nil)
 
-	assert.Equal(t, "", model.mainCard().cursorKey)
-	assert.Equal(t, "", model.secondCard().cursorKey)
-	assert.Empty(t, model.secondCard().expanded)
-	assert.Empty(t, model.mainCard().rows)
-	assert.Nil(t, model.secondCard().rows)
+	assert.Equal(t, "", model.mainCard.cursorKey)
+	assert.Equal(t, -1, model.albumCard.Cursor())
+	assert.Empty(t, model.mainCard.rows)
+	assert.Equal(t, 0, model.albumCard.RowCount())
 }
 
-func TestSetCatalogSameAlbumNameUnderDifferentArtistDeselects(t *testing.T) {
+func TestSetCatalogStaleSecondCardKeyDeselects(t *testing.T) {
 	t.Parallel()
 
 	model := newPopulatedTestModel(t)
 
-	// artist a and artist b both have "album x". the album key carries the artist, so moving the main selection from
-	// artist a to artist b must drop the second card's selection instead of silently keeping it.
+	// select a track under artist a, then move the main selection onto artist b. artist a's file key no longer exists,
+	// so the album card's selection drops instead of silently keeping it.
 	model.moveCursorHorizontally(1)
-	albumKey := model.secondCard().rows[0].Key
-	model.toggleExpansion()
-	require.True(t, model.secondCard().expanded[albumKey])
+	model.moveCursorVertically(1)
+	require.NotEqual(t, -1, model.albumCard.Cursor())
 
-	// refocus the main card, move onto artist b, then refocus the second card. the stale selection is dropped and the
-	// card re-seeds onto its first row, since "artist b's album x" is a different row key than the expanded album.
 	model.moveCursorHorizontally(-1)
 	model.moveCursorVertically(1)
-	model.moveCursorHorizontally(1)
 
-	assert.Equal(t, "artist b\x00album x", model.secondCard().cursorKey)
-	assert.NotEqual(t, albumKey, model.secondCard().cursorKey)
-	assert.False(
-		t,
-		model.secondCard().expanded[model.secondCard().cursorKey],
-		"artist b's same-named album must not inherit artist a's expansion",
-	)
+	assert.Equal(t, -1, model.albumCard.Cursor())
+	_, ok := model.albumCard.Selected()
+	assert.False(t, ok)
 }
 
 func TestApplyThemeRebuildsStyleAndCards(t *testing.T) {
@@ -201,24 +191,21 @@ func TestChangeCardModeResetsSecondCardAndLabels(t *testing.T) {
 
 	model := newPopulatedTestModel(t)
 
-	// select artist a, focus the second card, expand its first album, then switch modes.
+	// focus the album card and select one of its rows, then switch modes.
 	model.moveCursorHorizontally(1)
-	require.NotEmpty(t, model.secondCard().rows)
-	model.toggleExpansion()
-	require.Len(t, model.secondCard().rows, 5)
+	require.NotEqual(t, 0, model.albumCard.RowCount())
+	model.moveCursorVertically(1)
 
 	model.changeCardMode()
 
 	assert.Equal(t, albumList, model.mode)
 	assert.Equal(t, "Album", model.mainCardLabel())
 	assert.Equal(t, "Files", model.secondCardLabel())
-	assert.Empty(t, model.secondCard().expanded)
-	assert.Equal(t, -1, model.secondCard().cursor)
-	assert.Equal(t, "", model.secondCard().cursorKey)
+	assert.Equal(t, -1, model.albumCard.Cursor())
 	assert.Equal(t, 0, model.focusedCard)
 	// the main card re-seeds onto the first album row.
-	assert.Equal(t, 0, model.mainCard().cursor)
-	assert.NotEmpty(t, model.mainCard().rows)
+	assert.Equal(t, 0, model.mainCard.cursor)
+	assert.NotEmpty(t, model.mainCard.rows)
 
 	// switching back restores artist mode with a re-seeded cursor and the focus on the main card.
 	model.changeCardMode()
@@ -227,7 +214,7 @@ func TestChangeCardModeResetsSecondCardAndLabels(t *testing.T) {
 	assert.Equal(t, "Artist", model.mainCardLabel())
 	assert.Equal(t, "Albums", model.secondCardLabel())
 	assert.Equal(t, 0, model.focusedCard)
-	assert.Equal(t, 0, model.mainCard().cursor)
+	assert.Equal(t, 0, model.mainCard.cursor)
 }
 
 func TestTrackTitleFallsBackToPath(t *testing.T) {
@@ -263,12 +250,12 @@ func TestHandleMessageUnmappedKeyIsNoOp(t *testing.T) {
 	t.Parallel()
 
 	model := newPopulatedTestModel(t)
-	beforeCursor := model.mainCard().cursor
+	beforeCursor := model.mainCard.cursor
 
 	gotAction := model.HandleMessage(tea.KeyPressMsg{Code: 'q', Text: "q"})
 
 	assert.Equal(t, action.NoAction{}, gotAction)
-	assert.Equal(t, beforeCursor, model.mainCard().cursor)
+	assert.Equal(t, beforeCursor, model.mainCard.cursor)
 }
 
 func TestCatalogReturnsSetCatalog(t *testing.T) {
@@ -291,48 +278,37 @@ func TestSelectedEnqueueResolvesPerCardAndIndent(t *testing.T) {
 	target, ok := model.EnqueueSelected()
 	require.True(t, ok)
 	assert.Equal(t, EnqueueArtist, target.Kind)
-	assert.Equal(t, model.mainCard().rows[0].Key, target.Value)
+	assert.Equal(t, model.mainCard.rows[0].Key, target.Value)
 
 	// main card, album mode: the row's key is the album key.
 	model.changeCardMode()
 	target, ok = model.EnqueueSelected()
 	require.True(t, ok)
 	assert.Equal(t, EnqueueAlbum, target.Kind)
-	assert.Equal(t, model.mainCard().rows[0].Key, target.Value)
+	assert.Equal(t, model.mainCard.rows[0].Key, target.Value)
 
-	// switch back to artist mode, focus the second card on its album row.
+	// switch back to artist mode, focus the album card on its first album header row.
 	model.changeCardMode()
 	model.moveCursorHorizontally(1)
 	target, ok = model.EnqueueSelected()
 	require.True(t, ok)
 	assert.Equal(t, EnqueueAlbum, target.Kind)
-	assert.Equal(t, model.secondCard().rows[0].Key, target.Value)
+	assert.Equal(t, model.catalog.Artists[0].Albums[0].Key, target.Value)
 
-	// expand the album under the cursor: the child rows resolve as tracks.
-	expandedKey := model.secondCard().cursorKey
-	model.toggleExpansion()
-	require.True(t, model.secondCard().expanded[expandedKey])
-	require.Equal(t, 1, model.secondCard().rows[1].Indent)
+	// the child rows are always expanded, so the next row resolves as a track.
 	model.moveCursorVertically(1)
 	target, ok = model.EnqueueSelected()
 	require.True(t, ok)
 	assert.Equal(t, EnqueueTrack, target.Kind)
-	assert.Equal(t, model.secondCard().rows[1].Key, target.Value)
+	assert.Equal(t, model.catalog.Artists[0].Albums[0].Files[0].Path, target.Value)
 
-	// a child row resolves to its parent album when treated as an album target.
-	require.Equal(t, 1, model.secondCard().rows[1].Indent)
-	model.secondCard().cursor = 1
-	target, ok = model.EnqueueSelected()
-	require.True(t, ok)
-	assert.Equal(t, EnqueueTrack, target.Kind)
-
-	// album mode's second card rows are plain file rows.
+	// album mode's album card rows are plain file rows.
 	model.changeCardMode()
 	model.moveCursorHorizontally(1)
 	target, ok = model.EnqueueSelected()
 	require.True(t, ok)
 	assert.Equal(t, EnqueueTrack, target.Kind)
-	assert.Equal(t, model.secondCard().rows[0].Key, target.Value)
+	assert.Equal(t, model.catalog.Albums[0].Files[0].Path, target.Value)
 }
 
 func TestSelectedEnqueueEmptyCatalogDeselects(t *testing.T) {

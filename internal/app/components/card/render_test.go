@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
+	"wired/internal/app/components/box"
 	"wired/internal/core/testutil"
 )
 
@@ -72,7 +73,7 @@ func TestRenderWithTitle(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel()
-	model.SetBottomTexts([]string{"artist"}, RightToLeft)
+	model.SetBottomTexts([]string{"artist"}, box.RightToLeft)
 
 	testutil.AssertSnapshot(t, "render_with_title", model.Render(22, 6))
 }
@@ -100,7 +101,7 @@ func TestRenderTitleTooWide(t *testing.T) {
 
 	model := New()
 	model.SetRows([]Row{{Text: "Autechre"}})
-	model.SetBottomTexts([]string{"a title far too long to fit"}, LeftToRight)
+	model.SetBottomTexts([]string{"a title far too long to fit"}, box.LeftToRight)
 
 	testutil.AssertSnapshot(t, "render_title_too_wide", model.Render(22, 6))
 }
@@ -120,7 +121,7 @@ func TestRenderTinyDimensions(t *testing.T) {
 			t.Parallel()
 
 			model := newTestModel()
-			model.SetBottomTexts([]string{"artist"}, LeftToRight)
+			model.SetBottomTexts([]string{"artist"}, box.LeftToRight)
 
 			rendered := model.Render(dimensions[0], dimensions[1])
 			assert.NotEmpty(t, rendered, "even a degenerate size must render something")
@@ -133,7 +134,7 @@ func TestRenderTitleExactFit(t *testing.T) {
 
 	// "artist" needs 6 columns + 2 edges + 2 min border chars = 10, so width 12 leaves exactly minLeft(1)+minRight(1) around it.
 	model := New()
-	model.SetBottomTexts([]string{"artist"}, LeftToRight)
+	model.SetBottomTexts([]string{"artist"}, box.LeftToRight)
 
 	rendered := testutil.StripANSI(model.Render(12, 3))
 	lines := splitLines(rendered)
@@ -145,7 +146,7 @@ func TestRenderTitleOneColumnTooWide(t *testing.T) {
 	t.Parallel()
 
 	model := New()
-	model.SetBottomTexts([]string{"artist"}, LeftToRight)
+	model.SetBottomTexts([]string{"artist"}, box.LeftToRight)
 
 	rendered := testutil.StripANSI(model.Render(11, 3))
 	assert.NotContains(
@@ -162,7 +163,7 @@ func TestRenderMultipleTitlesLTRDropsTail(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel()
-	model.SetBottomTexts([]string{"aaa", "bbb", "cccccccc"}, LeftToRight)
+	model.SetBottomTexts([]string{"aaa", "bbb", "cccccccc"}, box.LeftToRight)
 
 	rendered := testutil.StripANSI(model.Render(22, 3))
 	assert.Contains(t, rendered, "┤aaa├", "render output:\n%s", rendered)
@@ -173,9 +174,9 @@ func TestRenderMultipleTitlesLTRDropsTail(t *testing.T) {
 func TestRenderMultipleTitlesRTLKeepsFirst(t *testing.T) {
 	t.Parallel()
 
-	// RightToLeft fills from the right corner: the first texts in slice order are the ones kept.
+	// box.RightToLeft fills from the right corner: the first texts in slice order are the ones kept.
 	model := newTestModel()
-	model.SetBottomTexts([]string{"aaa", "bbb", "cccccccc"}, RightToLeft)
+	model.SetBottomTexts([]string{"aaa", "bbb", "cccccccc"}, box.RightToLeft)
 
 	rendered := testutil.StripANSI(model.Render(22, 3))
 	assert.Contains(t, rendered, "┤aaa├", "render output:\n%s", rendered)
@@ -188,7 +189,7 @@ func TestRenderTitleWithWideRunes(t *testing.T) {
 
 	model := New()
 	// 日本語 occupies 6 columns but 9 bytes, byte-based math would overflow the edge.
-	model.SetBottomTexts([]string{"日本語"}, LeftToRight)
+	model.SetBottomTexts([]string{"日本語"}, box.LeftToRight)
 
 	rendered := testutil.StripANSI(model.Render(14, 3))
 	assert.Contains(t, rendered, "┤日本語├", "render output:\n%s", rendered)
@@ -206,7 +207,7 @@ func TestRenderEmptyTitleText(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel()
-	model.SetBottomTexts([]string{""}, LeftToRight)
+	model.SetBottomTexts([]string{""}, box.LeftToRight)
 
 	rendered := testutil.StripANSI(model.Render(22, 3))
 	assert.Contains(t, rendered, "┤├", "an empty title must still render its tee gates, render output:\n%s", rendered)
@@ -433,7 +434,7 @@ func TestRenderIndentedRowsBottomBorderInteraction(t *testing.T) {
 	})
 	model.SetFocusedRow(0)
 	model.SetFocused(true)
-	model.SetBottomTexts([]string{"albums"}, RightToLeft)
+	model.SetBottomTexts([]string{"albums"}, box.RightToLeft)
 
 	rendered := testutil.StripANSI(model.Render(24, 6))
 	assert.Contains(t, rendered, "┤albums├", "render output:\n%s", rendered)
@@ -462,40 +463,6 @@ func TestRenderRowWithWideRunes(t *testing.T) {
 	model.SetRows([]Row{{Text: "日本語テスト"}})
 
 	testutil.AssertSnapshot(t, "render_row_wide_runes", model.Render(16, 4))
-}
-
-func TestRenderSweepBorderWidthInvariant(t *testing.T) {
-	t.Parallel()
-
-	// the strongest invariant: for any width where the bottom border renders, its total width must equal the card width exactly.
-	texts := []string{"a", "bb", "cccccccc", "dd", "e"}
-	for _, direction := range []BottomBorderTextsDirection{LeftToRight, RightToLeft} {
-		for width := 3; width <= 200; width++ {
-			rendered := renderBottomBorder(texts, direction, width)
-			if rendered == "" {
-				continue
-			}
-
-			assert.Equal(t, width, ansi.StringWidth(rendered),
-				"direction=%d width=%d rendered=%q", direction, width, rendered)
-		}
-	}
-}
-
-func TestRenderSweepSingleTextWidthInvariant(t *testing.T) {
-	t.Parallel()
-
-	for _, text := range []string{"abc", "日本語", "🎸x", ""} {
-		for width := 1; width <= 60; width++ {
-			rendered := renderBottomBorder([]string{text}, LeftToRight, width)
-			if rendered == "" {
-				continue
-			}
-
-			assert.Equal(t, width, ansi.StringWidth(rendered),
-				"text=%q width=%d rendered=%q", text, width, rendered)
-		}
-	}
 }
 
 func TestRenderFocusedRowOutOfRangeDoesNotPanic(t *testing.T) {

@@ -39,14 +39,13 @@ func TestRenderAlbumModePopulated(t *testing.T) {
 	testutil.AssertSnapshot(t, "render_album_mode_populated", model.Render(80, 24))
 }
 
-func TestRenderArtistModeWithExpandedAlbum(t *testing.T) {
+func TestRenderArtistModeShowsAllAlbumsExpanded(t *testing.T) {
 	t.Parallel()
 
 	model := newPopulatedTestModel(t)
 	model.moveCursorHorizontally(1)
-	model.toggleExpansion()
 
-	testutil.AssertSnapshot(t, "render_artist_mode_with_expanded_album", model.Render(80, 24))
+	testutil.AssertSnapshot(t, "render_artist_mode_all_albums_expanded", model.Render(80, 24))
 }
 
 func TestRenderTinyWindowShowsMessage(t *testing.T) {
@@ -139,33 +138,22 @@ func TestRenderHighlightedCursorOnFocusedCard(t *testing.T) {
 	// the cursor's selected row is rendered, and the second card has no selection yet, so there's no highlight there.
 	assert.Contains(t, rendered, "artist a", "render output:\n%s", rendered)
 
-	// the unfocused second card still renders its album rows.
-	assert.Contains(t, rendered, "+ album x", "render output:\n%s", rendered)
+	// the unfocused album card still renders its album rows, always expanded.
+	assert.Contains(t, rendered, "album x", "render output:\n%s", rendered)
 }
 
-func TestRenderExpansionGlyphsAndIndent(t *testing.T) {
+func TestRenderAlbumsAlwaysShowTrackTitles(t *testing.T) {
 	t.Parallel()
 
 	model := newPopulatedTestModel(t)
 	model.moveCursorHorizontally(1)
-	model.toggleExpansion()
 
 	rendered := testutil.StripANSI(model.Render(80, 24))
-	assert.Contains(t, rendered, "- album x", "render output:\n%s", rendered)
-	assert.Contains(t, rendered, "+ album y", "render output:\n%s", rendered)
-	// the expanded album's children render as indented file rows, truncated at the card's width.
-	assert.Contains(t, rendered, "/music/artist a/album x/09 untit", "render output:\n%s", rendered)
-}
-
-func TestRenderEmptyTitleShowsPath(t *testing.T) {
-	t.Parallel()
-
-	model := newPopulatedTestModel(t)
-	model.moveCursorHorizontally(1)
-	model.toggleExpansion()
-
-	rendered := testutil.StripANSI(model.Render(80, 24))
-	assert.Contains(t, rendered, "/music/artist a/album x/09 untit", "render output:\n%s", rendered)
+	assert.Contains(t, rendered, "album x", "render output:\n%s", rendered)
+	assert.Contains(t, rendered, "album y", "render output:\n%s", rendered)
+	// every album's tracks render inline, without an expand step.
+	assert.Contains(t, rendered, "artist a album x track 1", "render output:\n%s", rendered)
+	assert.Contains(t, rendered, "artist a album y track 1", "render output:\n%s", rendered)
 }
 
 func TestRenderLongNamesDoNotOverflowCards(t *testing.T) {
@@ -238,7 +226,6 @@ func TestRenderAfterSetCatalogNil(t *testing.T) {
 
 	model := newPopulatedTestModel(t)
 	model.moveCursorHorizontally(1)
-	model.toggleExpansion()
 
 	model.SetCatalog(nil)
 
@@ -291,11 +278,10 @@ func TestHandleMessageNavigationKeysDriveRender(t *testing.T) {
 	model := newPopulatedTestModel(t)
 	before := testutil.StripANSI(model.Render(80, 24))
 
-	// focus the second card so the enter keypress reaches an album row.
-	model.moveCursorHorizontally(1)
-	model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
+	// moving the main card's cursor changes the selected artist and rebuilt second card.
+	model.HandleMessage(tea.KeyPressMsg{Code: 'j', Text: "j"})
 	after := testutil.StripANSI(model.Render(80, 24))
 
-	require.NotEqual(t, before, after, "the expansion toggle must change the rendered output")
-	assert.Contains(t, after, "- album x", "render output:\n%s", after)
+	require.NotEqual(t, before, after, "the cursor move must change the rendered output")
+	assert.Contains(t, after, "artist b", "render output:\n%s", after)
 }

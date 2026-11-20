@@ -21,6 +21,7 @@ import (
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
 	"wired/internal/core/scrobble"
+	"wired/internal/core/terminal"
 	"wired/internal/core/theme"
 	"wired/internal/core/vault"
 )
@@ -71,6 +72,9 @@ type UIModel struct {
 
 	// playbackProgressGeneration tags the in-flight progress-bar tick chain, incremented each time a track starts playing.
 	playbackProgressGeneration uint64
+
+	// terminalFeatures tracks what the running terminal can render.
+	terminalFeatures terminal.Features
 
 	// expireNotificationCmds holds expire commands queued by PushNotification. Update drains it into the batch before returning.
 	expireNotificationCmds []tea.Cmd
@@ -137,8 +141,8 @@ func New(
 func (model *UIModel) Init() tea.Cmd {
 	model.isConfigLoading = true
 
-	// Init kicks off the config load.
-	return configLoadCommand(configLoadOriginInit)
+	// Init starts with the config load and asks the terminal for its rendering features.
+	return tea.Batch(configLoadCommand(configLoadOriginInit), terminalFeaturesQueryCommand())
 }
 
 // PushNotification queues a notification for display and schedules its expiry command.
@@ -158,6 +162,12 @@ func (model *UIModel) drainNotificationCmds() []tea.Cmd {
 func (model *UIModel) setState(state uiState) {
 	model.state = state
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(state))
+}
+
+// setOpenOverlay sets the open view overlay state and pushes the cover fog state into the library view.
+func (model *UIModel) setOpenOverlay(overlay uiOverlay) {
+	model.openOverlay = overlay
+	model.libraryModel.SetCoverFogged(overlay != overlayNone)
 }
 
 // commandBindingsFor compiles the bindings active for the given UI state.

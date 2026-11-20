@@ -6,6 +6,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/action"
+	"wired/internal/app/components/albumcard"
+	"wired/internal/app/components/box"
 	"wired/internal/app/components/card"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
@@ -20,29 +22,26 @@ func New(defaultKeyMap keymap.KeyMap) *Model {
 		focusedCard: 0,
 		keyMap:      defaultKeyMap,
 		style:       newStyle(theme.Default()),
+		mainCard:    &listCard{card: card.New()},
+		albumCard:   albumcard.New(),
 	}
 
-	mainCard := listCard{card: card.New(), expanded: map[string]bool{}}
-	secondCard := listCard{card: card.New(), expanded: map[string]bool{}}
-	model.cards = []listCard{mainCard, secondCard}
-
-	model.cards[0].card.SetBottomTexts([]string{model.mainCardLabel()}, card.RightToLeft)
-	model.cards[1].card.SetBottomTexts([]string{model.secondCardLabel()}, card.RightToLeft)
+	model.mainCard.card.SetBottomTexts([]string{model.mainCardLabel()}, box.RightToLeft)
+	model.albumCard.SetBottomLabel(model.secondCardLabel())
 
 	model.rebuildCards()
 
 	return model
 }
 
-// SetCatalog swaps the view's catalog and resolves both cards' cursors against the new content. A cursor whose
-// row key still exists keeps its position, otherwise the main card re-seeds onto the first row and the second card deselects.
+// SetCatalog swaps the view's catalog and resolves the cards' cursors against the new content. A cursor whose row key
+// still exists keeps its position, otherwise the main card re-seeds onto the first row and the album card deselects.
 func (model *Model) SetCatalog(catalog *audio.Catalog) {
 	if catalog == nil {
 		catalog = &audio.Catalog{}
 
-		model.secondCard().expanded = map[string]bool{}
-		model.secondCard().cursorKey = ""
-		model.mainCard().cursorKey = ""
+		model.mainCard.cursorKey = ""
+		model.albumCard.ClearSelection()
 	}
 
 	model.catalog = catalog
@@ -56,51 +55,64 @@ func (model *Model) Catalog() *audio.Catalog {
 
 // EnqueueSelected returns the enqueue target under the focused card's cursor.
 func (model *Model) EnqueueSelected() (EnqueueTarget, bool) {
-	// in the main card either all of an artist's album will be enqueued, or all of an album's tracks.
+	// in the main card either all of an artist's albums or all of an album's tracks will be enqueued.
 	if model.focusedCard == 0 {
-		mainCard := model.mainCard()
-		if mainCard.cursor < 0 || mainCard.cursor >= len(mainCard.rows) {
+		if model.mainCard.cursor < 0 || model.mainCard.cursor >= len(model.mainCard.rows) {
 			return EnqueueTarget{}, false
 		}
 
 		if model.mode == albumList {
-			return EnqueueTarget{Kind: EnqueueAlbum, Value: mainCard.rows[mainCard.cursor].Key}, true
+			return EnqueueTarget{Kind: EnqueueAlbum, Value: model.mainCard.rows[model.mainCard.cursor].Key}, true
 		}
 
-		return EnqueueTarget{Kind: EnqueueArtist, Value: mainCard.rows[mainCard.cursor].Key}, true
+		return EnqueueTarget{Kind: EnqueueArtist, Value: model.mainCard.rows[model.mainCard.cursor].Key}, true
 	}
 
-	// in the second card either it's enqueueing all of an album's tracks, or a single one.
-	secondCard := model.secondCard()
-	if secondCard.cursor < 0 || secondCard.cursor >= len(secondCard.rows) {
+	// in the album card either it's enqueueing all of an album's tracks, or a single one.
+	selection, ok := model.albumCard.Selected()
+	if !ok {
 		return EnqueueTarget{}, false
 	}
 
-	// an unindented row is an album row, while a child row is a track.
-	if model.mode == artistList && secondCard.rows[secondCard.cursor].Indent == 0 {
-		albumKey, ok := model.albumKeyAtRow()
-		if !ok {
-			return EnqueueTarget{}, false
-		}
-
-		return EnqueueTarget{Kind: EnqueueAlbum, Value: albumKey}, true
+	if selection.IsAlbum {
+		return EnqueueTarget{Kind: EnqueueAlbum, Value: selection.AlbumKey}, true
 	}
 
-	return EnqueueTarget{Kind: EnqueueTrack, Value: secondCard.rows[secondCard.cursor].Key}, true
+	return EnqueueTarget{Kind: EnqueueTrack, Value: selection.TrackPath}, true
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)
-
-	for index := range model.cards {
-		model.cards[index].card.ApplyTheme(resolvedTheme)
-	}
+	model.mainCard.card.ApplyTheme(resolvedTheme)
+	model.albumCard.ApplyTheme(resolvedTheme)
 }
 
-// ApplyKeyMap stores the keymap used to navigate the cards lists.
+// ApplyKeyMap stores the keymap used to navigate the card lists.
 func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 	model.keyMap = resolvedKeyMap
+}
+
+// ApplyCoverSupport forwards the terminal's placeholder support and cell pixel size into the album card, returning the
+// cover transmit command when a transmission is due.
+func (model *Model) ApplyCoverSupport(supported bool, cellPixelWidth int, cellPixelHeight int) tea.Cmd {
+	return model.albumCard.ApplyCoverImageSupport(supported, cellPixelWidth, cellPixelHeight)
+}
+
+// InvalidateCoverTransmit drops the album card's transmitted cover record, so the next ApplyCoverSupport retransmits it.
+func (model *Model) InvalidateCoverTransmit() {
+	model.albumCard.InvalidateCoverTransmit()
+}
+
+// SetViewport pushes the album card's render size the scroll resolves against.
+func (model *Model) SetViewport(windowWidth int, windowHeight int) {
+	_, secondWidth, cardHeight := gridDimensions(windowWidth, windowHeight)
+	model.albumCard.SetViewport(secondWidth, cardHeight)
+}
+
+// SetCoverFogged records whether a view overlay is fogging the base, so the album card skips its cover image rendering.
+func (model *Model) SetCoverFogged(fogged bool) {
+	model.albumCard.SetFogged(fogged)
 }
 
 // HandleMessage handles keyboard navigation and actions for the cards.
@@ -119,8 +131,6 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 		model.moveCursorHorizontally(1)
 	case key.Matches(keyPress, model.keyMap.MoveLeft):
 		model.moveCursorHorizontally(-1)
-	case key.Matches(keyPress, model.keyMap.Select):
-		model.toggleExpansion()
 	case key.Matches(keyPress, model.keyMap.ChangeMode):
 		model.changeCardMode()
 	}
@@ -128,22 +138,15 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	return action.NoAction{}
 }
 
-// rebuildCards rebuilds both cards' logical rows from the catalog and resolves each card's cursor against the rows it built.
+// rebuildCards rebuilds the main card's logical rows from the catalog, resolves its cursor, and re-derives the album
+// card's sections from the resolved selection.
 func (model *Model) rebuildCards() {
-	mainCard := model.mainCard()
-	mainCard.rows = model.buildMainCardRows()
-	mainCard.cursor = resolveCursorByKey(mainCard.cursorKey, mainCard.rows)
-	if mainCard.cursor < 0 {
-		// the main card's cursor always owns a selection, so it seeds onto the first row after an unresolved key.
-		mainCard.cursor = 0
-	}
-	mainCard.cursorKey = rowKeyAt(mainCard.rows, mainCard.cursor)
+	model.mainCard.rows = model.buildMainCardRows()
+	// the main card's cursor always owns a selection, so it seeds onto the first row after an unresolved key.
+	model.mainCard.cursor = max(resolveCursorByKey(model.mainCard.cursorKey, model.mainCard.rows), 0)
+	model.mainCard.cursorKey = rowKeyAt(model.mainCard.rows, model.mainCard.cursor)
 
-	secondCard := model.secondCard()
-	secondCard.rows = model.buildSecondCardRows()
-	secondCard.cursor = resolveCursorByKey(secondCard.cursorKey, secondCard.rows)
-	secondCard.cursorKey = rowKeyAt(secondCard.rows, secondCard.cursor)
-
+	model.albumCard.SetSections(model.buildSections())
 	model.pushCards()
 }
 
@@ -166,85 +169,63 @@ func (model *Model) buildMainCardRows() []card.Row {
 	return rows
 }
 
-// buildSecondCardRows builds the second card's rows.
-// - In artist mode it lists the albums of the artist under the main card's cursor, each expanded album followed by its
-// indented file rows.
-// - In album mode it lists the files of the album under the main card's cursor.
-func (model *Model) buildSecondCardRows() []card.Row {
-	secondCard := model.secondCard()
-	mainRows := model.mainCard().rows
-	if len(mainRows) == 0 || model.mainCard().cursor < 0 {
+// buildSections builds the album card's sections from the main card's selection.
+// - In album mode it is one headerless section listing the selected album's files.
+// - In artist mode it is one section per album of the selected artist, each with a header of its album's name.
+func (model *Model) buildSections() []albumcard.Section {
+	mainRows := model.mainCard.rows
+	if len(mainRows) == 0 || model.mainCard.cursor < 0 {
 		return nil
 	}
 
-	selectedKey := mainRows[model.mainCard().cursor].Key
+	selectedKey := mainRows[model.mainCard.cursor].Key
 
-	// in album mode, the files of the selected album render as plain rows.
+	// in album mode it just needs to render that album's tracks.
 	if model.mode == albumList {
 		albumEntry := model.findAlbum(selectedKey)
 		if albumEntry == nil {
 			return nil
 		}
 
-		rows := make([]card.Row, 0, len(albumEntry.Files))
-		for _, file := range albumEntry.Files {
-			rows = append(rows, card.Row{Text: audio.TrackTitle(file), Key: file.Path})
-		}
-
-		return rows
+		return []albumcard.Section{{AlbumKey: albumEntry.Key, Tracks: sectionsTracks(albumEntry.Files)}}
 	}
 
-	// in artist mode, the selected artist's albums are rendered.
+	// in artist mode every album is rendered in its own section.
 	artistEntry := model.findArtist(selectedKey)
 	if artistEntry == nil {
 		return nil
 	}
 
-	var rows []card.Row
+	sections := make([]albumcard.Section, 0, len(artistEntry.Albums))
 	for _, albumEntry := range artistEntry.Albums {
-		row := card.Row{Text: albumEntry.Name, Key: albumEntry.Key}
-
-		// albums can be expanded to visualize the tracks within.
-		if secondCard.expanded[albumEntry.Key] {
-			row.Text = "- " + row.Text
-		} else {
-			row.Text = "+ " + row.Text
-		}
-		rows = append(rows, row)
-
-		if !secondCard.expanded[albumEntry.Key] {
-			continue
-		}
-
-		// an expanded album renders its files inline, one indented row per file.
-		for _, file := range albumEntry.Files {
-			rows = append(rows, card.Row{Text: audio.TrackTitle(file), Key: file.Path, Indent: 1})
-		}
+		sections = append(sections, albumcard.Section{
+			Header:   albumEntry.Name,
+			AlbumKey: albumEntry.Key,
+			Tracks:   sectionsTracks(albumEntry.Files),
+		})
 	}
 
-	return rows
+	return sections
 }
 
-// pushCards pushes both cards' rows and focus state into their card models for rendering. The main card's cursor always
-// renders, focused or not. The second card's cursor only is rendered when the second card is focused.
+// sectionsTracks maps an album's files into the album card's track view-model.
+func sectionsTracks(files []*audio.AudioFile) []albumcard.Track {
+	tracks := make([]albumcard.Track, 0, len(files))
+	for _, file := range files {
+		tracks = append(tracks, albumcard.Track{Title: audio.TrackTitle(file), Path: file.Path})
+	}
+
+	return tracks
+}
+
+// pushCards pushes the main card's rows and both cards' focus state into their models.
 func (model *Model) pushCards() {
-	model.mainCard().card.SetRows(model.mainCard().rows)
-	model.mainCard().card.SetFocusedRow(model.mainCard().cursor)
-	model.mainCard().card.SetFocused(model.focusedCard == 0)
-	model.mainCard().card.SetAlwaysRenderCursor(true)
+	model.mainCard.card.SetRows(model.mainCard.rows)
+	model.mainCard.card.SetFocusedRow(model.mainCard.cursor)
+	model.mainCard.card.SetFocused(model.focusedCard == 0)
+	model.mainCard.card.SetAlwaysRenderCursor(true)
 
-	model.secondCard().card.SetRows(model.secondCard().rows)
-	model.secondCard().card.SetFocusedRow(model.secondCard().cursor)
-	model.secondCard().card.SetFocused(model.focusedCard == 1)
-	model.secondCard().card.SetAlwaysRenderCursor(false)
-}
-
-func (model *Model) mainCard() *listCard {
-	return &model.cards[0]
-}
-
-func (model *Model) secondCard() *listCard {
-	return &model.cards[1]
+	model.albumCard.SetFocused(model.focusedCard == 1)
 }
 
 // mainCardLabel returns the main card's bottom border label for its current mode.
@@ -256,7 +237,7 @@ func (model *Model) mainCardLabel() string {
 	return "Artist"
 }
 
-// secondCardLabel returns the second card's bottom border label for the main card's current mode.
+// secondCardLabel returns the album card's bottom border label for the main card's current mode.
 func (model *Model) secondCardLabel() string {
 	if model.mode == albumList {
 		return "Files"
@@ -272,18 +253,15 @@ func (model *Model) changeCardMode() {
 		model.mode = albumList
 	}
 
-	// the second card's content changes entirely between modes, so its expansion state resets, and its selection clears.
-	secondCard := model.secondCard()
-	secondCard.expanded = map[string]bool{}
-	secondCard.cursor = -1
-	secondCard.cursorKey = ""
 	model.focusedCard = 0
 
 	// the main card's cursorKey no longer exists in the new mode's rows, so rebuildCards re-seeds it onto the first row.
-	model.mainCard().cursorKey = ""
+	model.mainCard.cursorKey = ""
+	// the album card's content changes entirely between modes, so its selection clears.
+	model.albumCard.ClearSelection()
 
-	model.mainCard().card.SetBottomTexts([]string{model.mainCardLabel()}, card.RightToLeft)
-	model.secondCard().card.SetBottomTexts([]string{model.secondCardLabel()}, card.RightToLeft)
+	model.mainCard.card.SetBottomTexts([]string{model.mainCardLabel()}, box.RightToLeft)
+	model.albumCard.SetBottomLabel(model.secondCardLabel())
 
 	model.rebuildCards()
 }

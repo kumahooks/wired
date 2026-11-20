@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
+	"wired/internal/app/components/box"
 	"wired/internal/core/testutil"
 )
 
@@ -101,7 +101,7 @@ func TestSetBottomTextsCallerSliceMutationIsNotVisible(t *testing.T) {
 
 	model := New()
 	texts := []string{"aaa"}
-	model.SetBottomTexts(texts, LeftToRight)
+	model.SetBottomTexts(texts, box.LeftToRight)
 
 	texts[0] = "MUTATED"
 
@@ -120,7 +120,7 @@ func TestSetBottomTextsNilRendersLikeEmpty(t *testing.T) {
 
 	emptyModel := New()
 	nilModel := New()
-	nilModel.SetBottomTexts(nil, LeftToRight)
+	nilModel.SetBottomTexts(nil, box.LeftToRight)
 
 	assert.Equal(t,
 		testutil.StripANSI(emptyModel.Render(22, 5)),
@@ -243,7 +243,7 @@ func TestRenderBottomTextsKeepRenderOrder(t *testing.T) {
 	t.Parallel()
 
 	model := New()
-	model.SetBottomTexts([]string{"one", "two", "three"}, LeftToRight)
+	model.SetBottomTexts([]string{"one", "two", "three"}, box.LeftToRight)
 
 	rendered := testutil.StripANSI(model.Render(40, 4))
 	firstIndex := strings.Index(rendered, "one")
@@ -251,58 +251,6 @@ func TestRenderBottomTextsKeepRenderOrder(t *testing.T) {
 	thirdIndex := strings.Index(rendered, "three")
 	assert.Less(t, firstIndex, secondIndex)
 	assert.Less(t, secondIndex, thirdIndex)
-}
-
-func TestRenderBottomBorderEmptyTexts(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(t, "", renderBottomBorder(nil, LeftToRight, 100), "no texts must render no bottom border")
-	assert.Equal(t, "", renderBottomBorder([]string{}, RightToLeft, 100), "no texts must render no bottom border")
-}
-
-func TestRenderBottomBorderTooNarrowForAnyText(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(
-		t,
-		"",
-		renderBottomBorder([]string{"album"}, LeftToRight, 2),
-		"an edge narrower than one text must render no bottom border",
-	)
-	assert.Equal(
-		t,
-		"",
-		renderBottomBorder([]string{"album"}, RightToLeft, 2),
-		"an edge narrower than one text must render no bottom border",
-	)
-}
-
-func TestRenderBottomBorderTextBoundaryFit(t *testing.T) {
-	t.Parallel()
-
-	// "album" (5) + edges (2) + min left (1) + min right (1) = 9: the inclusive fit boundary.
-	assert.NotEqual(t, "", renderBottomBorder([]string{"album"}, LeftToRight, 9), "a text fitting exactly must render")
-	assert.Equal(
-		t,
-		"",
-		renderBottomBorder([]string{"album"}, LeftToRight, 8),
-		"a text one column short must be dropped entirely",
-	)
-}
-
-func TestRenderBottomBorderANSITextWidthCountsDisplayColumns(t *testing.T) {
-	t.Parallel()
-
-	// the text carries its own escape codes, the width math must count display columns, not bytes or runes.
-	rendered := renderBottomBorder([]string{"\x1b[31mred\x1b[m"}, LeftToRight, 12)
-	assert.Equal(
-		t,
-		12,
-		ansi.StringWidth(rendered),
-		"ANSI-encoded texts must not break the edge width, rendered=%q",
-		rendered,
-	)
-	assert.Contains(t, ansi.Strip(rendered), "red")
 }
 
 func TestSetColumnHeadersCallerSliceMutationIsNotVisible(t *testing.T) {

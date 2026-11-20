@@ -13,6 +13,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi/kitty"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	keyring "github.com/zalando/go-keyring"
@@ -1359,6 +1360,35 @@ func TestHandleKeyPressMsgWhichKeyOpensOverlays(t *testing.T) {
 			assert.False(t, model.whichkeyModel.IsVisible(), "the whichkey card must hide once an action fires")
 		})
 	}
+}
+
+func TestSetOpenOverlayFogsCover(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+
+	model.library.File["/music/artist a/album x/01.flac"] = &audio.AudioFile{
+		Path:   "/music/artist a/album x/01.flac",
+		Title:  "track",
+		Artist: "artist a",
+		Album:  "album x",
+	}
+	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+	model.libraryModel.ApplyCoverSupport(true, 10, 20)
+
+	unfogged := testutil.StripANSI(model.libraryModel.Render(80, 24))
+	require.Contains(t, unfogged, string(kitty.Placeholder), "the cover must render before an overlay opens")
+
+	// opening a view overlay pushes the fog state into the library view.
+	model.setOpenOverlay(overlayLibraryStats)
+
+	fogged := testutil.StripANSI(model.libraryModel.Render(80, 24))
+	assert.NotContains(t, fogged, string(kitty.Placeholder), "the cover must be dropped while an overlay fogs the base")
+
+	// closing the overlay restores the cover cells.
+	model.setOpenOverlay(overlayNone)
+	assert.Contains(t, testutil.StripANSI(model.libraryModel.Render(80, 24)), string(kitty.Placeholder))
 }
 
 func TestHandleKeyPressMsgOverlayResizeDoesNotPanic(t *testing.T) {

@@ -1,6 +1,6 @@
 package playlist
 
-import "wired/internal/app/components/card"
+import "wired/internal/app/components/box"
 
 // moveCursorVertically moves the queue card's cursor by delta rows, wrapping within the card's rows.
 func (model *Model) moveCursorVertically(delta int) {
@@ -30,7 +30,7 @@ func (model *Model) CyclePlayMode() {
 			repeatModeLabel(model.repeatMode),
 			queueLabel(len(model.playlistQueue)),
 		},
-		card.RightToLeft,
+		box.RightToLeft,
 	)
 }
 
@@ -43,6 +43,6 @@ func (model *Model) CycleRepeatMode() {
 			repeatModeLabel(model.repeatMode),
 			queueLabel(len(model.playlistQueue)),
 		},
-		card.RightToLeft,
+		box.RightToLeft,
 	)
 }
