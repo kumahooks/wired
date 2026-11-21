@@ -149,7 +149,7 @@ func (model *Model) columnCellWidths(availableWidth int) []int {
 		return nil
 	}
 
-	cellsWidth := max(availableWidth-(len(model.columnWidthPercents)-1)*columnHeaderCellGap, 0)
+	cellsWidth := max(availableWidth-(len(model.columnWidthPercents)-1)*ColumnCellGapWidth, 0)
 	widths := make([]int, len(model.columnWidthPercents))
 	widthUsed := 0
 	for columnIndex, percent := range model.columnWidthPercents {

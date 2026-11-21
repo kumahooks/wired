@@ -30,6 +30,14 @@ type EnqueueTarget struct {
 	Value string      // an artist key, an album key, or a file path, based on Kind.
 }
 
+// mainCardColumn is one column of the main card's table.
+type mainCardColumn struct {
+	header          string // the column's header label.
+	widthPercent    int    // the column's width weight percent.
+	maxWidth        int    // the column's maximum cell width with 0 meaning unbounded.
+	absorbsOverflow bool   // whether the column receives width freed by the other columns' caps.
+}
+
 // listCard holds the main card's state.
 type listCard struct {
 	card      *card.Model // the rendered card box.

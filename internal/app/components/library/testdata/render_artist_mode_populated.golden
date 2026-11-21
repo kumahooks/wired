@@ -1,24 +1,24 @@
                                                                                 
   library · are you feel good?                                                  
-  ╭────────────────────────────────────╮╭────────────────────────────────────╮  
-  │artist a                            ││album x                             │  
-  │artist b                            ││#    title                   len    │  
-  │                                    ││0    /music/artist a/albu…   --     │  
-  │                                    ││1    artist a album x tra…   --     │  
-  │                                    ││2    artist a album x tra…   --     │  
-  │                                    ││album y                             │  
-  │                                    ││#    title                   len    │  
-  │                                    ││0    artist a album y tra…   --     │  
-  │                                    ││1    artist a album y tra…   --     │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  │                                    ││                                    │  
-  ╰───────────────────────────┤Artist├─╯╰───────────────────────────┤Albums├─╯  
+  ╭────────────────────────────╮╭────────────────────────────────────────────╮  
+  │artist        albums  tracks││album x                                     │  
+  │artist a      2       5     ││#    title                           len    │  
+  │artist b      2       5     ││0    /music/artist a/album x/09 u…   --     │  
+  │                            ││1    artist a album x track 1        --     │  
+  │                            ││2    artist a album x track 2        --     │  
+  │                            ││album y                                     │  
+  │                            ││#    title                           len    │  
+  │                            ││0    artist a album y track 1        --     │  
+  │                            ││1    artist a album y track 2        --     │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  │                            ││                                            │  
+  ╰───────────────────┤Artist├─╯╰───────────────────────────────────┤Albums├─╯  
                                                                                 

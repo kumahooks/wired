@@ -1,5 +1,7 @@
 package albumcard
 
+import "wired/internal/app/components/box"
+
 // Cover layout constants for the album card.
 const (
 	coverColumns     = 12 // the fixed cover image width.
@@ -18,6 +20,9 @@ const (
 	minimumTrackColumnWidth = indexColumnWidth + columnGapWidth + minimumTitleColumnWidth +
 		columnGapWidth + lengthColumnWidth
 )
+
+// MinimumWidth is the smallest width the album card renders its full track table at.
+const MinimumWidth = box.BorderWidth + minimumTrackColumnWidth
 
 // Track table header labels, in render order.
 const (

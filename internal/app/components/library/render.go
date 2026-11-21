@@ -41,7 +41,7 @@ func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
 	return model.renderCards(windowWidth, windowHeight)
 }
 
-// renderCards draws the card grid: two side-by-side cards, each exactly half the available width, both full height.
+// renderCards draws the card grid: the main card on the left and the album card on the right, both full height.
 func (model *Model) renderCards(windowWidth int, windowHeight int) string {
 	mainWidth, secondWidth, availableHeight := gridDimensions(windowWidth, windowHeight)
 
@@ -56,7 +56,7 @@ func (model *Model) renderCards(windowWidth int, windowHeight int) string {
 func gridDimensions(windowWidth int, windowHeight int) (mainWidth int, secondWidth int, cardHeight int) {
 	availableWidth := windowWidth - screenPaddingWidth*2
 	availableHeight := windowHeight - screenPaddingHeight*2 - headerHeight
-	mainWidth = availableWidth / 2
+	mainWidth = availableWidth * mainCardWidthPercent / 100
 
 	return mainWidth, availableWidth - mainWidth, availableHeight
 }

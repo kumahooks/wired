@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"wired/internal/app/components/albumcard"
 	"wired/internal/core/audio"
 	"wired/internal/core/testutil"
 )
@@ -48,6 +49,17 @@ func TestRenderArtistModeShowsAllAlbumsExpanded(t *testing.T) {
 	testutil.AssertSnapshot(t, "render_artist_mode_all_albums_expanded", model.Render(80, 24))
 }
 
+func TestMinWindowWidthFitsBothCardsAtMinimumWidth(t *testing.T) {
+	t.Parallel()
+
+	availableWidth := minWindowWidth - screenPaddingWidth*2
+	mainWidth := availableWidth * mainCardWidthPercent / 100
+	secondWidth := availableWidth - mainWidth
+
+	assert.GreaterOrEqual(t, mainWidth, minimumMainCardWidth)
+	assert.GreaterOrEqual(t, secondWidth, albumcard.MinimumWidth)
+}
+
 func TestRenderTinyWindowShowsMessage(t *testing.T) {
 	t.Parallel()
 
@@ -69,15 +81,20 @@ func TestRenderHeaderAndLabels(t *testing.T) {
 	artistMode := testutil.StripANSI(model.Render(80, 24))
 	assert.Contains(t, artistMode, "library", "render output:\n%s", artistMode)
 	assert.Contains(t, artistMode, "are you feel good?", "render output:\n%s", artistMode)
+	assert.Contains(t, artistMode, "artist", "render output:\n%s", artistMode)
+	assert.Contains(t, artistMode, "albums", "render output:\n%s", artistMode)
+	assert.Contains(t, artistMode, "tracks", "render output:\n%s", artistMode)
 	assert.Contains(t, artistMode, "Artist", "render output:\n%s", artistMode)
 	assert.Contains(t, artistMode, "Albums", "render output:\n%s", artistMode)
 
 	model.changeCardMode()
 
 	albumMode := testutil.StripANSI(model.Render(80, 24))
+	assert.Contains(t, albumMode, "album", "render output:\n%s", albumMode)
+	assert.Contains(t, albumMode, "tracks", "render output:\n%s", albumMode)
 	assert.Contains(t, albumMode, "Album", "render output:\n%s", albumMode)
 	assert.Contains(t, albumMode, "Files", "render output:\n%s", albumMode)
-	assert.NotContains(t, albumMode, "Albums", "render output:\n%s", albumMode)
+	assert.NotContains(t, albumMode, "albums", "render output:\n%s", albumMode)
 }
 
 func TestRenderFitsWindow(t *testing.T) {

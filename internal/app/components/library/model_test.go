@@ -227,6 +227,20 @@ func TestTrackTitleFallsBackToPath(t *testing.T) {
 	assert.Equal(t, "/music/b.flac", audio.TrackTitle(untitledFile))
 }
 
+func TestBuildMainCardRowsIncludesColumnCounts(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	require.NotEmpty(t, model.mainCard.rows)
+	assert.Equal(t, []string{"artist a", "2", "5"}, model.mainCard.rows[0].Columns)
+
+	model.changeCardMode()
+
+	require.NotEmpty(t, model.mainCard.rows)
+	assert.Equal(t, []string{"album x", "3"}, model.mainCard.rows[0].Columns)
+}
+
 func TestFindAlbumAndFindArtistUnknownKeysReturnNil(t *testing.T) {
 	t.Parallel()
 

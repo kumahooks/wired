@@ -2,6 +2,8 @@
 package library
 
 import (
+	"strconv"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
@@ -26,6 +28,7 @@ func New(defaultKeyMap keymap.KeyMap) *Model {
 		albumCard:   albumcard.New(),
 	}
 
+	model.applyMainCardColumns()
 	model.mainCard.card.SetBottomTexts([]string{model.mainCardLabel()}, box.RightToLeft)
 	model.albumCard.SetBottomLabel(model.secondCardLabel())
 
@@ -154,19 +157,79 @@ func (model *Model) rebuildCards() {
 func (model *Model) buildMainCardRows() []card.Row {
 	if model.mode == albumList {
 		rows := make([]card.Row, 0, len(model.catalog.Albums))
-		for _, album := range model.catalog.Albums {
-			rows = append(rows, card.Row{Text: album.Name, Key: album.Key})
+		for _, albumEntry := range model.catalog.Albums {
+			rows = append(rows, card.Row{
+				Columns: []string{albumEntry.Name, strconv.Itoa(len(albumEntry.Files))},
+				Key:     albumEntry.Key,
+			})
 		}
 
 		return rows
 	}
 
 	rows := make([]card.Row, 0, len(model.catalog.Artists))
-	for _, artist := range model.catalog.Artists {
-		rows = append(rows, card.Row{Text: artist.Name, Key: artist.Key})
+	for _, artistEntry := range model.catalog.Artists {
+		trackCount := 0
+		for _, albumEntry := range artistEntry.Albums {
+			trackCount += len(albumEntry.Files)
+		}
+
+		rows = append(rows, card.Row{
+			Columns: []string{
+				artistEntry.Name,
+				strconv.Itoa(len(artistEntry.Albums)),
+				strconv.Itoa(trackCount),
+			},
+			Key: artistEntry.Key,
+		})
 	}
 
 	return rows
+}
+
+// applyMainCardColumns configures the main card's column headers, widths, and constraints for its current mode.
+func (model *Model) applyMainCardColumns() {
+	columns := artistModeColumns
+	if model.mode == albumList {
+		columns = albumModeColumns
+	}
+
+	model.mainCard.card.SetColumnHeaders(mainCardColumnHeaders(columns))
+	model.mainCard.card.SetColumnWidths(mainCardColumnWidthPercents(columns))
+	model.mainCard.card.SetColumnConstraints(mainCardColumnConstraints(columns))
+}
+
+// mainCardColumnHeaders returns the main card's column header labels, in render order.
+func mainCardColumnHeaders(columns []mainCardColumn) []string {
+	headers := make([]string, 0, len(columns))
+	for _, column := range columns {
+		headers = append(headers, column.header)
+	}
+
+	return headers
+}
+
+// mainCardColumnWidthPercents returns each main card column's width percent, in render order.
+func mainCardColumnWidthPercents(columns []mainCardColumn) []int {
+	percents := make([]int, 0, len(columns))
+	for _, column := range columns {
+		percents = append(percents, column.widthPercent)
+	}
+
+	return percents
+}
+
+// mainCardColumnConstraints returns each main card column's cap and overflow behavior, in render order.
+func mainCardColumnConstraints(columns []mainCardColumn) []card.ColumnConstraint {
+	constraints := make([]card.ColumnConstraint, 0, len(columns))
+	for _, column := range columns {
+		constraints = append(constraints, card.ColumnConstraint{
+			MaxWidth:        column.maxWidth,
+			AbsorbsOverflow: column.absorbsOverflow,
+		})
+	}
+
+	return constraints
 }
 
 // buildSections builds the album card's sections from the main card's selection.
@@ -260,6 +323,7 @@ func (model *Model) changeCardMode() {
 	// the album card's content changes entirely between modes, so its selection clears.
 	model.albumCard.ClearSelection()
 
+	model.applyMainCardColumns()
 	model.mainCard.card.SetBottomTexts([]string{model.mainCardLabel()}, box.RightToLeft)
 	model.albumCard.SetBottomLabel(model.secondCardLabel())
 
