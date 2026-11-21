@@ -2,18 +2,8 @@ package lastfm
 
 // Layout constants for the last.fm view.
 const (
-	headerHeight     = 1  // the header's fixed height.
 	authCardWidth    = 34 // the pinned width of the account card.
 	authStatusHeight = 2  // the fixed height of the auth status block below the grid.
-
-	// the content sizes the account grid needs to render.
-	compactGridBodyWidth  = authCardWidth // the smallest content width the full grid fits in.
-	compactGridBodyHeight = 30            // the smallest content height the grid itself fits in.
-
-	// the window sizes at which the framed card fits.
-	minimumGridHeight = headerHeight + compactGridBodyHeight + frameVerticalOverhead
-	compactGridHeight = headerHeight + compactGridBodyHeight + authStatusHeight + frameVerticalOverhead
-	compactGridWidth  = compactGridBodyWidth + frameOverhead
 )
 
 // Decorative constants for the last.fm view.

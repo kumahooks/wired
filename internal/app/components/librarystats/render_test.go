@@ -65,16 +65,19 @@ func TestRenderWideShortWindowKeepsArtistsDropsLengths(t *testing.T) {
 func TestRenderGridFitsWindowHeight(t *testing.T) {
 	t.Parallel()
 
+	model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
+	compactHeight, fullHeight := gridWindowHeights(t, model)
+
 	for _, windowSize := range []struct {
 		width  int
 		height int
 	}{
-		{120, fullGridHeight},       // exact full-grid fit.
-		{120, fullGridHeight - 1},   // lengths row must drop, grid must still fit.
-		{80, compactGridHeight},     // exact compact-grid fit.
-		{80, compactGridHeight - 1}, // status block drops, grid must still fit.
-		{80, minimumGridHeight - 1}, // must degrade to the small-window message.
-		{40, 10},                    // tiny window, message path.
+		{120, fullHeight + discoveryStatusHeight},       // exact full-grid fit.
+		{120, fullHeight + discoveryStatusHeight - 1},   // lengths row must drop, grid must still fit.
+		{80, compactHeight + discoveryStatusHeight},     // exact compact-grid fit.
+		{80, compactHeight + discoveryStatusHeight - 1}, // status block drops, grid must still fit.
+		{80, compactHeight - 1},                         // must degrade to the small-window message.
+		{40, 10},                                        // tiny window, message path.
 	} {
 		model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
 
@@ -113,11 +116,11 @@ func TestRenderBoundaryWidthsSwitchTiers(t *testing.T) {
 	withoutArtists := testutil.StripANSI(model.Render(fullGridWidth+frameOverhead-1, 40))
 	assert.NotContains(t, withoutArtists, "TOP ARTISTS", "render output:\n%s", withoutArtists)
 
-	// at exactly lengthsRowWidth (== fullGridWidth) the lengths row fits, one narrower it drops.
-	withLengths := testutil.StripANSI(model.Render(lengthsRowWidth+frameOverhead, 40))
+	// the lengths row needs the full grid width, alongside the artists column.
+	withLengths := testutil.StripANSI(model.Render(fullGridWidth+frameOverhead, 40))
 	assert.Contains(t, withLengths, "TRACK LENGTHS", "render output:\n%s", withLengths)
 
-	withoutLengths := testutil.StripANSI(model.Render(lengthsRowWidth+frameOverhead-1, 40))
+	withoutLengths := testutil.StripANSI(model.Render(fullGridWidth+frameOverhead-1, 40))
 	assert.NotContains(t, withoutLengths, "TRACK LENGTHS", "render output:\n%s", withoutLengths)
 }
 
@@ -125,26 +128,27 @@ func TestRenderBoundaryHeightsSwitchTiers(t *testing.T) {
 	t.Parallel()
 
 	model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
+	compactHeight, fullHeight := gridWindowHeights(t, model)
 
-	// at exactly fullGridHeight the lengths row fits, one shorter it drops (artists still fit).
-	withLengths := testutil.StripANSI(model.Render(120, fullGridHeight))
+	// at exactly the full-grid height the lengths row fits, one shorter it drops (artists still fit).
+	withLengths := testutil.StripANSI(model.Render(120, fullHeight+discoveryStatusHeight))
 	assert.Contains(t, withLengths, "TRACK LENGTHS", "render output:\n%s", withLengths)
 
-	withoutLengths := testutil.StripANSI(model.Render(120, fullGridHeight-1))
+	withoutLengths := testutil.StripANSI(model.Render(120, fullHeight+discoveryStatusHeight-1))
 	assert.NotContains(t, withoutLengths, "TRACK LENGTHS", "render output:\n%s", withoutLengths)
 
-	// below compactGridHeight the status block drops but the compact grid still fits.
+	// below the compact-grid height plus the status block, the status block drops but the grid still fits.
 	model.StartDiscovery()
-	compact := testutil.StripANSI(model.Render(80, compactGridHeight))
+	compact := testutil.StripANSI(model.Render(80, compactHeight+discoveryStatusHeight))
 	assert.Contains(t, compact, "LIBRARY SIZE", "render output:\n%s", compact)
 	assert.Contains(t, compact, "audio files", "render output:\n%s", compact)
 
-	statusDropped := testutil.StripANSI(model.Render(80, compactGridHeight-1))
+	statusDropped := testutil.StripANSI(model.Render(80, compactHeight+discoveryStatusHeight-1))
 	assert.Contains(t, statusDropped, "LIBRARY SIZE", "render output:\n%s", statusDropped)
 	assert.NotContains(t, statusDropped, "audio files", "render output:\n%s", statusDropped)
 
-	// at minimumGridHeight the compact grid still fits, one shorter it degrades to the message.
-	degenerate := testutil.StripANSI(model.Render(80, minimumGridHeight-1))
+	// at the compact-grid height the grid still fits, one shorter it degrades to the message.
+	degenerate := testutil.StripANSI(model.Render(80, compactHeight-1))
 	assert.Contains(t, degenerate, smallWindowText, "render output:\n%s", degenerate)
 }
 
@@ -338,7 +342,7 @@ func TestRenderHidesScanStatusWhenNotDiscovering(t *testing.T) {
 
 	model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
 
-	rendered := testutil.StripANSI(model.Render(80, compactGridHeight))
+	rendered := testutil.StripANSI(model.Render(80, compactWindowHeight(t, model)))
 	assert.False(t, strings.Contains(rendered, "audio files"), "render output:\n%s", rendered)
 }
 
@@ -349,7 +353,7 @@ func TestRenderShowsDiscoveryProgressWhileDiscovering(t *testing.T) {
 	model.StartDiscovery()
 	model.SetProgress(testutil.NewDiscoveryProgress(42, 0, false))
 
-	rendered := testutil.StripANSI(model.Render(80, compactGridHeight))
+	rendered := testutil.StripANSI(model.Render(80, compactWindowHeight(t, model)))
 	assert.True(
 		t,
 		strings.Contains(rendered, "found 42 audio files..."),
@@ -366,7 +370,7 @@ func TestRenderHidesScanStatusAfterFinish(t *testing.T) {
 	model.SetProgress(testutil.NewDiscoveryProgress(7, 0, false))
 	model.FinishDiscovery()
 
-	rendered := testutil.StripANSI(model.Render(80, compactGridHeight))
+	rendered := testutil.StripANSI(model.Render(80, compactWindowHeight(t, model)))
 	assert.False(t, strings.Contains(rendered, "audio files"), "render output:\n%s", rendered)
 }
 
@@ -377,7 +381,7 @@ func TestRenderMetatagPhaseLabels(t *testing.T) {
 	model.StartDiscovery()
 	model.SetProgress(testutil.NewDiscoveryProgress(12, 5, true))
 
-	rendered := testutil.StripANSI(model.Render(80, compactGridHeight))
+	rendered := testutil.StripANSI(model.Render(80, compactWindowHeight(t, model)))
 	assert.Contains(t, rendered, "12 audio files have been found", "render output:\n%s", rendered)
 	assert.Contains(t, rendered, "parsing 5/12 files", "render output:\n%s", rendered)
 	assert.False(
@@ -397,7 +401,7 @@ func TestFinishDiscoveryClearsMetatagState(t *testing.T) {
 	model.FinishDiscovery()
 	model.StartDiscovery()
 
-	rendered := testutil.StripANSI(model.Render(80, compactGridHeight))
+	rendered := testutil.StripANSI(model.Render(80, compactWindowHeight(t, model)))
 	assert.Contains(
 		t,
 		rendered,
@@ -405,4 +409,30 @@ func TestFinishDiscoveryClearsMetatagState(t *testing.T) {
 		"fresh discovery should show the discovery label at zero:\n%s",
 		rendered,
 	)
+}
+
+// gridWindowHeights returns the window heights at which the compact and the full grids fit.
+func gridWindowHeights(t *testing.T, model *Model) (compact int, full int) {
+	t.Helper()
+
+	compactGrid, compactFits := firstFittingGrid(model.renderGridCandidates(false), compactGridWidth, 1000)
+	if !compactFits {
+		t.Fatalf("compact grid does not fit: %s", testutil.StripANSI(compactGrid))
+	}
+
+	fullGrid, fullFits := firstFittingGrid(model.renderGridCandidates(true), fullGridWidth, 1000)
+	if !fullFits {
+		t.Fatalf("full grid does not fit: %s", testutil.StripANSI(fullGrid))
+	}
+
+	return lipgloss.Height(compactGrid) + headerHeight + frameVerticalOverhead,
+		lipgloss.Height(fullGrid) + headerHeight + frameVerticalOverhead
+}
+
+// compactWindowHeight returns the window height at which the compact grid renders with the status block.
+func compactWindowHeight(t *testing.T, model *Model) int {
+	t.Helper()
+
+	compactHeight, _ := gridWindowHeights(t, model)
+	return compactHeight + discoveryStatusHeight
 }

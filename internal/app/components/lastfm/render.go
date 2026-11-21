@@ -6,6 +6,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"wired/internal/core/measure"
 )
 
 // Render draws the last.fm overlay card.
@@ -17,21 +19,34 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 	contentWidth := min(naturalWidth, max(windowWidth-frameOverhead, 0))
 	contentHeight := max(windowHeight-frameVerticalOverhead, 0)
 
-	header := lipgloss.NewStyle().MaxWidth(contentWidth).Render(model.renderHeader())
-
-	gridHeight := contentHeight - headerHeight
-	rows := []string{header, model.renderGrid(contentWidth, gridHeight)}
-	if contentHeight >= headerHeight+compactGridBodyHeight+authStatusHeight {
-		gridHeight -= authStatusHeight
-
-		rows[1] = model.renderGrid(contentWidth, gridHeight)
-		rows = append(rows, model.renderAuthStatusLines(contentWidth))
+	content := model.renderContent(contentWidth, contentHeight)
+	if !measure.Fits(content, contentWidth, contentHeight) {
+		content = model.renderSmallWindow(contentWidth)
 	}
-
-	content := lipgloss.JoinVertical(lipgloss.Center, rows...)
 
 	card := model.style.frame.Width(contentWidth + frameOverhead).Render(content)
 	return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(card)
+}
+
+// renderContent composes the header, the account grid, and the auth status block when there is room for it.
+func (model *Model) renderContent(windowWidth int, windowHeight int) string {
+	header := model.renderHeader()
+	grid := model.renderGrid()
+	clippedHeader := lipgloss.NewStyle().MaxWidth(windowWidth).Render(header)
+
+	rows := []string{clippedHeader, grid}
+
+	if lipgloss.Height(clippedHeader)+lipgloss.Height(grid)+authStatusHeight <= windowHeight {
+		rows = append(rows, model.renderAuthStatusLines(windowWidth))
+	}
+
+	return lipgloss.JoinVertical(lipgloss.Center, rows...)
+}
+
+// renderSmallWindow draws the fallback message for a window that cannot fit the grid.
+func (model *Model) renderSmallWindow(windowWidth int) string {
+	wrappedMessage := ansi.Wordwrap(smallWindowText, max(windowWidth, 0), " ")
+	return model.style.muted.Width(max(windowWidth, 0)).Align(lipgloss.Center).Render(wrappedMessage)
 }
 
 // renderHeader draws the screen title, separator, and subtitle.
@@ -43,12 +58,8 @@ func (model *Model) renderHeader() string {
 	return headerTitle + headerSeparator + headerSubtitle
 }
 
-func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
-	if windowWidth < compactGridBodyWidth || windowHeight < compactGridBodyHeight {
-		wrappedMessage := ansi.Wordwrap(smallWindowText, max(windowWidth, 0), " ")
-		return model.style.muted.Width(max(windowWidth, 0)).Align(lipgloss.Center).Render(wrappedMessage)
-	}
-
+// renderGrid draws the account card and the action buttons row.
+func (model *Model) renderGrid() string {
 	return lipgloss.JoinVertical(lipgloss.Center, model.renderAccountCard(), model.renderButtonsRow())
 }
 

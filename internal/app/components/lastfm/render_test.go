@@ -40,24 +40,35 @@ func TestRenderTinyWindowShowsSizeMessage(t *testing.T) {
 
 	model := New(testutil.DefaultKeyMap(t), scrobble.New())
 
-	rendered := testutil.StripANSI(model.Render(40, 10))
+	rendered := testutil.StripANSI(model.Render(36, 6))
 	assert.Contains(t, rendered, "the window is too small", "render output:\n%s", rendered)
 	assert.Contains(t, rendered, "last.fm view.", "render output:\n%s", rendered)
 	assert.NotContains(t, rendered, usernameLabel, "render output:\n%s", rendered)
 
-	testutil.AssertSnapshot(t, "render_tiny_window", model.Render(40, 10))
+	testutil.AssertSnapshot(t, "render_tiny_window", model.Render(36, 6))
+}
+
+func TestRenderCommonWindowDoesNotShowSizeMessage(t *testing.T) {
+	t.Parallel()
+
+	model := New(testutil.DefaultKeyMap(t), scrobble.New())
+
+	rendered := testutil.StripANSI(model.Render(80, 24))
+	assert.NotContains(t, rendered, "the window is too small", "render output:\n%s", rendered)
+	assert.Contains(t, rendered, usernameLabel, "render output:\n%s", rendered)
 }
 
 func TestRenderBoundaryWidthSwitchesTier(t *testing.T) {
 	t.Parallel()
 
 	model := New(testutil.DefaultKeyMap(t), scrobble.New())
+	minimumWidth, _ := minimumWindowSize(model)
 
-	// at exactly compactGridWidth the account card fits, one column narrower it drops.
-	withCard := testutil.StripANSI(model.Render(compactGridWidth, 40))
+	// at exactly the grid width the account card fits, one column narrower it drops.
+	withCard := testutil.StripANSI(model.Render(minimumWidth, 40))
 	assert.Contains(t, withCard, usernameLabel, "render output:\n%s", withCard)
 
-	withoutCard := testutil.StripANSI(model.Render(compactGridWidth-1, 40))
+	withoutCard := testutil.StripANSI(model.Render(minimumWidth-1, 40))
 	assert.Contains(t, withoutCard, "the window is too small", "render output:\n%s", withoutCard)
 }
 
@@ -65,16 +76,21 @@ func TestRenderBoundaryHeightSwitchesTier(t *testing.T) {
 	t.Parallel()
 
 	model := New(testutil.DefaultKeyMap(t), scrobble.New())
+	_, minimumHeight := minimumWindowSize(model)
+	fullHeight := minimumHeight + authStatusHeight
 
-	// at exactly compactGridHeight the full card fits, one row shorter the auth status block drops (grid still fits).
-	withGrid := testutil.StripANSI(model.Render(80, compactGridHeight))
-	assert.Contains(t, withGrid, usernameLabel, "render output:\n%s", withGrid)
+	// at the height that fits the status block it renders, one row shorter it drops (grid still fits).
+	authenticatingModel := New(testutil.DefaultKeyMap(t), newAuthenticatingClient())
 
-	statusDropped := testutil.StripANSI(model.Render(80, compactGridHeight-1))
+	withStatus := testutil.StripANSI(authenticatingModel.Render(80, fullHeight))
+	assert.Contains(t, withStatus, authenticatingStatusText, "render output:\n%s", withStatus)
+
+	statusDropped := testutil.StripANSI(authenticatingModel.Render(80, fullHeight-1))
 	assert.Contains(t, statusDropped, usernameLabel, "render output:\n%s", statusDropped)
+	assert.NotContains(t, statusDropped, authenticatingStatusText, "render output:\n%s", statusDropped)
 
-	// at minimumGridHeight the grid fits, one row shorter it degrades to the message.
-	degenerate := testutil.StripANSI(model.Render(80, minimumGridHeight-1))
+	// at the minimum height the grid fits, one row shorter it degrades to the message.
+	degenerate := testutil.StripANSI(model.Render(80, minimumHeight-1))
 	assert.Contains(t, degenerate, "the window is too small", "render output:\n%s", degenerate)
 }
 
@@ -172,19 +188,20 @@ func TestRenderShowsButtonsPerAuthState(t *testing.T) {
 func TestRenderFitsWindow(t *testing.T) {
 	t.Parallel()
 
+	model := New(testutil.DefaultKeyMap(t), newAuthenticatedClient("kuma"))
+	minimumWidth, minimumHeight := minimumWindowSize(model)
+
 	for _, windowSize := range []struct {
 		width  int
 		height int
 	}{
-		{80, 40},                                  // default grid window.
-		{compactGridWidth, compactGridHeight},     // exact compact-grid fit.
-		{compactGridWidth - 1, compactGridHeight}, // width fallback.
-		{80, compactGridHeight - 1},               // height fallback.
-		{120, 40},                                 // wide window.
-		{40, 10},                                  // tiny window.
+		{80, 40}, // default grid window.
+		{minimumWidth, minimumHeight + authStatusHeight}, // exact grid fit with the status block.
+		{minimumWidth - 1, minimumHeight},                // width fallback.
+		{80, minimumHeight - 1},                          // height fallback.
+		{120, 40},                                        // wide window.
+		{36, 6},                                          // tiny window.
 	} {
-		model := New(testutil.DefaultKeyMap(t), newAuthenticatedClient("kuma"))
-
 		rendered := model.Render(windowSize.width, windowSize.height)
 		assert.True(
 			t,
@@ -206,4 +223,10 @@ func TestRenderFitsWindow(t *testing.T) {
 			testutil.StripANSI(rendered),
 		)
 	}
+}
+
+// minimumWindowSize returns the smallest window that fits the header and the account grid.
+func minimumWindowSize(model *Model) (width int, height int) {
+	gridWidth, gridHeight := lipgloss.Size(model.renderGrid())
+	return gridWidth + frameOverhead, lipgloss.Height(model.renderHeader()) + gridHeight + frameVerticalOverhead
 }

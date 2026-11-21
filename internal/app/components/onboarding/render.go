@@ -6,6 +6,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"wired/internal/core/measure"
 )
 
 // Render draws the current onboarding page, clamped to the window bounds.
@@ -14,32 +16,35 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 	windowHeight = max(windowHeight, 0)
 
 	contentWidth := min(cardWidth, max(windowWidth-frameOverhead, 0))
-	button := model.style.button.Render(buttonLabel)
+	visibleHeight := min(bodyHeight, max(windowHeight-bodyVerticalChrome, 1))
+	card := model.renderCard(contentWidth, visibleHeight)
 
-	// the card degrades to the size message when the content area cannot fit the button.
-	if contentWidth < lipgloss.Width(button) {
+	// the card degrades to the size message when the clamped card does not fit the window.
+	if !measure.Fits(card, windowWidth, windowHeight) {
 		wrappedMessage := ansi.Wordwrap(smallWindowText, contentWidth, " ")
 		content := model.style.muted.Width(contentWidth).Align(lipgloss.Center).Render(wrappedMessage)
-		card := model.style.frame.Render(content)
-
-		return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(card)
+		card = model.style.frame.Render(content)
 	}
 
+	return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(card)
+}
+
+// renderCard draws the onboarding card with the page body taking the given number of rows.
+func (model *Model) renderCard(contentWidth int, visibleHeight int) string {
 	currentPage := model.currentPage()
 
 	content := lipgloss.JoinVertical(
 		lipgloss.Center,
 		model.renderHeader(contentWidth),
 		"",
-		model.renderBody(currentPage, contentWidth, windowHeight),
+		model.renderBody(currentPage, contentWidth, visibleHeight),
 		"",
-		button,
+		model.style.button.Render(buttonLabel),
 		"",
 		model.renderHint(contentWidth),
 	)
 
-	card := model.style.frame.Render(content)
-	return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(card)
+	return model.style.frame.Render(content)
 }
 
 // renderHeader draws the card title, separator, and subtitle.
@@ -56,10 +61,8 @@ func (model *Model) renderSectionHeading(page page) string {
 	return model.style.sectionTitle.Render(page.title) + "\n" + model.style.sectionSubtitle.Render(page.subtitle)
 }
 
-// renderBody draws the page heading and prose into the fixed body height.
-func (model *Model) renderBody(page page, contentWidth int, windowHeight int) string {
-	visibleHeight := min(bodyHeight, max(windowHeight-bodyVerticalChrome, 1))
-
+// renderBody draws the page heading and prose into the given body height.
+func (model *Model) renderBody(page page, contentWidth int, visibleHeight int) string {
 	content := model.renderSectionHeading(page) + "\n\n" + model.renderProse(page.body)
 	body := lipgloss.NewStyle().Width(contentWidth).Render(content)
 	lines := strings.Split(body, "\n")

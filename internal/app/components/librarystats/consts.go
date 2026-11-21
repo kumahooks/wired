@@ -9,28 +9,8 @@ const (
 	// the window width thresholds of the grid's layout tiers.
 	fullGridWidth    = librarySizeCardWidth + metadataFormatGroupWidth + topArtistsCardWidth
 	compactGridWidth = librarySizeCardWidth + metadataFormatGroupWidth
-	lengthsRowWidth  = 2 * lengthsGroupWidth // the lengths row renders two side-by-side length cards.
 
-	// the window height thresholds of the grid's layout tiers.
-	cardVerticalOverhead = 3 // the vertical space a card's borders and title line consume.
-	headerHeight         = 1 // the header's fixed height.
-	buttonRowHeight      = 1 // the buttons row's fixed height.
-
-	// the columns row is a stack of two cards per column group.
-	columnsRowHeight = librarySizeCardHeight + pathsCardHeight + 2*cardVerticalOverhead
-	lengthsRowHeight = lengthsGroupHeight + cardVerticalOverhead
-
-	// the grid body is every row except the header and the discovery status block.
-	compactGridBodyHeight = columnsRowHeight + buttonRowHeight
-	fullGridBodyHeight    = compactGridBodyHeight + lengthsRowHeight
-
-	// the window heights at which the framed card fits, discovery status block included.
-	fullGridHeight    = fullGridBodyHeight + headerHeight + discoveryStatusHeight + frameVerticalOverhead
-	compactGridHeight = compactGridBodyHeight + headerHeight + discoveryStatusHeight + frameVerticalOverhead
-
-	// minimumGridHeight is the window height at which the compact grid fits with the discovery status block dropped.
-	minimumGridHeight = compactGridBodyHeight + headerHeight + frameVerticalOverhead
-
+	headerHeight          = 1 // the header's fixed height.
 	buttonRowLeftPadding  = 1 // column of whitespaces kept at the left of the actions buttons.
 	discoveryStatusHeight = 2 // the fixed height of the discovery status lines below the grid.
 

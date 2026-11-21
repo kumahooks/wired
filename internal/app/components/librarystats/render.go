@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"wired/internal/core/audio"
+	"wired/internal/core/measure"
 )
 
 // screenCards is the fixed card set of the stats screen.
@@ -66,15 +67,29 @@ var screenCards = renderedCards{
 
 // Render draws the library stats overlay card.
 func (model *Model) Render(windowWidth int, windowHeight int) string {
-	contentWidth := model.gridWidth(windowWidth - frameOverhead)
+	contentWidth, includeArtists := gridLayout(max(windowWidth-frameOverhead, 0))
 	contentHeight := max(windowHeight-frameVerticalOverhead, 0)
 
+	header := lipgloss.NewStyle().MaxWidth(contentWidth).Render(model.renderHeader())
 	gridHeight := contentHeight - headerHeight
-	rows := []string{model.renderHeader(), model.renderGrid(contentWidth, gridHeight)}
-	if contentHeight >= compactGridBodyHeight+headerHeight+discoveryStatusHeight {
-		gridHeight -= discoveryStatusHeight
+	gridCandidates := model.renderGridCandidates(includeArtists)
 
-		rows[1] = model.renderGrid(contentWidth, gridHeight)
+	grid, gridFits := "", false
+	statusVisible := false
+
+	if reducedHeight := gridHeight - discoveryStatusHeight; reducedHeight > 0 {
+		grid, gridFits = firstFittingGrid(gridCandidates, contentWidth, reducedHeight)
+		statusVisible = gridFits
+	}
+	if !gridFits {
+		grid, gridFits = firstFittingGrid(gridCandidates, contentWidth, gridHeight)
+	}
+	if !gridFits {
+		grid = model.renderSmallWindow(contentWidth)
+	}
+
+	rows := []string{header, grid}
+	if statusVisible {
 		rows = append(rows, model.renderDiscoveryStatusLines(contentWidth))
 	}
 
@@ -84,16 +99,10 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 	return lipgloss.NewStyle().MaxWidth(max(windowWidth, 0)).MaxHeight(max(windowHeight, 0)).Render(card)
 }
 
-// gridWidth is the widest grid tier that fits within the given content width.
-func (model *Model) gridWidth(contentWidth int) int {
-	switch {
-	case contentWidth >= fullGridWidth:
-		return fullGridWidth
-	case contentWidth >= compactGridWidth:
-		return compactGridWidth
-	default:
-		return max(contentWidth, 0)
-	}
+// renderSmallWindow draws the fallback message for a window that cannot fit the compact grid.
+func (model *Model) renderSmallWindow(contentWidth int) string {
+	wrappedMessage := ansi.Wordwrap(smallWindowText, max(contentWidth, 0), " ")
+	return model.style.muted.Width(max(contentWidth, 0)).Align(lipgloss.Center).Render(wrappedMessage)
 }
 
 // renderHeader draws the screen title, separator, and subtitle.
@@ -105,17 +114,19 @@ func (model *Model) renderHeader() string {
 	return headerTitle + headerSeparator + headerSubtitle
 }
 
-// renderGrid composes the card groups, and the button line, dropping groups the window cannot fit.
-// - On width: below fullGridWidth, the "Top Artists" column (and its placeholder) is dropped.
-// - On height: below fullGridBodyHeight, the lengths row ("Track Lengths"+"Album Lengths") is dropped.
-//
-// When even the compacted grid cannot fit, a message about the window size is rendered instead.
-func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
-	if windowWidth < compactGridWidth || windowHeight < compactGridBodyHeight {
-		wrappedMessage := ansi.Wordwrap(smallWindowText, max(windowWidth, 0), " ")
-		return model.style.muted.Width(max(windowWidth, 0)).Align(lipgloss.Center).Render(wrappedMessage)
-	}
+// renderGridCandidates draws the grid variants for the given width tier, richest first.
+func (model *Model) renderGridCandidates(includeArtists bool) []string {
+	columns := model.renderColumns(includeArtists)
+	buttons := lipgloss.NewStyle().PaddingLeft(buttonRowLeftPadding).Render(model.renderButtonsRow())
 
+	return []string{
+		lipgloss.JoinVertical(lipgloss.Left, columns, model.renderLengthsRow(), buttons),
+		lipgloss.JoinVertical(lipgloss.Left, columns, buttons),
+	}
+}
+
+// renderColumns draws the stats columns, with or without the "Top Artists" column.
+func (model *Model) renderColumns(includeArtists bool) string {
 	cards := screenCards
 
 	libraryColumnGroup := lipgloss.JoinVertical(
@@ -130,35 +141,28 @@ func (model *Model) renderGrid(windowWidth int, windowHeight int) string {
 		model.renderCard(cards.filesByFormat),
 	)
 
-	rows := make([]string, 0, 3)
-
-	if windowWidth < fullGridWidth {
-		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Top, libraryColumnGroup, metadataFormatColumnGroup))
-	} else {
-		topArtistsColumn := lipgloss.JoinVertical(
-			lipgloss.Left,
-			model.renderCard(cards.topArtists),
-			model.renderCard(cards.placeholder),
-		)
-
-		rows = append(
-			rows,
-			lipgloss.JoinHorizontal(lipgloss.Top, libraryColumnGroup, metadataFormatColumnGroup, topArtistsColumn),
-		)
+	if !includeArtists {
+		return lipgloss.JoinHorizontal(lipgloss.Top, libraryColumnGroup, metadataFormatColumnGroup)
 	}
 
-	// on width clamping the lengths row vanishes along with the top artists column.
-	if windowWidth >= lengthsRowWidth && windowHeight >= fullGridBodyHeight {
-		rows = append(rows, lipgloss.JoinHorizontal(
-			lipgloss.Top,
-			model.renderCard(cards.trackLengths),
-			model.renderCard(cards.albumLengths),
-		))
-	}
+	topArtistsColumn := lipgloss.JoinVertical(
+		lipgloss.Left,
+		model.renderCard(cards.topArtists),
+		model.renderCard(cards.placeholder),
+	)
 
-	rows = append(rows, lipgloss.NewStyle().PaddingLeft(buttonRowLeftPadding).Render(model.renderButtonsRow()))
+	return lipgloss.JoinHorizontal(lipgloss.Top, libraryColumnGroup, metadataFormatColumnGroup, topArtistsColumn)
+}
 
-	return lipgloss.JoinVertical(lipgloss.Left, rows...)
+// renderLengthsRow draws the "Track Lengths" and "Album Lengths" cards side by side.
+func (model *Model) renderLengthsRow() string {
+	cards := screenCards
+
+	return lipgloss.JoinHorizontal(
+		lipgloss.Top,
+		model.renderCard(cards.trackLengths),
+		model.renderCard(cards.albumLengths),
+	)
 }
 
 // renderCard wraps drawn content in the bordered box with the title set as the first line.
@@ -570,6 +574,29 @@ func (model *Model) renderAnnotatedLengthRows(rows []lengthsGroupEntry, layout c
 	}
 
 	return renderedRows
+}
+
+// gridLayout resolves the widest grid tier that fits the content width.
+func gridLayout(contentWidth int) (width int, includeArtists bool) {
+	switch {
+	case contentWidth >= fullGridWidth:
+		return fullGridWidth, true
+	case contentWidth >= compactGridWidth:
+		return compactGridWidth, false
+	default:
+		return max(contentWidth, 0), false
+	}
+}
+
+// firstFittingGrid returns the first grid candidate that fits the content box.
+func firstFittingGrid(candidates []string, contentWidth int, contentHeight int) (string, bool) {
+	for _, candidate := range candidates {
+		if measure.Fits(candidate, contentWidth, contentHeight) {
+			return candidate, true
+		}
+	}
+
+	return "", false
 }
 
 // formatTrackCountValue formats a track-count value (suffixing with " tracks"), empty on zero.
