@@ -24,6 +24,10 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case initializationLoadLibraryCacheResultMessage:
 		commands = append(commands, model.handleInitializationLoadLibraryCacheResult(message))
 
+	// Initialization screen: the config directory open request settled.
+	case configDirectoryOpenResultMessage:
+		commands = append(commands, model.handleConfigDirectoryOpenResultMessage(message))
+
 	// Library discovery:
 	// Step 1: discovering audio files at the library paths.
 	case discoverFilesStartMessage:
@@ -279,6 +283,8 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 
 		model.initializationModel.AppendLog("reloading config...", initializing.LogNormal)
 		return configLoadCommand(configLoadOriginInit)
+	case action.OpenConfigDirectoryAction:
+		return openConfigDirectoryCommand()
 	case action.ProceedFromInitAction:
 		model.initializationModel.AppendLog("proceeding without libraries", initializing.LogNormal)
 		model.cancelCurrentLibraryDiscovery()

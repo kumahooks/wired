@@ -24,6 +24,11 @@ type configLoadedMessage struct {
 	origin              configLoadOrigin
 }
 
+// configDirectoryOpenResultMessage is produced by openConfigDirectoryCommand when the file explorer launch settles.
+type configDirectoryOpenResultMessage struct {
+	err error
+}
+
 // initializationLoadLibraryCacheResultMessage is produced by initializationLoadLibraryCacheCommand when the library
 // cache lookup completes.
 type initializationLoadLibraryCacheResultMessage struct {

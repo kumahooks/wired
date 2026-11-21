@@ -6,10 +6,14 @@ func (model *Model) visibleButtons() []button {
 	case modeConfigError:
 		return []button{
 			{label: reloadConfigButtonLabel, action: reloadConfigAction},
+			{label: openConfigDirectoryButtonLabel, action: openConfigDirectoryAction},
 			{label: proceedButtonLabel, action: proceedAction},
 		}
 	default:
-		return []button{{label: proceedButtonLabel, action: proceedAction}}
+		return []button{
+			{label: proceedButtonLabel, action: proceedAction},
+			{label: openConfigDirectoryButtonLabel, action: openConfigDirectoryAction},
+		}
 	}
 }
 

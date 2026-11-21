@@ -165,6 +165,15 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 	return nil
 }
 
+// handleConfigDirectoryOpenResultMessage reports a failed file manager launch on the initialization log.
+func (model *UIModel) handleConfigDirectoryOpenResultMessage(message configDirectoryOpenResultMessage) tea.Cmd {
+	if message.err != nil {
+		model.initializationModel.AppendLog(message.err.Error(), initializing.LogError)
+	}
+
+	return nil
+}
+
 // handleDiscoverFilesStartMessage stores the discovery's cancel func so reload/quit can abort the current discovery,
 // seeds the live counter at zero, and starts both the progress tick chain and the result waiter.
 func (model *UIModel) handleDiscoverFilesStartMessage(message discoverFilesStartMessage) tea.Cmd {

@@ -134,6 +134,38 @@ func TestConfigLoadedInitOriginError(t *testing.T) {
 	assert.Equal(t, initializing.LogError, logType, "last log type = %v, want LogError (text: %q)", logType, text)
 }
 
+func TestConfigDirectoryOpenResultMessageError(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiInitializing)
+
+	openError := errors.New("[ui:openWithSystemHandler] open config directory: boom")
+	model.Update(configDirectoryOpenResultMessage{err: openError})
+
+	assert.True(t, initLogContains(model, openError.Error()), "log missing error %q", openError.Error())
+
+	text, logType := initLastLog(model)
+	assert.Equal(t, initializing.LogError, logType, "last log type = %v, want LogError (text: %q)", logType, text)
+}
+
+func TestConfigDirectoryOpenResultMessageSuccessStaysSilent(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiInitializing)
+
+	logCountBefore := len(model.initializationModel.LogLines())
+	model.Update(configDirectoryOpenResultMessage{})
+
+	assert.Equal(
+		t,
+		logCountBefore,
+		len(model.initializationModel.LogLines()),
+		"successful open should append no log line",
+	)
+}
+
 func TestConfigLoadedInitOriginDefaults(t *testing.T) {
 	t.Parallel()
 
@@ -820,6 +852,7 @@ func TestHandleKeyPressMsgForwardsToComponentProceed(t *testing.T) {
 	model.setState(uiInitializing)
 
 	model.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
+	model.Update(tea.KeyPressMsg{Code: 'h', Text: "h"})
 
 	sentinelCanceled := false
 	model.libraryDiscoveryCancel = func() { sentinelCanceled = true }
@@ -1180,6 +1213,12 @@ func TestHandleComponentAction(t *testing.T) {
 			wantCmdNonNil: true,
 			wantCanceled:  true,
 			wantCleared:   true,
+			skipLogCheck:  true,
+		},
+		{
+			name:          "OpenConfigDirectoryAction returns the directory open cmd",
+			action:        action.OpenConfigDirectoryAction{},
+			wantCmdNonNil: true,
 			skipLogCheck:  true,
 		},
 		{

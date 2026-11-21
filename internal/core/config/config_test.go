@@ -337,3 +337,13 @@ func TestGetConfigPath(t *testing.T) {
 	wantSuffix := filepath.Join("wire_d", "config.toml")
 	assert.True(t, strings.HasSuffix(got, wantSuffix), "getConfigPath = %q, want suffix %q", got, wantSuffix)
 }
+
+func TestDirectory(t *testing.T) {
+	configRoot := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configRoot)
+
+	got, err := Directory()
+	require.NoError(t, err)
+
+	assert.Equal(t, filepath.Join(configRoot, "wire_d"), got)
+}

@@ -130,11 +130,11 @@ func TestVisibleButtons(t *testing.T) {
 		mode      initMode
 		wantOrder []actionButton
 	}{
-		{name: "loading shows only proceed", mode: modeLoading, wantOrder: []actionButton{proceedAction}},
+		{name: "loading shows proceed and open config", mode: modeLoading, wantOrder: []actionButton{proceedAction, openConfigDirectoryAction}},
 		{
-			name:      "config error shows reload and proceed",
+			name:      "config error shows reload, open config, and proceed",
 			mode:      modeConfigError,
-			wantOrder: []actionButton{reloadConfigAction, proceedAction},
+			wantOrder: []actionButton{reloadConfigAction, openConfigDirectoryAction, proceedAction},
 		},
 	}
 
@@ -191,34 +191,52 @@ func TestHandleMessage(t *testing.T) {
 			setupMode:     modeConfigError,
 			setupCursor:   0,
 			wantAction:    action.NoAction{},
-			wantCursor:    1,
+			wantCursor:    2,
 			wantCursorSet: true,
 		},
 		{
-			name:          "MoveRight advances from reload to proceed in config error",
+			name:          "MoveRight advances from reload to open config in config error",
 			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
 			setupMode:     modeConfigError,
 			setupCursor:   0,
 			wantAction:    action.NoAction{},
 			wantCursor:    1,
+			wantCursorSet: true,
+		},
+		{
+			name:          "MoveRight advances from open config to proceed in config error",
+			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
+			setupMode:     modeConfigError,
+			setupCursor:   1,
+			wantAction:    action.NoAction{},
+			wantCursor:    2,
 			wantCursorSet: true,
 		},
 		{
 			name:          "MoveRight wraps from proceed to reload in config error",
 			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
 			setupMode:     modeConfigError,
-			setupCursor:   1,
+			setupCursor:   2,
 			wantAction:    action.NoAction{},
 			wantCursor:    0,
 			wantCursorSet: true,
 		},
 		{
-			name:          "MoveRight in loading is a no-op with a single visible button",
+			name:          "MoveLeft wraps from proceed to open config in loading",
+			message:       tea.KeyPressMsg{Code: 'h', Text: "h"},
+			setupMode:     modeLoading,
+			setupCursor:   0,
+			wantAction:    action.NoAction{},
+			wantCursor:    1,
+			wantCursorSet: true,
+		},
+		{
+			name:          "MoveRight advances from proceed to open config in loading",
 			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
 			setupMode:     modeLoading,
 			setupCursor:   0,
 			wantAction:    action.NoAction{},
-			wantCursor:    0,
+			wantCursor:    1,
 			wantCursorSet: true,
 		},
 		{
@@ -229,10 +247,17 @@ func TestHandleMessage(t *testing.T) {
 			wantAction:  action.ReloadConfigFromInitAction{},
 		},
 		{
-			name:        "Select on proceed returns ProceedFromInitAction",
+			name:        "Select on open config returns OpenConfigDirectoryAction",
 			message:     tea.KeyPressMsg{Code: tea.KeyEnter},
 			setupMode:   modeConfigError,
 			setupCursor: 1,
+			wantAction:  action.OpenConfigDirectoryAction{},
+		},
+		{
+			name:        "Select on proceed returns ProceedFromInitAction",
+			message:     tea.KeyPressMsg{Code: tea.KeyEnter},
+			setupMode:   modeConfigError,
+			setupCursor: 2,
 			wantAction:  action.ProceedFromInitAction{},
 		},
 	}

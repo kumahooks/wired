@@ -37,6 +37,9 @@ type ReloadConfigAction struct{}
 // ReloadConfigFromInitAction requests a config reload from the initialization screen.
 type ReloadConfigFromInitAction struct{}
 
+// OpenConfigDirectoryAction requests the config directory to open in the operating system's file explorer.
+type OpenConfigDirectoryAction struct{}
+
 // OpenLibraryAction goes to the library screen.
 type OpenLibraryAction struct{}
 

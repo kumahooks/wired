@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"runtime"
 	"time"
@@ -271,29 +272,24 @@ func waitForLastfmGetSessionResultCommand(result <-chan lastfmGetSessionResultMe
 	}
 }
 
-// browserOpenCommand opens the given URL in the operating system's default browser through `exec.Command`.
+// browserOpenCommand opens the given URL in the operating system's default handler.
 func browserOpenCommand(url string) tea.Cmd {
 	return func() tea.Msg {
-		var command *exec.Cmd
-
-		switch runtime.GOOS {
-		case "darwin":
-			command = exec.Command("open", url)
-		case "windows":
-			command = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-		default:
-			command = exec.Command("xdg-open", url)
-		}
-
-		if err := command.Start(); err != nil {
-			return nil
-		}
-
-		go func() {
-			_ = command.Wait()
-		}()
+		_ = openWithSystemHandler(url)
 
 		return nil
+	}
+}
+
+// openConfigDirectoryCommand opens the user's config directory in the operating system's file manager.
+func openConfigDirectoryCommand() tea.Cmd {
+	return func() tea.Msg {
+		directory, err := config.Directory()
+		if err != nil {
+			return configDirectoryOpenResultMessage{err: err}
+		}
+
+		return configDirectoryOpenResultMessage{err: openWithSystemHandler(directory)}
 	}
 }
 
@@ -350,4 +346,24 @@ func vaultReadValue(vaultStore *vault.Store, service string, key string) (string
 	}
 
 	return value, err
+}
+
+// openWithSystemHandler hands target, a path or URL, to the operating system's default handler and waits for it to exit.
+func openWithSystemHandler(target string) error {
+	var command *exec.Cmd
+
+	switch runtime.GOOS {
+	case "darwin":
+		command = exec.Command("open", target)
+	case "windows":
+		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
+	default:
+		command = exec.Command("xdg-open", target)
+	}
+
+	if err := command.Run(); err != nil {
+		return fmt.Errorf("[ui:openWithSystemHandler] open %q: %w", target, err)
+	}
+
+	return nil
 }

@@ -67,6 +67,8 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 		switch model.currentButton().action {
 		case reloadConfigAction:
 			return action.ReloadConfigFromInitAction{}
+		case openConfigDirectoryAction:
+			return action.OpenConfigDirectoryAction{}
 		case proceedAction:
 			return action.ProceedFromInitAction{}
 		}
@@ -90,7 +92,8 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 	return action.NoAction{}
 }
 
-// SetConfigError transitions the screen to modeConfigError. The user can either reload the config, or just proceed.
+// SetConfigError transitions the screen to modeConfigError. The user can reload the config, open the config directory,
+// or just proceed.
 func (model *Model) SetConfigError() {
 	model.setMode(modeConfigError)
 }

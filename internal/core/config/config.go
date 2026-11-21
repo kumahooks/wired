@@ -84,6 +84,16 @@ type Config struct {
 	Keybinds                  KeybindMapping `toml:"keybinds"`
 }
 
+// Directory returns the directory where the config file lives.
+func Directory() (string, error) {
+	configFilePath, err := getConfigPath()
+	if err != nil {
+		return "", fmt.Errorf("[config:Directory] resolve config path: %w", err)
+	}
+
+	return filepath.Dir(configFilePath), nil
+}
+
 // Load reads the config file from disk, validates it, prunes invalid library paths, and persists the pruned form back.
 // The returned bool is true when no config file existed and one was just created from defaults.
 func Load() (*Config, bool, []string, error) {

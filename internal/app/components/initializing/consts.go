@@ -14,6 +14,7 @@ const (
 
 // Button labels for the init card's action row.
 const (
-	reloadConfigButtonLabel = "reload config"
-	proceedButtonLabel      = "proceed"
+	reloadConfigButtonLabel        = "reload config"
+	openConfigDirectoryButtonLabel = "open config"
+	proceedButtonLabel             = "proceed"
 )

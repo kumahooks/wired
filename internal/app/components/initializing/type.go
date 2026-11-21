@@ -9,6 +9,7 @@ type actionButton int
 
 const (
 	reloadConfigAction actionButton = iota
+	openConfigDirectoryAction
 	proceedAction
 )
 
