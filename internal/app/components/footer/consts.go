@@ -9,7 +9,10 @@ const (
 	separatorLeft  = "◤" // the left cell of the separator rune pair.
 	separatorRight = "◢" // the right cell of the separator rune pair.
 
-	volumeIconHigh  = "" // the volume icon at 55 percent and above.
-	volumeIconLow   = "" // the volume icon at 50 percent and below.
-	volumeIconMuted = "" // the volume icon at 0.
+	volumeIconHigh       = "" // the volume icon at 55 percent and above.
+	volumeIconHighASCII  = "^" // the volume icon at 55 percent and above (ASCII).
+	volumeIconLow        = "" // the volume icon at 50 percent and below.
+	volumeIconLowASCII   = "v" // the volume icon at 50 percent and below (ASCII).
+	volumeIconMuted      = "" // the volume icon at 0.
+	volumeIconMutedASCII = "x" // the volume icon at 0 (ASCII).
 )

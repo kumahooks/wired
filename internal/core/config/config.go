@@ -80,6 +80,7 @@ type KeybindMapping struct {
 type Config struct {
 	Title                     string         `toml:"title"`
 	ShowOnboarding            bool           `toml:"show_onboarding"`
+	NerdFont                  bool           `toml:"nerd_font"`
 	LibrariesPaths            []string       `toml:"libraries_paths"`
 	UnsafeSecretVaultFallback bool           `toml:"unsafe_secret_vault_fallback"`
 	Theme                     ThemeConfig    `toml:"theme"`

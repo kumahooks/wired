@@ -15,6 +15,9 @@ type Model struct {
 	// closeKey is the key hint rendered on the card's last line for closing the card.
 	closeKey string
 
+	// nerdFont decides whether action glyphs use Nerd Font or their ASCII fallbacks.
+	nerdFont bool
+
 	// style is the styles (such as lipgloss colors) used in the view rendering.
 	style Style
 }

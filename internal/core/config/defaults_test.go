@@ -49,6 +49,7 @@ func TestDefaults(t *testing.T) {
 
 	assert.Equal(t, "wire_d", defaults.Title)
 	assert.True(t, defaults.ShowOnboarding)
+	assert.True(t, defaults.NerdFont)
 	assert.Empty(t, defaults.LibrariesPaths)
 	assert.False(t, defaults.UnsafeSecretVaultFallback)
 

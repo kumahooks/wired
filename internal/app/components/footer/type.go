@@ -23,10 +23,14 @@ func (mode Mode) modeText() string {
 
 type Model struct {
 	// rendered in the left corner of the bar
-	mode        Mode   // the current mode of the playback (Idle, Playing, Paused).
-	trackText   string // the currently playing track's title, empty when idle.
-	volumeText  string // the playback volume as an icon plus percentage.
-	appNameText string // the music player's name.
+	mode          Mode   // the current mode of the playback (Idle, Playing, Paused).
+	trackText     string // the currently playing track's title, empty when idle.
+	volumeText    string // the playback volume as an icon plus percentage.
+	appNameText   string // the music player's name.
+	volumePercent int    // the last volume level.
+
+	// nerdFont decides whether the volume icon uses Nerd Font or its the ASCII fallback.
+	nerdFont bool
 
 	// style is the styles (such as lipgloss colors) used in the view rendering.
 	style Style

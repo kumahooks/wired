@@ -6,6 +6,7 @@ func Defaults() Config {
 	return Config{
 		Title:                     "wire_d",
 		ShowOnboarding:            true,
+		NerdFont:                  true,
 		LibrariesPaths:            []string{},
 		UnsafeSecretVaultFallback: false,
 		Theme: ThemeConfig{

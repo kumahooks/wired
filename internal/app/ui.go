@@ -142,6 +142,7 @@ func New(
 
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
 	model.dialogModel.ApplyKeyMap(defaultKeyMap)
+	model.applyIconModeToComponents()
 
 	return model, nil
 }

@@ -56,6 +56,7 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 
 	// Publish the loaded config through the shared pointer so the orchestrator and the UI see the same values.
 	*model.config = *message.config
+	model.applyIconModeToComponents()
 	model.libraryStatsModel.SetLibraryPaths(model.config.LibrariesPaths)
 	model.footerModel.SetAppName(model.config.Title)
 	feedback("config loaded successfully~", initializing.LogNormal)

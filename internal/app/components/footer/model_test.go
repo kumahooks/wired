@@ -17,6 +17,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 	assert.Equal(t, ModeIdle, model.mode)
 	assert.Equal(t, "", model.trackText)
 	assert.Equal(t, "", model.appNameText)
+	assert.True(t, model.nerdFont, "a new model must start with the Nerd Font glyph set")
 	assert.Equal(t, fmt.Sprintf("%s 100%%", volumeIconHigh), model.volumeText)
 	assert.Equal(t, newStyle(testutil.DefaultTheme()), model.style)
 }
@@ -78,6 +79,19 @@ func TestSetVolumeFormatsIconAndPercentage(t *testing.T) {
 
 	model.SetVolume(100)
 	assert.Equal(t, fmt.Sprintf("%s 100%%", volumeIconHigh), model.volumeText)
+}
+
+func TestSetNerdFontReformatsCurrentVolume(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+	model.SetVolume(30)
+
+	model.SetNerdFont(false)
+	assert.Equal(t, fmt.Sprintf("%s  30%%", volumeIconLowASCII), model.volumeText)
+
+	model.SetNerdFont(true)
+	assert.Equal(t, fmt.Sprintf("%s  30%%", volumeIconLow), model.volumeText)
 }
 
 func TestHeightIsOneLine(t *testing.T) {

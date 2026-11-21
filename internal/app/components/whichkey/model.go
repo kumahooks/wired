@@ -14,6 +14,7 @@ import (
 func New() *Model {
 	model := &Model{
 		isVisible: false,
+		nerdFont:  true,
 		style:     newStyle(theme.Default()),
 	}
 
@@ -23,6 +24,11 @@ func New() *Model {
 // SetBindings replaces the active binding list.
 func (model *Model) SetBindings(bindings []action.Binding) {
 	model.bindings = bindings
+}
+
+// SetNerdFont selects the Nerd Font glyph set when enabled and the portable ASCII fallback otherwise.
+func (model *Model) SetNerdFont(enabled bool) {
+	model.nerdFont = enabled
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.

@@ -70,6 +70,15 @@ func TestRenderIdleFull(t *testing.T) {
 	testutil.AssertSnapshot(t, "render_idle_full", model.Render(testWindowWidth))
 }
 
+func TestRenderIdleFullASCII(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel()
+	model.SetNerdFont(false)
+
+	testutil.AssertSnapshot(t, "render_idle_full_ascii", model.Render(testWindowWidth))
+}
+
 func TestRenderIdleLow(t *testing.T) {
 	t.Parallel()
 

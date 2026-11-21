@@ -54,7 +54,7 @@ func (model *Model) mappedActions() []actionEntry {
 	entries := make([]actionEntry, 0, len(model.bindings))
 	for _, binding := range model.bindings {
 		help := binding.Keys.Help()
-		glyph, _ := actionGlyph(binding.Action)
+		glyph, _ := actionGlyph(binding.Action, model.nerdFont)
 
 		entries = append(entries, model.actionEntry(help.Key, help.Desc, glyph))
 	}

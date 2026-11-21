@@ -14,3 +14,10 @@ The goal is to be extremely simple, minimalistic, and have the following feature
 - last.fm scrobble support
 - personal radio server support
 - system agnostic
+
+Terminal font
+============
+The interface uses [Nerd Fonts](https://www.nerdfonts.com/) glyphs for icons. Install a Nerd Fonts 3.x patched font (the reference is `JetBrainsMono Nerd Font Mono`) and select it in your terminal emulator.
+
+If you do not have a Nerd Font, set `nerd_font = false` in the `config.toml` under the `wire_d` user config directory. Icons then will fall back to plain ASCII.
+

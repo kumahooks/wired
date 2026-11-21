@@ -49,7 +49,7 @@ func TestMappedActions(t *testing.T) {
 
 	for index, binding := range bindings {
 		help := binding.Keys.Help()
-		glyph, _ := actionGlyph(binding.Action)
+		glyph, _ := actionGlyph(binding.Action, model.nerdFont)
 		assert.Equal(
 			t,
 			model.renderEntry(help.Key, help.Desc, glyph),
@@ -65,6 +65,15 @@ func TestRenderSnapshot(t *testing.T) {
 	model := newTestModel(t)
 
 	testutil.AssertSnapshot(t, "render_default", model.Render(40, 10))
+}
+
+func TestRenderASCIISnapshot(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+	model.SetNerdFont(false)
+
+	testutil.AssertSnapshot(t, "render_default_ascii", model.Render(40, 10))
 }
 
 func TestSortActionsRanksLowerUpperDigitCombo(t *testing.T) {
@@ -229,25 +238,39 @@ func TestActionGlyph(t *testing.T) {
 	tests := []struct {
 		name      string
 		element   action.Action
+		nerdFont  bool
 		wantGlyph string
 		wantOK    bool
 	}{
-		{"reload config glyph", action.ReloadConfigAction{}, "󰑓", true},
-		{"enqueue glyph", action.EnqueueAction{ClearBefore: false}, "󰷞", true},
-		{"enqueue and clear glyph", action.EnqueueAction{ClearBefore: true}, "󰝛", true},
-		{"pop track glyph", action.PopTrackAction{}, "", true},
-		{"repeat mode glyph", action.ToggleRepeatModeAction{}, "󰑖", true},
-		{"play mode glyph", action.TogglePlayModeAction{}, "", true},
-		{"clear playlist glyph", action.ClearPlaylistAction{}, "🗑", true},
-		{"toggle mute glyph", action.ToggleVolumeMuteAction{}, "", true},
-		{"non-action has no glyph", action.QuitAction{}, "", false},
+		{"reload config nerd glyph", action.ReloadConfigAction{}, true, "󰑓", true},
+		{"reload config portable glyph", action.ReloadConfigAction{}, false, "R", true},
+		{"library stats nerd glyph", action.OpenLibraryStatsAction{}, true, "󱖫", true},
+		{"library stats portable glyph", action.OpenLibraryStatsAction{}, false, "S", true},
+		{"lastfm nerd glyph", action.OpenLastfmAction{}, true, "󰒿", true},
+		{"lastfm portable glyph", action.OpenLastfmAction{}, false, "L", true},
+		{"enqueue nerd glyph", action.EnqueueAction{ClearBefore: false}, true, "󰷞", true},
+		{"enqueue portable glyph", action.EnqueueAction{ClearBefore: false}, false, "+", true},
+		{"enqueue and clear nerd glyph", action.EnqueueAction{ClearBefore: true}, true, "󰝛", true},
+		{"enqueue and clear portable glyph", action.EnqueueAction{ClearBefore: true}, false, "++", true},
+		{"pop track nerd glyph", action.PopTrackAction{}, true, "", true},
+		{"pop track portable glyph", action.PopTrackAction{}, false, "x", true},
+		{"repeat mode nerd glyph", action.ToggleRepeatModeAction{}, true, "󰑖", true},
+		{"repeat mode portable glyph", action.ToggleRepeatModeAction{}, false, "r", true},
+		{"play mode nerd glyph", action.TogglePlayModeAction{}, true, "", true},
+		{"play mode portable glyph", action.TogglePlayModeAction{}, false, "m", true},
+		{"clear playlist nerd glyph", action.ClearPlaylistAction{}, true, "\uea81", true},
+		{"clear playlist portable glyph", action.ClearPlaylistAction{}, false, "X", true},
+		{"toggle mute nerd glyph", action.ToggleVolumeMuteAction{}, true, "", true},
+		{"toggle mute portable glyph", action.ToggleVolumeMuteAction{}, false, "v", true},
+		{"non-action has no glyph", action.QuitAction{}, true, "", false},
+		{"non-action has no portable glyph", action.QuitAction{}, false, "", false},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			glyph, ok := actionGlyph(test.element)
+			glyph, ok := actionGlyph(test.element, test.nerdFont)
 			assert.Equal(t, test.wantGlyph, glyph)
 			assert.Equal(t, test.wantOK, ok)
 		})

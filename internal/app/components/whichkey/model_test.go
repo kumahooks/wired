@@ -42,7 +42,17 @@ func TestNew(t *testing.T) {
 
 	assert.False(t, model.isVisible, "a new model must start hidden")
 	assert.Empty(t, model.bindings, "a new model must start with no bindings")
+	assert.True(t, model.nerdFont, "a new model must start with the Nerd Font glyph set")
 	assert.Equal(t, newStyle(testutil.DefaultTheme()), model.style)
+}
+
+func TestSetNerdFont(t *testing.T) {
+	t.Parallel()
+
+	model := New()
+
+	model.SetNerdFont(false)
+	assert.False(t, model.nerdFont)
 }
 
 func TestSetBindingsReplacesBindings(t *testing.T) {

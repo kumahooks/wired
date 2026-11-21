@@ -60,6 +60,12 @@ func (model *UIModel) applyThemeToComponents() {
 	model.progressBarModel.ApplyTheme(model.theme)
 }
 
+// applyIconModeToComponents pushes the config's Nerd Font preference into every component that renders icons.
+func (model *UIModel) applyIconModeToComponents() {
+	model.whichkeyModel.SetNerdFont(model.config.NerdFont)
+	model.footerModel.SetNerdFont(model.config.NerdFont)
+}
+
 // applyKeyMapToComponents pushes the UIModel's current keymap to every component that renders or matches keys.
 func (model *UIModel) applyKeyMapToComponents() {
 	model.initializationModel.ApplyKeyMap(model.keyMap)

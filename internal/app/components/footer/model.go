@@ -13,11 +13,18 @@ func New() *Model {
 		mode:        ModeIdle,
 		trackText:   "",
 		appNameText: "",
+		nerdFont:    true,
 		style:       newStyle(theme.Default()),
 	}
 	model.SetVolume(100)
 
 	return model
+}
+
+// SetNerdFont selects the Nerd Font volume icons when enabled and the ASCII fallback otherwise.
+func (model *Model) SetNerdFont(enabled bool) {
+	model.nerdFont = enabled
+	model.SetVolume(model.volumePercent)
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
@@ -42,7 +49,8 @@ func (model *Model) SetAppName(appName string) {
 
 // SetVolume sets the bar's volume text to the volume's icon plus a space and the percentage.
 func (model *Model) SetVolume(percent int) {
-	model.volumeText = fmt.Sprintf("%s %3d%%", formatVolumeIcon(percent), percent)
+	model.volumePercent = percent
+	model.volumeText = fmt.Sprintf("%s %3d%%", formatVolumeIcon(percent, model.nerdFont), percent)
 }
 
 // Height is the bar's height.
