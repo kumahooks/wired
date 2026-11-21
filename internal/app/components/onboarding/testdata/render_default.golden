@@ -1,0 +1,21 @@
+╭────────────────────────────────────────────────────────────────────╮
+│            onboarding · nothingness, the absolute truth            │
+│                                                                    │
+│  the screens                                                       │
+│  library, playlist, and the footer                                 │
+│                                                                    │
+│  wire(d) has two screens: library and playlist.                    │
+│                                                                    │
+│  1 for the library, 2 for the playlist. both work from either      │
+│  screen, as long as no card is open.                               │
+│                                                                    │
+│  the bar at the bottom always shows the mode, the playing track,   │
+│  the volume, and the app name. the line above it fills with        │
+│  progress while a track plays.                                     │
+│                                                                    │
+│  ctrl+d quits. f12 opens or closes this card at any time.          │
+│                                                                    │
+│                          stop seeing this                          │
+│                                                                    │
+│  h/l to change pages · esc to close · enter to select         1/7  │
+╰────────────────────────────────────────────────────────────────────╯

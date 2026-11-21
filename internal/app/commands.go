@@ -33,6 +33,15 @@ func configLoadCommand(origin configLoadOrigin) tea.Cmd {
 	}
 }
 
+// configSaveCommand returns a tea.Cmd that persists the given config value.
+func configSaveCommand(configValue config.Config) tea.Cmd {
+	return func() tea.Msg {
+		return configSaveResultMessage{
+			err: configValue.Save(),
+		}
+	}
+}
+
 // vaultProbeCommand returns a tea.Cmd that probes the secret store off the startup path, reporting whether it answers.
 func vaultProbeCommand(orchestratorContext context.Context, vaultStore *vault.Store, fallbackEnabled bool) tea.Cmd {
 	return func() tea.Msg {

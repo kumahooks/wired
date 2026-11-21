@@ -19,6 +19,7 @@ const (
 	overlayNone uiOverlay = iota
 	overlayLibraryStats
 	overlayLastfm
+	overlayOnboarding
 )
 
 // Constants for the UI dimensions.

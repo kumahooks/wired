@@ -15,7 +15,34 @@ import (
 func (model *UIModel) showInitializationScreen() {
 	if model.state == uiBootstrapping {
 		model.setState(uiInitializing)
+		model.openOnboardingIfPending()
 	}
+}
+
+// toggleOnboarding opens the onboarding card, or closes it when already open.
+func (model *UIModel) toggleOnboarding() {
+	if model.openOverlay == overlayOnboarding {
+		model.setOpenOverlay(overlayNone)
+		return
+	}
+
+	if model.openOverlay != overlayNone {
+		return
+	}
+
+	model.onboardingModel.Open()
+	model.setOpenOverlay(overlayOnboarding)
+}
+
+// openOnboardingIfPending shows the onboarding card once per session, unless the user opted out in the config.
+func (model *UIModel) openOnboardingIfPending() {
+	if model.onboardingShown || !model.config.ShowOnboarding {
+		return
+	}
+
+	model.onboardingShown = true
+	model.onboardingModel.Open()
+	model.setOpenOverlay(overlayOnboarding)
 }
 
 // applyThemeToComponents rebuilds every component's style from the UIModel's current theme.
@@ -28,6 +55,7 @@ func (model *UIModel) applyThemeToComponents() {
 	model.whichkeyModel.ApplyTheme(model.theme)
 	model.notificationModel.ApplyTheme(model.theme)
 	model.dialogModel.ApplyTheme(model.theme)
+	model.onboardingModel.ApplyTheme(model.theme)
 	model.footerModel.ApplyTheme(model.theme)
 	model.progressBarModel.ApplyTheme(model.theme)
 }
@@ -40,6 +68,7 @@ func (model *UIModel) applyKeyMapToComponents() {
 	model.playlistModel.ApplyKeyMap(model.keyMap)
 	model.lastfmModel.ApplyKeyMap(model.keyMap)
 	model.dialogModel.ApplyKeyMap(model.keyMap)
+	model.onboardingModel.ApplyKeyMap(model.keyMap)
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
 	model.whichkeyModel.ApplyCloseKeybinding(model.keyMap.GoBack)
 }

@@ -14,6 +14,7 @@ import (
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/librarystats"
 	"wired/internal/app/components/notification"
+	"wired/internal/app/components/onboarding"
 	"wired/internal/app/components/playlist"
 	"wired/internal/app/components/progressbar"
 	"wired/internal/app/components/whichkey"
@@ -38,6 +39,9 @@ type UIModel struct {
 	// openOverlay is the modal view overlay currently shown over the active state, if any.
 	openOverlay uiOverlay
 
+	// onboardingShown tracks whether the onboarding card was already offered this session.
+	onboardingShown bool
+
 	// keymaps are the shortcuts (default or user's) for the application's actions.
 	keyMap keymap.KeyMap
 
@@ -46,6 +50,9 @@ type UIModel struct {
 
 	// config is the shared config pointer.
 	config *config.Config
+
+	// configPersistable is true while the in-memory config came from a successful load.
+	configPersistable bool
 
 	// orchestratorContext is the application's context, used to propagate cancel everywhere else.
 	orchestratorContext context.Context
@@ -88,6 +95,7 @@ type UIModel struct {
 	whichkeyModel       *whichkey.Model
 	notificationModel   *notification.Model
 	dialogModel         *dialog.Model
+	onboardingModel     *onboarding.Model
 	footerModel         *footer.Model
 	progressBarModel    *progressbar.Model
 }
@@ -124,6 +132,7 @@ func New(
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),
+		onboardingModel:     onboarding.New(defaultKeyMap),
 		footerModel:         footer.New(),
 		progressBarModel:    progressbar.New(),
 		playlistModel: playlist.New(defaultKeyMap, player, func(finishedTrackPath string) {

@@ -111,6 +111,9 @@ type OpenConfirmDialogAction struct {
 // ProceedFromInitAction requests to proceed to the next state, from init state.
 type ProceedFromInitAction struct{}
 
+// DisableOnboardingAction requests the onboarding card to never show again, persisting the config flag.
+type DisableOnboardingAction struct{}
+
 // ActionCommand carries a tea.Cmd for a component that needs a side effect but doesn't have a proper defined Action for it.
 type ActionCommand struct {
 	Command tea.Cmd

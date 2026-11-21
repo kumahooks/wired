@@ -1230,10 +1230,11 @@ func TestHandleComponentAction(t *testing.T) {
 			skipLogCheck:  true,
 		},
 		{
-			name:          "ProceedFromInitAction returns nil and goes to playlist",
+			name:          "ProceedFromInitAction returns nil, goes to playlist, and offers the onboarding",
 			action:        action.ProceedFromInitAction{},
 			wantState:     uiPlaylist,
 			wantStateSet:  true,
+			wantOverlay:   overlayOnboarding,
 			wantLogSubstr: "proceeding without libraries",
 			wantCanceled:  true,
 			wantCleared:   true,
@@ -1369,6 +1370,153 @@ func TestHandleKeyPressMsgLastfmOverlayIsModal(t *testing.T) {
 	model.openOverlay = overlayLastfm
 	model.Update(tea.KeyPressMsg{Code: ' '})
 	assert.False(t, model.whichkeyModel.IsVisible(), "whichkey must stay disabled while an overlay is open")
+}
+
+func TestHandleKeyPressMsgOnboardingOverlayIsModal(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	model.openOverlay = overlayOnboarding
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	assert.Equal(t, overlayNone, model.openOverlay, "escape must close the onboarding for the session")
+
+	model.openOverlay = overlayOnboarding
+	model.Update(tea.KeyPressMsg{Code: ' '})
+	assert.False(t, model.whichkeyModel.IsVisible(), "whichkey must stay disabled while the onboarding is open")
+
+	model.Update(tea.KeyPressMsg{Code: '2'})
+	assert.Equal(t, uiLibrary, model.state, "a quick-jump must not fire while the onboarding is open")
+}
+
+func TestHandleKeyPressMsgOnboardingSelectOpensDisableDialog(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	model.openOverlay = overlayOnboarding
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	assert.True(t, model.dialogModel.IsOpen(), "select must open the disable confirmation")
+	assert.Equal(t, overlayOnboarding, model.openOverlay, "the onboarding must stay behind the dialog")
+}
+
+func TestHandleInitializationLoadLibraryCacheResultOffersOnboarding(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	cacheLibrary := audio.NewLibrary()
+	cacheLibrary.Add("/music/track.wav", 10)
+
+	model.handleInitializationLoadLibraryCacheResult(
+		initializationLoadLibraryCacheResultMessage{library: cacheLibrary},
+	)
+
+	assert.Equal(t, uiLibrary, model.state)
+	assert.Equal(t, overlayOnboarding, model.openOverlay, "a cache-hit startup must offer the onboarding")
+}
+
+func TestHandleInitializationLoadLibraryCacheResultSkipsOnboardingWhenOptedOut(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.config.ShowOnboarding = false
+
+	cacheLibrary := audio.NewLibrary()
+	cacheLibrary.Add("/music/track.wav", 10)
+
+	model.handleInitializationLoadLibraryCacheResult(
+		initializationLoadLibraryCacheResultMessage{library: cacheLibrary},
+	)
+
+	assert.Equal(t, uiLibrary, model.state)
+	assert.Equal(t, overlayNone, model.openOverlay, "an opted-out user must not see the onboarding")
+}
+
+func TestOpenOnboardingIfPendingShowsOncePerSession(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	model.openOnboardingIfPending()
+	assert.Equal(t, overlayOnboarding, model.openOverlay, "the first call must offer the onboarding")
+
+	model.setOpenOverlay(overlayNone)
+	model.openOnboardingIfPending()
+	assert.Equal(t, overlayNone, model.openOverlay, "closing the onboarding must not re-open it this session")
+}
+
+func TestDisableOnboardingActionPersistsOptOut(t *testing.T) {
+	configRoot := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configRoot)
+	require.NoError(t, os.MkdirAll(filepath.Join(configRoot, "wire_d"), 0o755))
+
+	model := newTestUI(t)
+	model.config.ShowOnboarding = true
+	model.configPersistable = true
+	model.openOverlay = overlayOnboarding
+
+	command := model.handleComponentAction(action.DisableOnboardingAction{})
+	require.NotNil(t, command, "disabling the onboarding must persist the config")
+
+	assert.False(t, model.config.ShowOnboarding, "the flag must be disabled in memory")
+	assert.Equal(t, overlayNone, model.openOverlay, "the onboarding must close")
+	assert.False(
+		t,
+		model.notificationModel.HasActiveNotifications(),
+		"success must not be claimed before the save settles",
+	)
+
+	result, ok := executeCmd(t, command).(configSaveResultMessage)
+	require.True(t, ok, "command did not produce a configSaveResultMessage")
+	require.NoError(t, result.err)
+
+	model.Update(result)
+	assert.True(t, model.notificationModel.HasActiveNotifications(), "a settled save must claim success")
+
+	loadedConfig, _, _, err := config.Load()
+	require.NoError(t, err)
+	assert.False(t, loadedConfig.ShowOnboarding, "the opt-out must survive a reload")
+}
+
+func TestDisableOnboardingActionRefusesAfterFailedConfigLoad(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.configPersistable = true
+	model.config.ShowOnboarding = true
+	model.openOverlay = overlayOnboarding
+
+	model.handleConfigLoadedMessage(configLoadedMessage{
+		err:    errors.New("invalid toml"),
+		origin: configLoadOriginUser,
+	})
+
+	require.False(t, model.configPersistable, "a failed reload must revoke the persistence guard")
+
+	command := model.handleComponentAction(action.DisableOnboardingAction{})
+	assert.Nil(t, command, "a failed load must not trigger a config save")
+	assert.True(t, model.config.ShowOnboarding, "the opt-out must not be flipped in memory")
+
+	renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Contains(t, renderedNotifications, "the config did not load, so the onboarding cannot be disabled")
+}
+
+func TestHandleConfigSaveResultMessageReportsFailure(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+
+	model.handleConfigSaveResultMessage(configSaveResultMessage{
+		err: errors.New("disk is full"),
+	})
+
+	renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Contains(t, renderedNotifications, "could not save the config: disk is full")
+	assert.NotContains(t, renderedNotifications, "the onboarding will not show on startup again~")
 }
 
 func TestHandleKeyPressMsgWhichKeyOpensOverlays(t *testing.T) {

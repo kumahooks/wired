@@ -24,6 +24,10 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case initializationLoadLibraryCacheResultMessage:
 		commands = append(commands, model.handleInitializationLoadLibraryCacheResult(message))
 
+	// Config persistence: a config save settled.
+	case configSaveResultMessage:
+		commands = append(commands, model.handleConfigSaveResultMessage(message))
+
 	// Initialization screen: the config directory open request settled.
 	case configDirectoryOpenResultMessage:
 		commands = append(commands, model.handleConfigDirectoryOpenResultMessage(message))
@@ -181,18 +185,29 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(model.dialogModel.HandleMessage(message))
 	}
 
-	// The librarystats and last.fm overlays are modal too, consuming every key while open.
+	// The onboarding card toggles from any screen that no other modal owns.
+	if key.Matches(message, model.keyMap.ToggleOnboarding) {
+		model.toggleOnboarding()
+		return nil
+	}
+
+	// The view overlays are modal too, consuming every key while open.
 	if model.openOverlay != overlayNone {
 		if key.Matches(message, model.keyMap.GoBack) {
 			model.setOpenOverlay(overlayNone)
 			return nil
 		}
 
-		if model.openOverlay == overlayLibraryStats {
+		switch model.openOverlay {
+		case overlayLibraryStats:
 			return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
+		case overlayLastfm:
+			return model.handleComponentAction(model.lastfmModel.HandleMessage(message))
+		case overlayOnboarding:
+			return model.handleComponentAction(model.onboardingModel.HandleMessage(message))
 		}
 
-		return model.handleComponentAction(model.lastfmModel.HandleMessage(message))
+		return nil
 	}
 
 	// The init screen is "unskippable": user must click the "proceed" button to close it.
@@ -289,6 +304,7 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		model.initializationModel.AppendLog("proceeding without libraries", initializing.LogNormal)
 		model.cancelCurrentLibraryDiscovery()
 		model.setState(uiPlaylist)
+		model.openOnboardingIfPending()
 
 		return nil
 
@@ -373,6 +389,17 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	case action.OpenConfirmDialogAction:
 		model.dialogModel.Open(act.Text, act.ConfirmLabel, act.CancelLabel, act.ConfirmAction)
 		return nil
+	case action.DisableOnboardingAction:
+		model.setOpenOverlay(overlayNone)
+
+		// A config that failed to load is never written back.
+		if !model.configPersistable {
+			model.PushNotification("the config did not load, so the onboarding cannot be disabled")
+			return nil
+		}
+
+		model.config.ShowOnboarding = false
+		return configSaveCommand(*model.config)
 	case action.ActionCommand:
 		return act.Command
 	default:

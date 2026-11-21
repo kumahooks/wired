@@ -48,6 +48,7 @@ func TestDefaults(t *testing.T) {
 	defaults := Defaults()
 
 	assert.Equal(t, "wire_d", defaults.Title)
+	assert.True(t, defaults.ShowOnboarding)
 	assert.Empty(t, defaults.LibrariesPaths)
 	assert.False(t, defaults.UnsafeSecretVaultFallback)
 
@@ -81,6 +82,7 @@ func TestDefaults(t *testing.T) {
 	assertKeybinds("quit", defaults.Keybinds.Quit)
 	assertKeybinds("go_back", defaults.Keybinds.GoBack)
 	assertKeybinds("change_mode", defaults.Keybinds.ChangeMode)
+	assertKeybinds("toggle_onboarding", defaults.Keybinds.ToggleOnboarding)
 	assertKeybinds("play_pause", defaults.Keybinds.PlayPause)
 	assertKeybinds("volume_up", defaults.Keybinds.VolumeUp)
 	assertKeybinds("volume_down", defaults.Keybinds.VolumeDown)

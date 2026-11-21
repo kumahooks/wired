@@ -6,6 +6,7 @@ import (
 	"wired/internal/app/components/dialog"
 	"wired/internal/app/components/lastfm"
 	"wired/internal/app/components/librarystats"
+	"wired/internal/app/components/onboarding"
 	"wired/internal/app/components/whichkey"
 )
 
@@ -49,6 +50,15 @@ func (model *UIModel) composeOverlays(base string) string {
 	if model.openOverlay == overlayLastfm {
 		baseLayer.AddLayers(lastfm.Anchor(
 			model.lastfmModel.Render(model.windowWidth, model.overlayWindowHeight()),
+			model.windowWidth,
+			model.overlayWindowHeight(),
+		))
+	}
+
+	// the onboarding card is a modal overlay shown once on startup.
+	if model.openOverlay == overlayOnboarding {
+		baseLayer.AddLayers(onboarding.Anchor(
+			model.onboardingModel.Render(model.windowWidth, model.overlayWindowHeight()),
 			model.windowWidth,
 			model.overlayWindowHeight(),
 		))

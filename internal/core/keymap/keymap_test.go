@@ -76,6 +76,13 @@ func TestNewHappyPath(t *testing.T) {
 			wantKeys: bindings.ChangeMode,
 		},
 		{
+			name:     "toggle onboarding",
+			binding:  func() string { return keyMap.ToggleOnboarding.Help().Key },
+			keys:     func() []string { return keyMap.ToggleOnboarding.Keys() },
+			wantKey:  bindings.ToggleOnboarding[0],
+			wantKeys: bindings.ToggleOnboarding,
+		},
+		{
 			name:     "play pause",
 			binding:  func() string { return keyMap.PlayPause.Help().Key },
 			keys:     func() []string { return keyMap.PlayPause.Keys() },
@@ -164,6 +171,14 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 				return bindings
 			},
 			wantError: "[keymap:New] change_mode must have at least one binding",
+		},
+		{
+			name: "empty toggle_onboarding fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.ToggleOnboarding = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] toggle_onboarding must have at least one binding",
 		},
 		{
 			name: "empty play_pause fails",

@@ -58,10 +58,11 @@ type KeybindMapping struct {
 	MoveTop    []string `toml:"move_top"`
 	MoveBottom []string `toml:"move_bottom"`
 
-	Select     []string `toml:"select"`
-	Quit       []string `toml:"quit"`
-	GoBack     []string `toml:"go_back"`
-	ChangeMode []string `toml:"change_mode"`
+	Select           []string `toml:"select"`
+	Quit             []string `toml:"quit"`
+	GoBack           []string `toml:"go_back"`
+	ChangeMode       []string `toml:"change_mode"`
+	ToggleOnboarding []string `toml:"toggle_onboarding"`
 
 	PlayPause       []string `toml:"play_pause"`
 	PlayPauseLoaded []string `toml:"play_pause_loaded"`
@@ -78,6 +79,7 @@ type KeybindMapping struct {
 
 type Config struct {
 	Title                     string         `toml:"title"`
+	ShowOnboarding            bool           `toml:"show_onboarding"`
 	LibrariesPaths            []string       `toml:"libraries_paths"`
 	UnsafeSecretVaultFallback bool           `toml:"unsafe_secret_vault_fallback"`
 	Theme                     ThemeConfig    `toml:"theme"`
@@ -127,7 +129,7 @@ func Load() (*Config, bool, []string, error) {
 		return nil, isConfigDefaults, []string{}, fmt.Errorf("[config:Load] validate config: %w", err)
 	}
 
-	if err = configData.saveFile(); err != nil {
+	if err = configData.Save(); err != nil {
 		return nil, isConfigDefaults, []string{}, fmt.Errorf("[config:Load] persist config: %w", err)
 	}
 
@@ -178,6 +180,7 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.quit", config.Keybinds.Quit)
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
 	nonEmptyArray("keybinds.change_mode", config.Keybinds.ChangeMode)
+	nonEmptyArray("keybinds.toggle_onboarding", config.Keybinds.ToggleOnboarding)
 
 	nonEmptyArray("keybinds.play_pause", config.Keybinds.PlayPause)
 	nonEmptyArray("keybinds.play_pause_loaded", config.Keybinds.PlayPauseLoaded)
@@ -242,19 +245,20 @@ func (config *Config) getAndClearInvalidLibraryPaths() []string {
 	return invalidPaths
 }
 
-func (config *Config) saveFile() error {
+// Save persists the config's values into the user's config file.
+func (config *Config) Save() error {
 	configFilePath, err := getConfigPath()
 	if err != nil {
-		return fmt.Errorf("[config:saveFile] resolve config path: %w", err)
+		return fmt.Errorf("[config:Save] resolve config path: %w", err)
 	}
 
 	configData, err := toml.Marshal(config)
 	if err != nil {
-		return fmt.Errorf("[config:saveFile] marshal config: %w", err)
+		return fmt.Errorf("[config:Save] marshal config: %w", err)
 	}
 
 	if err = os.WriteFile(configFilePath, configData, configFilePermission); err != nil {
-		return fmt.Errorf("[config:saveFile] write config file: %w", err)
+		return fmt.Errorf("[config:Save] write config file: %w", err)
 	}
 
 	return nil

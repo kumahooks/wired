@@ -143,6 +143,15 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "keybinds.change_mode must have at least one binding",
 		},
 		{
+			name: "empty toggle_onboarding fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.ToggleOnboarding = []string{}
+				return config
+			}(),
+			wantError: "keybinds.toggle_onboarding must have at least one binding",
+		},
+		{
 			name: "empty play_pause fails",
 			config: func() Config {
 				config := Defaults()
@@ -302,17 +311,18 @@ func TestEnsureConfigExists(t *testing.T) {
 	assert.True(t, configsEqual(Defaults(), got))
 }
 
-func TestSaveFile(t *testing.T) {
+func TestSave(t *testing.T) {
 	configRoot := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", configRoot)
 
-	// saveFile does not mkdir, it's Load that does that via ensureConfigExists.
+	// Save does not mkdir, it's Load that does that via ensureConfigExists.
 	require.NoError(t, os.MkdirAll(filepath.Join(configRoot, "wire_d"), configDirPermission))
 
 	config := Defaults()
+	config.ShowOnboarding = false
 	config.LibrariesPaths = []string{"/tmp/library"}
 
-	require.NoError(t, config.saveFile())
+	require.NoError(t, config.Save())
 
 	configPath, err := getConfigPath()
 	require.NoError(t, err)

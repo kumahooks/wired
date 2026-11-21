@@ -170,6 +170,19 @@ func TestViewContentLastfmOverlayComposition(t *testing.T) {
 	testutil.AssertSnapshot(t, "view_composition_lastfm_overlay", model.viewContent())
 }
 
+func TestViewContentOnboardingOverlayComposition(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	updatedModel, _ := model.Update(tea.WindowSizeMsg{Width: 79, Height: 40})
+	model = updatedModel.(*UIModel)
+	model.footerModel.SetAppName(model.config.Title)
+	model.setState(uiLibrary)
+	model.openOverlay = overlayOnboarding
+
+	testutil.AssertSnapshot(t, "view_composition_onboarding_overlay", model.viewContent())
+}
+
 func TestView(t *testing.T) {
 	t.Parallel()
 

@@ -30,10 +30,11 @@ type KeyMap struct {
 	MoveTop    key.Binding
 	MoveBottom key.Binding
 
-	Select     key.Binding
-	Quit       key.Binding
-	GoBack     key.Binding
-	ChangeMode key.Binding
+	Select           key.Binding
+	Quit             key.Binding
+	GoBack           key.Binding
+	ChangeMode       key.Binding
+	ToggleOnboarding key.Binding
 
 	PlayPause       key.Binding
 	PlayPauseLoaded key.Binding
@@ -62,6 +63,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	quitKeys := canonicalTeaKeyNames(bindings.Quit)
 	goBackKeys := canonicalTeaKeyNames(bindings.GoBack)
 	changeModeKeys := canonicalTeaKeyNames(bindings.ChangeMode)
+	toggleOnboardingKeys := canonicalTeaKeyNames(bindings.ToggleOnboarding)
 
 	playPauseKeys := canonicalTeaKeyNames(bindings.PlayPause)
 	playLoadedKeys := canonicalTeaKeyNames(bindings.PlayPauseLoaded)
@@ -115,6 +117,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	}
 	if len(bindings.ChangeMode) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] change_mode must have at least one binding")
+	}
+	if len(bindings.ToggleOnboarding) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] toggle_onboarding must have at least one binding")
 	}
 
 	if len(bindings.PlayPause) == 0 {
@@ -185,6 +190,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		quitKeys,
 		goBackKeys,
 		changeModeKeys,
+		toggleOnboardingKeys,
 
 		playPauseKeys,
 		playLoadedKeys,
@@ -226,10 +232,11 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		MoveBottom: newBinding(moveBottomKeys, "scroll to bottom"),
 		Select:     newBinding(selectKeys, "select"),
 
-		Quit:        newBinding(quitKeys, "quit"),
-		GoBack:      newBinding(goBackKeys, "go back"),
-		OpenActions: newBinding(openActionsKeys, "open actions"),
-		ChangeMode:  newBinding(changeModeKeys, "change mode"),
+		Quit:             newBinding(quitKeys, "quit"),
+		GoBack:           newBinding(goBackKeys, "go back"),
+		OpenActions:      newBinding(openActionsKeys, "open actions"),
+		ChangeMode:       newBinding(changeModeKeys, "change mode"),
+		ToggleOnboarding: newBinding(toggleOnboardingKeys, "toggle onboarding"),
 
 		PlayPause:       newBinding(playPauseKeys, "play or pause the selected track"),
 		PlayPauseLoaded: newBinding(playLoadedKeys, "play or pause the loaded track"),

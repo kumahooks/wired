@@ -5,6 +5,7 @@ import "github.com/pelletier/go-toml/v2"
 func Defaults() Config {
 	return Config{
 		Title:                     "wire_d",
+		ShowOnboarding:            true,
 		LibrariesPaths:            []string{},
 		UnsafeSecretVaultFallback: false,
 		Theme: ThemeConfig{
@@ -33,10 +34,11 @@ func Defaults() Config {
 			MoveTop:    []string{"g"},
 			MoveBottom: []string{"G"},
 
-			Select:     []string{"enter"},
-			Quit:       []string{"ctrl+d"},
-			GoBack:     []string{"escape"},
-			ChangeMode: []string{"tab"},
+			Select:           []string{"enter"},
+			Quit:             []string{"ctrl+d"},
+			GoBack:           []string{"escape"},
+			ChangeMode:       []string{"tab"},
+			ToggleOnboarding: []string{"f12"},
 
 			PlayPause:       []string{"p"},
 			PlayPauseLoaded: []string{"P"},

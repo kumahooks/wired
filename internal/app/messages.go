@@ -24,6 +24,11 @@ type configLoadedMessage struct {
 	origin              configLoadOrigin
 }
 
+// configSaveResultMessage is produced by configSaveCommand when persisting the config file.
+type configSaveResultMessage struct {
+	err error
+}
+
 // configDirectoryOpenResultMessage is produced by openConfigDirectoryCommand when the file explorer launch settles.
 type configDirectoryOpenResultMessage struct {
 	err error

@@ -21,6 +21,8 @@ import (
 // handleConfigLoadedMessage processes a configLoadedMessage. Feedback and failure branch on the origin: initialization
 // logs into its screen buffer and chains the library cache load, while user actions push notifications only.
 func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea.Cmd {
+	model.configPersistable = message.err == nil
+
 	// feedback branches a notification log on the type of `message.origin`.
 	var feedback func(string, initializing.LogType)
 
@@ -147,6 +149,8 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 		model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
 
 		model.setState(uiLibrary)
+		model.openOnboardingIfPending()
+
 		return model.reconcileCoverSupport()
 	}
 
@@ -162,6 +166,18 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 	}
 
 	model.showInitializationScreen()
+	return nil
+}
+
+// handleConfigSaveResultMessage reports the config persist outcome as a notification.
+func (model *UIModel) handleConfigSaveResultMessage(message configSaveResultMessage) tea.Cmd {
+	if message.err != nil {
+		model.PushNotification(fmt.Sprintf("could not save the config: %s", message.err))
+		return nil
+	}
+
+	model.PushNotification("the onboarding will not show on startup again~")
+
 	return nil
 }
 

@@ -66,6 +66,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 	assert.Equal(t, uiBootstrapping, model.state)
 	assert.Equal(t, testutil.DefaultTheme(), model.theme)
 	require.NotNil(t, model.initializationModel, "initializationModel is nil, want a non-nil *initializing.Model")
+	require.NotNil(t, model.onboardingModel, "onboardingModel is nil, want a non-nil *onboarding.Model")
 	assert.Equal(t, &configValue, model.config, "config pointer mismatch")
 	assert.Equal(t, keyMap, model.keyMap)
 }
