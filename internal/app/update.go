@@ -168,21 +168,6 @@ func (model *UIModel) handleWindowResize(message tea.WindowSizeMsg) tea.Cmd {
 	return nil
 }
 
-// isModifierOnlyKey reports whether the key press is a bare modifier.
-func isModifierOnlyKey(keyPress tea.KeyPressMsg) bool {
-	switch keyPress.Code {
-	case tea.KeyLeftShift, tea.KeyRightShift,
-		tea.KeyLeftCtrl, tea.KeyRightCtrl,
-		tea.KeyLeftAlt, tea.KeyRightAlt,
-		tea.KeyLeftSuper, tea.KeyRightSuper,
-		tea.KeyLeftHyper, tea.KeyRightHyper,
-		tea.KeyLeftMeta, tea.KeyRightMeta:
-		return true
-	}
-
-	return false
-}
-
 // handleKeyPressMsg is responsible for managing every keyboard action in the program. Quit is a global keybind.
 func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	if isModifierOnlyKey(message) {
@@ -424,4 +409,19 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	default:
 		return nil
 	}
+}
+
+// isModifierOnlyKey reports whether the key press is a bare modifier.
+func isModifierOnlyKey(keyPress tea.KeyPressMsg) bool {
+	switch keyPress.Code {
+	case tea.KeyLeftShift, tea.KeyRightShift,
+		tea.KeyLeftCtrl, tea.KeyRightCtrl,
+		tea.KeyLeftAlt, tea.KeyRightAlt,
+		tea.KeyLeftSuper, tea.KeyRightSuper,
+		tea.KeyLeftHyper, tea.KeyRightHyper,
+		tea.KeyLeftMeta, tea.KeyRightMeta:
+		return true
+	}
+
+	return false
 }
