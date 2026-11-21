@@ -12,10 +12,11 @@ import (
 
 const testWindowWidth = 80
 
-// newTestModel builds an idle footer with the app name set, the shared fixture of the snapshots.
+// newTestModel builds an idle footer at full volume with the app name set, the shared fixture of the snapshots.
 func newTestModel() *Model {
 	model := New()
 	model.SetAppName("wire_d")
+	model.SetVolume(100)
 
 	return model
 }
@@ -101,6 +102,7 @@ func TestRenderNoTitleNoApp(t *testing.T) {
 	t.Parallel()
 
 	model := New()
+	model.SetVolume(100)
 
 	testutil.AssertSnapshot(t, "render_no_title_no_app", model.Render(testWindowWidth))
 }

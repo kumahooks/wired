@@ -87,20 +87,21 @@ func TestSetVolumeClampsAndReports(t *testing.T) {
 	assert.Equal(t, int64(0.37*volumeFactorScale), player.volumeFactor.Load())
 }
 
-func TestVolumeDefaultIsFull(t *testing.T) {
+func TestVolumeDefaultPercent(t *testing.T) {
 	t.Parallel()
 
 	player := &Player{}
-	player.volumeFactor.Store(volumeFactorScale)
+	player.storeVolumeFactor(defaultVolumePercent)
 
 	assert.Equal(t, defaultVolumePercent, player.Volume())
+	assert.Equal(t, int64(defaultVolumePercent)*volumeFactorScale/100, player.volumeFactor.Load())
 }
 
 func TestToggleMuteStoresAndRestores(t *testing.T) {
 	t.Parallel()
 
 	player := &Player{}
-	player.volumeFactor.Store(volumeFactorScale)
+	player.storeVolumeFactor(defaultVolumePercent)
 
 	assert.Equal(t, 0, player.ToggleMute())
 	assert.Equal(t, 0, player.Volume())

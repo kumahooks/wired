@@ -18,7 +18,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 	assert.Equal(t, "", model.trackText)
 	assert.Equal(t, "", model.appNameText)
 	assert.True(t, model.nerdFont, "a new model must start with the Nerd Font glyph set")
-	assert.Equal(t, fmt.Sprintf("%s 100%%", volumeIconHigh), model.volumeText)
+	assert.Equal(t, fmt.Sprintf("%s  50%%", volumeIconLow), model.volumeText)
 	assert.Equal(t, newStyle(testutil.DefaultTheme()), model.style)
 }
 

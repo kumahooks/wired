@@ -84,7 +84,7 @@ func TestViewContentLibraryRendersFooter(t *testing.T) {
 	footerLine := lines[len(lines)-1]
 	assert.Len(t, []rune(footerLine), model.windowWidth, "footer line is not full width:\n%s", rendered)
 	assert.True(t, strings.HasPrefix(footerLine, "   Idle "), "footer line missing the mode item:\n%s", rendered)
-	assert.Contains(t, footerLine, "100%", "footer line missing the volume item:\n%s", rendered)
+	assert.Contains(t, footerLine, "50%", "footer line missing the volume item:\n%s", rendered)
 	assert.True(
 		t,
 		strings.HasSuffix(footerLine, " wire_d   "),
@@ -105,7 +105,7 @@ func TestViewContentPlaylistRendersFooter(t *testing.T) {
 
 	footerLine := lines[len(lines)-1]
 	assert.Len(t, []rune(footerLine), model.windowWidth, "footer line is not full width:\n%s", rendered)
-	assert.Contains(t, footerLine, "100%", "footer line missing the volume item:\n%s", rendered)
+	assert.Contains(t, footerLine, "50%", "footer line missing the volume item:\n%s", rendered)
 	assert.True(
 		t,
 		strings.HasSuffix(footerLine, " wire_d   "),

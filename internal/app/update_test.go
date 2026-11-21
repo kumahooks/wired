@@ -66,6 +66,20 @@ func executeCmd(t *testing.T, command tea.Cmd) tea.Msg {
 	}
 }
 
+// requireAppStateLoadCommand runs the given command, asserting it loads the persisted application state, and returns
+// the resulting message.
+func requireAppStateLoadCommand(t *testing.T, command tea.Cmd) appStateLoadResultMessage {
+	t.Helper()
+
+	require.NotNil(t, command, "returned cmd = nil, want an application state load command")
+
+	message := executeCmd(t, command)
+	loadResult, isLoadResult := message.(appStateLoadResultMessage)
+	require.True(t, isLoadResult, "returned cmd produced %T, want appStateLoadResultMessage", message)
+
+	return loadResult
+}
+
 func plantAudioFiles(t *testing.T, dir string, count int) {
 	t.Helper()
 
@@ -301,7 +315,9 @@ func TestConfigLoadedInitOriginNoLibrariesErrorsOut(t *testing.T) {
 		err:     nil,
 	})
 
-	assert.Nil(t, command, "returned cmd should be nil on empty cache with no library paths")
+	appStateLoad := requireAppStateLoadCommand(t, command)
+	assert.Nil(t, appStateLoad.err)
+	assert.False(t, appStateLoad.restoreQueue, "no library paths means there is no library to resolve the queue against")
 	assert.True(t, initLogContains(model, "no library paths found"))
 	assert.True(t, model.initializationModel.IsConfigError(), "expected modeConfigError when no library paths")
 
@@ -351,7 +367,9 @@ func TestConfigLoadedInitOriginEmptyLibraryCacheWarnsUser(t *testing.T) {
 	message := unwrapBatchMsg(executeCmd(t, command))
 	_, command = model.Update(message)
 
-	assert.Nil(t, command, "returned cmd should be nil on empty cache")
+	appStateLoad := requireAppStateLoadCommand(t, command)
+	assert.Nil(t, appStateLoad.err)
+	assert.False(t, appStateLoad.restoreQueue, "an empty cache has no library to resolve the queue against")
 	assert.True(t, initLogContains(model, "no songs found, you might want to discover them later~"))
 	assert.False(
 		t,

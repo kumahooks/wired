@@ -84,7 +84,7 @@ func StartPlayer(parent context.Context) *Player {
 	}
 	player.source = newTrackStream(player.endedChannel)
 	player.ctrl = &beep.Ctrl{Streamer: player.source}
-	player.volumeFactor.Store(volumeFactorScale)
+	player.storeVolumeFactor(defaultVolumePercent)
 
 	go player.drainEnded()
 
