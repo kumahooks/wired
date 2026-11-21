@@ -11,16 +11,6 @@ import (
 	"wired/internal/core/testutil"
 )
 
-func TestFormatTrackLength(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(t, missingTagValue, formatTrackLength(0), "a zero length must render the missing tag placeholder")
-	assert.Equal(t, "0:05", formatTrackLength(5))
-	assert.Equal(t, "3:42", formatTrackLength(222))
-	assert.Equal(t, "1:00:00", formatTrackLength(3600))
-	assert.Equal(t, "1:02:03", formatTrackLength(3723))
-}
-
 func TestFormatTrackExtension(t *testing.T) {
 	t.Parallel()
 

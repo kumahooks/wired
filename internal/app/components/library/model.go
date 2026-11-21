@@ -212,7 +212,7 @@ func (model *Model) buildSections() []albumcard.Section {
 func sectionsTracks(files []*audio.AudioFile) []albumcard.Track {
 	tracks := make([]albumcard.Track, 0, len(files))
 	for _, file := range files {
-		tracks = append(tracks, albumcard.Track{Title: audio.TrackTitle(file), Path: file.Path})
+		tracks = append(tracks, albumcard.Track{Title: audio.TrackTitle(file), Path: file.Path, Length: file.Length})
 	}
 
 	return tracks

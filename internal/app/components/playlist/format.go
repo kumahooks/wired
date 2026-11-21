@@ -1,7 +1,6 @@
 package playlist
 
 import (
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,7 +15,7 @@ func trackCells(audioFile *audio.AudioFile, indexText string) []string {
 		audio.TrackTitle(audioFile),
 		formatStringValue(audioFile.Album),
 		formatStringValue(audioFile.Artist),
-		formatTrackLength(audioFile.Length),
+		audio.FormatTrackLength(audioFile.Length),
 		formatTrackExtension(audioFile.Path),
 		formatTrackSampleRate(audioFile.Samplerate),
 		formatTrackBitrate(audioFile.Bitrate),
@@ -30,22 +29,6 @@ func formatStringValue(value string) string {
 	}
 
 	return value
-}
-
-// formatTrackLength renders a track length in seconds as m:ss, or h:mm:ss past an hour.
-func formatTrackLength(lengthSeconds int) string {
-	if lengthSeconds <= 0 {
-		return missingTagValue
-	}
-
-	hours := lengthSeconds / 3600
-	minutes := lengthSeconds % 3600 / 60
-	seconds := lengthSeconds % 60
-	if hours > 0 {
-		return fmt.Sprintf("%d:%02d:%02d", hours, minutes, seconds)
-	}
-
-	return fmt.Sprintf("%d:%02d", minutes, seconds)
 }
 
 // formatTrackExtension renders the track's file extension without the dot.

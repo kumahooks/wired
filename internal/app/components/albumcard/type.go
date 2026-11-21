@@ -2,8 +2,9 @@ package albumcard
 
 // Track is one track within an album section.
 type Track struct {
-	Title string // the track's display title.
-	Path  string // the track's file path.
+	Title  string // the track's display title.
+	Path   string // the track's file path.
+	Length int    // the track's length in seconds.
 }
 
 // Section is one album block, with an optional header row followed by its track rows.

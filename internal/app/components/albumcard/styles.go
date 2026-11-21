@@ -12,6 +12,7 @@ type Style struct {
 	borderFocused lipgloss.Style // the box border while the card is focused.
 
 	albumHeader  lipgloss.Style // renders an album's name row.
+	columnHeader lipgloss.Style // renders the track table's column header row.
 	trackNormal  lipgloss.Style // renders a track title row.
 	trackFocused lipgloss.Style // renders the album or track row under the cursor.
 }
@@ -24,7 +25,9 @@ func newStyle(resolvedTheme theme.Theme) Style {
 
 		// the album name row is a bold accent over the track rows.
 		albumHeader: lipgloss.NewStyle().Foreground(resolvedTheme.AccentInteractive).Bold(true),
-		trackNormal: lipgloss.NewStyle().Foreground(resolvedTheme.TextDim),
+		// the header line naming each track column, rendered above the track rows.
+		columnHeader: lipgloss.NewStyle().Foreground(resolvedTheme.TextFaint),
+		trackNormal:  lipgloss.NewStyle().Foreground(resolvedTheme.TextDim),
 
 		// the cursor's row is an inverted color block.
 		trackFocused: lipgloss.NewStyle().

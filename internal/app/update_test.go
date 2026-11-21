@@ -1623,18 +1623,18 @@ func TestSetOpenOverlayFogsCover(t *testing.T) {
 	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
 	model.libraryModel.ApplyCoverSupport(true, 10, 20)
 
-	unfogged := testutil.StripANSI(model.libraryModel.Render(80, 24))
+	unfogged := testutil.StripANSI(model.libraryModel.Render(120, 24))
 	require.Contains(t, unfogged, string(kitty.Placeholder), "the cover must render before an overlay opens")
 
 	// opening a view overlay pushes the fog state into the library view.
 	model.setOpenOverlay(overlayLibraryStats)
 
-	fogged := testutil.StripANSI(model.libraryModel.Render(80, 24))
+	fogged := testutil.StripANSI(model.libraryModel.Render(120, 24))
 	assert.NotContains(t, fogged, string(kitty.Placeholder), "the cover must be dropped while an overlay fogs the base")
 
 	// closing the overlay restores the cover cells.
 	model.setOpenOverlay(overlayNone)
-	assert.Contains(t, testutil.StripANSI(model.libraryModel.Render(80, 24)), string(kitty.Placeholder))
+	assert.Contains(t, testutil.StripANSI(model.libraryModel.Render(120, 24)), string(kitty.Placeholder))
 }
 
 func TestHandleKeyPressMsgOverlayResizeDoesNotPanic(t *testing.T) {

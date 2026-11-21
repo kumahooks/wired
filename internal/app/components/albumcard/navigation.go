@@ -57,7 +57,9 @@ func (model *Model) layout(innerWidth int) (lineCount int, cursorLine int) {
 		}
 
 		if model.cursor >= logicalRow && model.cursor < logicalRow+len(section.Tracks) {
-			cursorLine = lineCount + model.cursor - logicalRow
+			cursorLine = lineCount + (model.cursor - logicalRow)
+			// the track table's header line sits above its first track row.
+			cursorLine += 1
 		}
 
 		lineCount += sectionBlockHeight(len(section.Tracks), coverReserved)

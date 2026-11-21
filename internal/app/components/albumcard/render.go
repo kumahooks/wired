@@ -1,11 +1,13 @@
 package albumcard
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
 
 	"wired/internal/app/components/box"
+	"wired/internal/core/audio"
 )
 
 // displayLine is one rendered line of the album card's content, before the box wraps it.
@@ -98,19 +100,8 @@ func (model *Model) coverReserved(innerWidth int) bool {
 	return model.coverSupported && innerWidth >= coverColumns+coverGutterWidth+minimumTrackColumnWidth
 }
 
-// sectionBlockHeight returns one album section's display line height. A reserved cover column keeps its full height even
-// while the placeholder cells are blanked.
-func sectionBlockHeight(trackCount int, coverReserved bool) int {
-	height := trackCount
-	if coverReserved {
-		height = max(height, coverRows)
-	}
-
-	return height
-}
-
-// blockLines composes one album's block, with the cover image column on the left and the track titles listed to its right.
-// When coverLines is nil but the column is reserved, the cover column renders blank.
+// blockLines composes one album's block, with the track table header, one line per track, with the cover image column on
+// the left. When coverLines is nil but the column is reserved, the cover column renders blank.
 func (model *Model) blockLines(
 	coverLines []string,
 	coverReserved bool,
@@ -134,8 +125,11 @@ func (model *Model) blockLines(
 		}
 
 		line := displayLine{logicalRow: -1}
-		if index < len(tracks) {
-			line = model.renderTrackLine(tracks[index], textWidth, startLogicalRow+index)
+		switch {
+		case index == 0:
+			line = model.renderColumnHeaderLine(textWidth)
+		case index <= len(tracks):
+			line = model.renderTrackLine(tracks[index-1], index-1, textWidth, startLogicalRow+index-1)
 		}
 		line.text = prefix + line.text
 
@@ -157,9 +151,10 @@ func (model *Model) renderHeaderLine(name string, width int, logicalRow int) dis
 	return displayLine{text: style.Render(text), logicalRow: logicalRow}
 }
 
-// renderTrackLine renders a track title row within the track column, highlighted when the cursor is on it.
-func (model *Model) renderTrackLine(track Track, width int, logicalRow int) displayLine {
-	text := truncateAndPad(track.Title, width)
+// renderTrackLine renders a track's index, title, and length row within the track column, highlighted when the cursor is
+// on it.
+func (model *Model) renderTrackLine(track Track, position int, width int, logicalRow int) displayLine {
+	text := trackCellsLine(strconv.Itoa(position), track.Title, audio.FormatTrackLength(track.Length), width)
 
 	style := model.style.trackNormal
 	if model.focused && model.cursor == logicalRow {
@@ -167,6 +162,38 @@ func (model *Model) renderTrackLine(track Track, width int, logicalRow int) disp
 	}
 
 	return displayLine{text: style.Render(text), logicalRow: logicalRow}
+}
+
+// renderColumnHeaderLine renders the track table's column header row.
+func (model *Model) renderColumnHeaderLine(width int) displayLine {
+	text := trackCellsLine(indexColumnHeader, titleColumnHeader, lengthColumnHeader, width)
+	return displayLine{text: model.style.columnHeader.Render(text), logicalRow: -1}
+}
+
+// sectionBlockHeight returns one album section's display line height.
+func sectionBlockHeight(trackCount int, coverReserved bool) int {
+	height := 1 + trackCount // header line + trackCount
+	if coverReserved {
+		height = max(height, coverRows)
+	}
+
+	return height
+}
+
+// trackCellsLine composes a track table line from its index, title, and length cells.
+func trackCellsLine(indexText string, title string, lengthText string, width int) string {
+	if width < minimumTrackColumnWidth {
+		return truncateAndPad(title, width)
+	}
+
+	titleWidth := width - indexColumnWidth - lengthColumnWidth - columnGapWidth*2
+	gap := strings.Repeat(" ", columnGapWidth)
+
+	return truncateAndPad(indexText, indexColumnWidth) +
+		gap +
+		truncateAndPad(title, titleWidth) +
+		gap +
+		truncateAndPad(lengthText, lengthColumnWidth)
 }
 
 // coverImageLineBlock returns the cover's placeholder cells, one string per cover row.

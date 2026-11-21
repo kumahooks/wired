@@ -152,8 +152,8 @@ func TestRenderAlbumsAlwaysShowTrackTitles(t *testing.T) {
 	assert.Contains(t, rendered, "album x", "render output:\n%s", rendered)
 	assert.Contains(t, rendered, "album y", "render output:\n%s", rendered)
 	// every album's tracks render inline, without an expand step.
-	assert.Contains(t, rendered, "artist a album x track 1", "render output:\n%s", rendered)
-	assert.Contains(t, rendered, "artist a album y track 1", "render output:\n%s", rendered)
+	assert.Contains(t, rendered, "artist a album x", "render output:\n%s", rendered)
+	assert.Contains(t, rendered, "artist a album y", "render output:\n%s", rendered)
 }
 
 func TestRenderLongNamesDoNotOverflowCards(t *testing.T) {

@@ -1,10 +1,10 @@
                                                                                 
   library · are you feel good?                                                  
   ╭────────────────────────────────────╮╭────────────────────────────────────╮  
-  │album x                             ││/music/artist a/album x/09 untitle… │  
-  │album x                             ││artist a album x track 1            │  
-  │album y                             ││artist a album x track 2            │  
-  │album y                             ││                                    │  
+  │album x                             ││#    title                   len    │  
+  │album x                             ││0    /music/artist a/albu…   --     │  
+  │album y                             ││1    artist a album x tra…   --     │  
+  │album y                             ││2    artist a album x tra…   --     │  
   │                                    ││                                    │  
   │                                    ││                                    │  
   │                                    ││                                    │  
