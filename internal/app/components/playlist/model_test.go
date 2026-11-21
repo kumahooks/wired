@@ -513,3 +513,101 @@ func TestPopUnderCursorWhilePlayingClampsShuffleAdvance(t *testing.T) {
 	_, hasTrack := model.AdvancePlayingTrack()
 	assert.False(t, hasTrack, "advancing from a popped played track must report no track")
 }
+
+func TestQueuePathsReturnsPlayOrder(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	assert.Equal(
+		t,
+		[]string{"/music/track01.flac", "/music/track02.flac", "/music/track03.flac"},
+		model.QueuePaths(),
+	)
+}
+
+func TestRestoreQueueReplacesTheQueue(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	accepted := model.RestoreQueue([]audio.AudioFile{
+		testTrack("/new/a.flac"),
+		testTrack("/new/b.flac"),
+		testTrack("/new/b.flac"),
+	})
+
+	assert.Equal(t, 2, accepted, "duplicate paths must be rejected")
+	assert.Equal(t, []string{"/new/a.flac", "/new/b.flac"}, model.QueuePaths())
+	assert.Equal(t, PlayModeSequential, model.PlayMode(), "restoring the queue must not reset the modes")
+}
+
+func TestPlayModeKeyRoundTrips(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		mode playMode
+		key  string
+	}{
+		{name: "sequential", mode: PlayModeSequential, key: playModeSequentialKey},
+		{name: "shuffle", mode: PlayModeShuffle, key: playModeShuffleKey},
+		{name: "single", mode: PlayModeSingle, key: playModeSingleKey},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			source := newTestModel(t)
+			source.playMode = test.mode
+
+			restored := newTestModel(t)
+			restored.RestoreModes(source.PlayModeKey(), source.RepeatModeKey())
+
+			assert.Equal(t, source.PlayModeKey(), test.key)
+			assert.Equal(t, test.mode, restored.PlayMode())
+		})
+	}
+}
+
+func TestRepeatModeKeyRoundTrips(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		mode repeatMode
+		key  string
+	}{
+		{name: "all", mode: RepeatModeAll, key: repeatModeAllKey},
+		{name: "off", mode: RepeatModeOff, key: repeatModeOffKey},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			source := newTestModel(t)
+			source.repeatMode = test.mode
+
+			restored := newTestModel(t)
+			restored.RestoreModes(source.PlayModeKey(), source.RepeatModeKey())
+
+			assert.Equal(t, source.RepeatModeKey(), test.key)
+			assert.Equal(t, test.mode, restored.RepeatMode())
+		})
+	}
+}
+
+func TestRestoreModesKeepsTheCurrentModesOnUnknownKeys(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+	model.playMode = PlayModeSingle
+	model.repeatMode = RepeatModeOff
+
+	model.RestoreModes("sideways", "sometimes")
+
+	assert.Equal(t, PlayModeSingle, model.PlayMode())
+	assert.Equal(t, RepeatModeOff, model.RepeatMode())
+}

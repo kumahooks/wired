@@ -4,11 +4,13 @@ package wired
 import (
 	"context"
 	"fmt"
+	"log"
 	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app"
+	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/broker"
 	"wired/internal/core/config"
@@ -46,6 +48,9 @@ type WiredOrchestrator struct {
 	// vaultStore holds the reference to the secret store, and is shared with uiModel.
 	vaultStore *vault.Store
 
+	// appStateStore persists the volume, queue, and playback state across runs, and is shared with uiModel.
+	appStateStore *appstate.Store
+
 	// player is the audio player, running the in-process beep engine.
 	player *audio.Player
 }
@@ -68,6 +73,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	orchestrator.player = audio.StartPlayer(orchestrator.cancelContext)
 	orchestrator.scrobbleClient = scrobble.New()
 	orchestrator.vaultStore = vault.New()
+	orchestrator.appStateStore = appstate.New()
 	orchestrator.events = broker.New[tea.Msg]()
 
 	// This is the event draining goroutine, responsible for forwarding every published message into the program's Send.
@@ -88,6 +94,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 		orchestrator.player,
 		orchestrator.scrobbleClient,
 		orchestrator.vaultStore,
+		orchestrator.appStateStore,
 		orchestrator.Publish,
 	)
 	if err != nil {
@@ -122,8 +129,15 @@ func (orchestrator *WiredOrchestrator) Publish(message tea.Msg) {
 	orchestrator.events.Publish(message)
 }
 
-// Shutdown cancels the orchestrator context, shuts the event broker down, then closes the player.
+// Shutdown writes the final application state, cancels the orchestrator context, shuts the event broker down, then closes
+// the player.
 func (orchestrator *WiredOrchestrator) Shutdown() {
+	if orchestrator.uiModel != nil {
+		if err := orchestrator.uiModel.FlushAppState(); err != nil {
+			log.Printf("[wired:Shutdown] save application state: %v", err)
+		}
+	}
+
 	if orchestrator.cancelFunction != nil {
 		orchestrator.cancelFunction()
 	}

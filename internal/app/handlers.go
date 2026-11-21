@@ -152,7 +152,7 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 		model.setState(uiLibrary)
 		model.openOnboardingIfPending()
 
-		return model.reconcileCoverSupport()
+		return tea.Batch(model.reconcileCoverSupport(), appStateLoadCommand(model.appStateStore, true))
 	}
 
 	// without any cache, show to the user warnings/errors if any, and let them proceed if willing.
@@ -167,7 +167,7 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 	}
 
 	model.showInitializationScreen()
-	return nil
+	return appStateLoadCommand(model.appStateStore, false)
 }
 
 // handleConfigSaveResultMessage reports the config persist outcome as a notification.
@@ -187,6 +187,80 @@ func (model *UIModel) handleConfigDirectoryOpenResultMessage(message configDirec
 	if message.err != nil {
 		model.initializationModel.AppendLog(message.err.Error(), initializing.LogError)
 	}
+
+	return nil
+}
+
+// handleAppStateLoadResultMessage applies the persisted volume and modes, then the queue and playback when a library
+// was available to resolve them, while reporting a failed read.
+func (model *UIModel) handleAppStateLoadResultMessage(message appStateLoadResultMessage) tea.Cmd {
+	model.appStateLoaded = true
+
+	if message.err != nil {
+		model.PushNotification(fmt.Sprintf("could not restore the last application state: %s", message.err))
+		return nil
+	}
+
+	if message.state == nil {
+		return nil
+	}
+
+	return model.restoreAppState(message.state, message.restoreQueue)
+}
+
+// handleAppStateSaveTickMessage writes the state when the burst that scheduled it is still the newest.
+func (model *UIModel) handleAppStateSaveTickMessage(message appStateSaveTickMessage) tea.Cmd {
+	if message.revision != model.appStateRevision {
+		return nil
+	}
+
+	return appStateSaveCommand(model.appStateStore, message.revision, model.appStateSnapshot())
+}
+
+// handleAppStateSaveResultMessage surfaces a failed state write as a notification.
+func (model *UIModel) handleAppStateSaveResultMessage(message appStateSaveResultMessage) tea.Cmd {
+	if message.err != nil {
+		model.PushNotification(fmt.Sprintf("could not save the application state: %s", message.err))
+	}
+
+	return nil
+}
+
+// handlePlaybackLoadPausedResultMessage shows the restored track as paused once the player confirms the load.
+func (model *UIModel) handlePlaybackLoadPausedResultMessage(message playbackLoadPausedResultMessage) tea.Cmd {
+	if errors.Is(message.err, audio.ErrBusy) {
+		return nil
+	}
+
+	if message.err != nil {
+		model.PushNotification(fmt.Sprintf("could not restore the paused track x_x: %v", message.err))
+		model.setPlaybackToIdle()
+		model.requestAppStateSave()
+
+		return nil
+	}
+
+	// A user action during the load should own the state, so a stale load only drops the orphan track it left in the player.
+	playingPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	if !hasPlayingTrack || playingPath != message.filePath {
+		if model.player.HoldsTrack(message.filePath) {
+			model.player.Stop()
+			model.setPlaybackToIdle()
+			model.requestAppStateSave()
+		}
+
+		return nil
+	}
+
+	// The player may have been resumed after the load answered. The playback result owns the UI in that case.
+	if !model.player.HoldsTrack(message.filePath) || !model.player.IsPaused() {
+		return nil
+	}
+
+	model.footerModel.SetMode(footer.ModePaused)
+	model.footerModel.SetTrackTitle(message.trackTitle)
+	model.syncProgressBar()
+	model.playbackProgressGeneration++
 
 	return nil
 }
@@ -356,6 +430,10 @@ func (model *UIModel) handlePlaylistEnqueueAction(target library.EnqueueTarget, 
 		}
 	}
 
+	if clearedCount > 0 || queued > 0 {
+		model.requestAppStateSave()
+	}
+
 	return tea.Batch(commands...)
 }
 
@@ -374,6 +452,7 @@ func (model *UIModel) handlePopTrackAction() tea.Cmd {
 	}
 
 	model.PushNotification(fmt.Sprintf("popped %s", audio.TrackTitle(&poppedAudioFile)))
+	model.requestAppStateSave()
 
 	return scrobbleCmd
 }
@@ -394,6 +473,7 @@ func (model *UIModel) handleClearPlaylistAction() tea.Cmd {
 	}
 
 	model.PushNotification(fmt.Sprintf("cleared %d %s from the queue", removedCount, trackCountNoun(removedCount)))
+	model.requestAppStateSave()
 
 	return scrobbleCmd
 }
@@ -440,6 +520,7 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 		}
 
 		model.setPlaybackToIdle()
+		model.requestAppStateSave()
 
 		return nil
 	}
@@ -453,6 +534,7 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 		model.syncProgressBar()
 		model.playbackProgressGeneration++
 		model.PushNotification(fmt.Sprintf("paused %s", message.trackTitle))
+		model.requestAppStateSave()
 
 		return nil
 	}
@@ -474,6 +556,7 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 		message.filePath,
 		playedSecondsToDuration(message.displacedPlayedSeconds),
 	)
+	model.requestAppStateSave()
 
 	return tea.Batch(progressCommand, model.announceNowPlaying(message.filePath), scrobbleCmd)
 }
@@ -608,15 +691,20 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 	nextTrack, hasTrack := model.advanceToPlayableTrack()
 	if !hasTrack {
 		model.setPlaybackToIdle()
+		model.requestAppStateSave()
+
 		return scrobbleCmd
 	}
 
 	if playerError := model.player.Err(); playerError != nil {
 		model.PushNotification(fmt.Sprintf("playback is unavailable x_x: %v", playerError))
 		model.setPlaybackToIdle()
+		model.requestAppStateSave()
 
 		return scrobbleCmd
 	}
+
+	model.requestAppStateSave()
 
 	return tea.Batch(
 		scrobbleCmd,
@@ -657,6 +745,7 @@ func (model *UIModel) handleVolumeUpAction() tea.Cmd {
 
 	model.player.SetVolume(volumeResult)
 	model.footerModel.SetVolume(volumeResult)
+	model.requestAppStateSave()
 
 	return nil
 }
@@ -676,6 +765,7 @@ func (model *UIModel) handleVolumeDownAction() tea.Cmd {
 
 	model.player.SetVolume(volumeResult)
 	model.footerModel.SetVolume(volumeResult)
+	model.requestAppStateSave()
 
 	return nil
 }
@@ -690,6 +780,8 @@ func (model *UIModel) handleToggleVolumeMuteAction() tea.Cmd {
 	} else {
 		model.PushNotification(fmt.Sprintf("volume unmuted at %d%%", volume))
 	}
+
+	model.requestAppStateSave()
 
 	return nil
 }

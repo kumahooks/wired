@@ -594,7 +594,7 @@ func TestHandleLoadedLibraryCachePopulatesLibrary(t *testing.T) {
 		err:     nil,
 	})
 
-	assert.Nil(t, command, "no follow-up cmd is expected after loading the cache")
+	assert.NotNil(t, command, "a cache hit must chain the application state load")
 	assert.Equal(t, uiLibrary, model.state, "a non-empty cache should skip discovery and land on the library")
 	assert.False(
 		t,

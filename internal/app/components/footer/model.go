@@ -16,7 +16,7 @@ func New() *Model {
 		nerdFont:    true,
 		style:       newStyle(theme.Default()),
 	}
-	model.SetVolume(100)
+	model.SetVolume(50)
 
 	return model
 }

@@ -160,6 +160,32 @@ func TestMutedVolumePersistsIntoNextTrack(t *testing.T) {
 	assert.Equal(t, int64(0), stream.factor.Load())
 }
 
+func TestRestoreVolumePreservesMuteLevel(t *testing.T) {
+	t.Parallel()
+
+	player := &Player{}
+
+	player.RestoreVolume(0, 60)
+	assert.Equal(t, 0, player.Volume())
+	assert.Equal(t, 60, player.VolumeBeforeMute())
+	assert.Equal(t, 60, player.ToggleMute(), "unmuting must restore the saved level")
+	assert.Equal(t, 60, player.Volume())
+}
+
+func TestRestoreVolumeClearsMuteLevelWhenAudible(t *testing.T) {
+	t.Parallel()
+
+	player := &Player{}
+
+	player.RestoreVolume(40, 60)
+	assert.Equal(t, 40, player.Volume())
+	assert.Equal(t, 0, player.VolumeBeforeMute(), "an audible volume must not keep a mute level")
+
+	player.RestoreVolume(-10, 250)
+	assert.Equal(t, 0, player.Volume())
+	assert.Equal(t, 100, player.VolumeBeforeMute(), "restored volumes must clamp")
+}
+
 func TestVolumeSetOnTerminatedPlayer(t *testing.T) {
 	t.Parallel()
 

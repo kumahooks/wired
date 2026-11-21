@@ -18,6 +18,7 @@ import (
 	"wired/internal/app/components/playlist"
 	"wired/internal/app/components/progressbar"
 	"wired/internal/app/components/whichkey"
+	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
@@ -74,6 +75,11 @@ type UIModel struct {
 	// vaultStore is the orchestrator's owned secret store, persisting the last.fm session key.
 	vaultStore *vault.Store
 
+	appStateStore    *appstate.Store // the orchestrator's owned store for the volume, queue, and playback state persisted across runs.
+	appStateRevision uint64          // orders state writes so a stale write never lands after a newer one.
+	appStateLoaded   bool            // true once the restore point was reached or a state change asked for a write.
+	appStateSaveCmds []tea.Cmd       // holds the save ticks queued by state changes.
+
 	// isConfigLoading guards against double-triggering a config load while one is already in flight.
 	isConfigLoading bool
 
@@ -111,6 +117,7 @@ func New(
 	player *audio.Player,
 	scrobbleClient *scrobble.Client,
 	vaultStore *vault.Store,
+	appStateStore *appstate.Store,
 	publishMessage func(msg tea.Msg),
 ) (*UIModel, error) {
 	model := &UIModel{
@@ -124,6 +131,7 @@ func New(
 		player:         player,
 		scrobbleClient: scrobbleClient,
 		vaultStore:     vaultStore,
+		appStateStore:  appStateStore,
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),

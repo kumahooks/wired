@@ -28,6 +28,17 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case configSaveResultMessage:
 		commands = append(commands, model.handleConfigSaveResultMessage(message))
 
+	// Application state persistence:
+	// the persisted state has been read.
+	case appStateLoadResultMessage:
+		commands = append(commands, model.handleAppStateLoadResultMessage(message))
+	// a state change burst settled and is ready to write.
+	case appStateSaveTickMessage:
+		commands = append(commands, model.handleAppStateSaveTickMessage(message))
+	// a debounced state write settled.
+	case appStateSaveResultMessage:
+		commands = append(commands, model.handleAppStateSaveResultMessage(message))
+
 	// Initialization screen: the config directory open request settled.
 	case configDirectoryOpenResultMessage:
 		commands = append(commands, model.handleConfigDirectoryOpenResultMessage(message))
@@ -57,6 +68,9 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	// the play or pause call answered by the player.
 	case playbackResultMessage:
 		commands = append(commands, model.handlePlaybackResultMessage(message))
+	// the paused-track load answered by the player.
+	case playbackLoadPausedResultMessage:
+		commands = append(commands, model.handlePlaybackLoadPausedResultMessage(message))
 	// the playlist's track-end routine reported a track finished playing.
 	case trackEndedMessage:
 		commands = append(commands, model.handleTrackEndedMessage(message))
@@ -110,6 +124,9 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 
 	// Notification expiration: drain expire commands queued, if any.
 	commands = append(commands, model.drainNotificationCmds()...)
+
+	// Application state persistence drains the save ticks queued by state changes, if any.
+	commands = append(commands, model.drainAppStateSaveCmds()...)
 
 	// A terminal feature message can change the cover support, so the cover is reconciled only then.
 	if featuresChanged {
@@ -250,7 +267,16 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(model.libraryModel.HandleMessage(message))
 	}
 	if model.state == uiPlaylist {
-		return model.handleComponentAction(model.playlistModel.HandleMessage(message))
+		playModeKey := model.playlistModel.PlayModeKey()
+		repeatModeKey := model.playlistModel.RepeatModeKey()
+
+		command := model.handleComponentAction(model.playlistModel.HandleMessage(message))
+
+		if playModeKey != model.playlistModel.PlayModeKey() || repeatModeKey != model.playlistModel.RepeatModeKey() {
+			model.requestAppStateSave()
+		}
+
+		return command
 	}
 
 	return nil
@@ -344,9 +370,11 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return model.handleClearPlaylistAction()
 	case action.ToggleRepeatModeAction:
 		model.playlistModel.CycleRepeatMode()
+		model.requestAppStateSave()
 		return nil
 	case action.TogglePlayModeAction:
 		model.playlistModel.CyclePlayMode()
+		model.requestAppStateSave()
 		return nil
 	case action.PlayOrPauseAction:
 		return model.handlePlayOrPauseAction()

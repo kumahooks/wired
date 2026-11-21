@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/components/notification"
+	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/scrobble"
@@ -187,6 +188,40 @@ func notificationExpireCommand() tea.Cmd {
 	return tea.Tick(notification.Lifetime, func(time.Time) tea.Msg {
 		return notificationExpireMessage{}
 	})
+}
+
+// appStateLoadCommand returns a tea.Cmd that reads the persisted application state. restoreQueue says whether the loaded
+// library can resolve the persisted queue paths.
+func appStateLoadCommand(appStateStore *appstate.Store, restoreQueue bool) tea.Cmd {
+	return func() tea.Msg {
+		state, err := appStateStore.Load()
+		return appStateLoadResultMessage{state: state, err: err, restoreQueue: restoreQueue}
+	}
+}
+
+// appStateSaveTickCommand waits for the state change and reports the revision to persist.
+func appStateSaveTickCommand(revision uint64) tea.Cmd {
+	return tea.Tick(appStateSaveDebounceInterval, func(time.Time) tea.Msg {
+		return appStateSaveTickMessage{revision: revision}
+	})
+}
+
+// appStateSaveCommand returns a tea.Cmd that writes the given state under its revision.
+func appStateSaveCommand(appStateStore *appstate.Store, revision uint64, state appstate.State) tea.Cmd {
+	return func() tea.Msg {
+		return appStateSaveResultMessage{err: appStateStore.Save(revision, state)}
+	}
+}
+
+// playbackLoadPausedCommand runs the player's paused load off the tea goroutine.
+func playbackLoadPausedCommand(player *audio.Player, filePath string, trackTitle string) tea.Cmd {
+	return func() tea.Msg {
+		return playbackLoadPausedResultMessage{
+			trackTitle: trackTitle,
+			filePath:   filePath,
+			err:        player.LoadPaused(filePath),
+		}
+	}
 }
 
 // playbackToggleCommand runs the player's play or pause call off the tea goroutine. It samples how long the displaced

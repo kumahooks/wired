@@ -86,6 +86,24 @@ func (model *Model) PushBatch(
 	return accepted, rejected, firstAccepted
 }
 
+// QueuePaths returns the queue's file paths in play order.
+func (model *Model) QueuePaths() []string {
+	paths := make([]string, 0, len(model.playlistQueue))
+	for _, trackEntry := range model.playlistQueue {
+		paths = append(paths, trackEntry.audioFile.Path)
+	}
+
+	return paths
+}
+
+// RestoreQueue replaces the playlist queue with the given tracks and returns how many were accepted.
+func (model *Model) RestoreQueue(audioFiles []audio.AudioFile) int {
+	model.Clear()
+
+	accepted, _, _ := model.PushBatch(audioFiles)
+	return accepted
+}
+
 // PopUnderCursor pops the track under the queue card's cursor from the queue and returns its audio file.
 func (model *Model) PopUnderCursor() (audio.AudioFile, bool) {
 	playlistCard := &model.playlistCard
@@ -139,6 +157,48 @@ func (model *Model) PlayMode() playMode {
 // RepeatMode returns the queue's current repeat mode.
 func (model *Model) RepeatMode() repeatMode {
 	return model.repeatMode
+}
+
+// PlayModeKey returns the queue's play mode as its stable persisted key.
+func (model *Model) PlayModeKey() string {
+	switch model.playMode {
+	case PlayModeShuffle:
+		return playModeShuffleKey
+	case PlayModeSingle:
+		return playModeSingleKey
+	default:
+		return playModeSequentialKey
+	}
+}
+
+// RepeatModeKey returns the queue's repeat mode as its stable persisted key.
+func (model *Model) RepeatModeKey() string {
+	if model.repeatMode == RepeatModeAll {
+		return repeatModeAllKey
+	}
+
+	return repeatModeOffKey
+}
+
+// RestoreModes applies the persisted play and repeat mode keys. Unknown keys keep the current mode.
+func (model *Model) RestoreModes(playModeKey string, repeatModeKey string) {
+	switch playModeKey {
+	case playModeShuffleKey:
+		model.playMode = PlayModeShuffle
+	case playModeSingleKey:
+		model.playMode = PlayModeSingle
+	case playModeSequentialKey:
+		model.playMode = PlayModeSequential
+	}
+
+	switch repeatModeKey {
+	case repeatModeAllKey:
+		model.repeatMode = RepeatModeAll
+	case repeatModeOffKey:
+		model.repeatMode = RepeatModeOff
+	}
+
+	model.rebuildCard()
 }
 
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.

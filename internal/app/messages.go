@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 
+	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 )
@@ -169,4 +170,28 @@ type nowPlayingResultMessage struct {
 // scrobbleResultMessage is produced by scrobbleCommand once the last.fm scrobble is answered.
 type scrobbleResultMessage struct {
 	err error
+}
+
+// appStateLoadResultMessage is produced by appStateLoadCommand once the persisted application state has been read.
+type appStateLoadResultMessage struct {
+	state        *appstate.State
+	err          error
+	restoreQueue bool
+}
+
+// appStateSaveTickMessage is produced by appStateSaveTickCommand after a state change.
+type appStateSaveTickMessage struct {
+	revision uint64
+}
+
+// appStateSaveResultMessage is produced by appStateSaveCommand after a debounced state write.
+type appStateSaveResultMessage struct {
+	err error
+}
+
+// playbackLoadPausedResultMessage is produced by playbackLoadPausedCommand once the player answers a paused load.
+type playbackLoadPausedResultMessage struct {
+	trackTitle string
+	filePath   string
+	err        error
 }

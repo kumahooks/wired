@@ -39,6 +39,16 @@ const (
 	missingTagValue   = "--" // the placeholder rendered in a cell whose underlying tag is missing.
 )
 
+// Persisted mode keys.
+const (
+	playModeSequentialKey = "sequential" // the sequential play mode's persisted key.
+	playModeShuffleKey    = "shuffle"    // the shuffle play mode's persisted key.
+	playModeSingleKey     = "single"     // the single play mode's persisted key.
+
+	repeatModeAllKey = "all" // the repeat all mode's persisted key.
+	repeatModeOffKey = "off" // the repeat off mode's persisted key.
+)
+
 // noShufflePosition marks a pass that has not returned its first track yet.
 const noShufflePosition = -1
 

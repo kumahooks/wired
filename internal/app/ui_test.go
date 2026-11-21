@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -9,12 +10,20 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"wired/internal/app/action"
+	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/testutil"
 	"wired/internal/core/vault"
 )
+
+// newTestAppStateStore returns an application state store isolated in the test's temporary directory.
+func newTestAppStateStore(t *testing.T) *appstate.Store {
+	t.Helper()
+
+	return appstate.NewAt(filepath.Join(t.TempDir(), "state.json"))
+}
 
 // newTestUI builds a *UIModel with the default keymap, default theme, and a *config.Config populated from Defaults, then
 // applies a fixed WindowSizeMsg so dimensions are deterministic.
@@ -32,6 +41,7 @@ func newTestUI(t *testing.T) *UIModel {
 		&audio.Player{},
 		scrobble.New(),
 		vault.New(),
+		newTestAppStateStore(t),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
@@ -58,6 +68,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 		&audio.Player{},
 		scrobble.New(),
 		vault.New(),
+		newTestAppStateStore(t),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
@@ -83,6 +94,7 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 		&audio.Player{},
 		scrobble.New(),
 		vault.New(),
+		newTestAppStateStore(t),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)
@@ -148,6 +160,7 @@ func TestBindingsForState(t *testing.T) {
 				&audio.Player{},
 				scrobble.New(),
 				vault.New(),
+				newTestAppStateStore(t),
 				func(tea.Msg) {},
 			)
 			require.NoError(t, err)
@@ -179,6 +192,7 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 		&audio.Player{},
 		scrobble.New(),
 		vault.New(),
+		newTestAppStateStore(t),
 		func(tea.Msg) {},
 	)
 	require.NoError(t, err)

@@ -54,6 +54,19 @@ func TestShutdownCancelsContext(t *testing.T) {
 	assert.ErrorIs(t, orchestrator.cancelContext.Err(), context.Canceled)
 }
 
+func TestShutdownWithoutTheRestorePointDoesNotWriteState(t *testing.T) {
+	configHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	orchestrator, err := New(context.Background())
+	require.NoError(t, err)
+
+	orchestrator.Shutdown()
+
+	_, statErr := os.Stat(filepath.Join(configHome, "wire_d", "state.json"))
+	assert.True(t, os.IsNotExist(statErr), "a shutdown before the restore point must not create a state file")
+}
+
 func TestShutdownIsIdempotent(t *testing.T) {
 	t.Parallel()
 

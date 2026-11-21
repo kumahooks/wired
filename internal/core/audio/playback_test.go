@@ -221,6 +221,23 @@ func TestPlayLoadsAndThenTogglesPauseOnTheSamePath(t *testing.T) {
 	assert.False(t, isPaused)
 }
 
+func TestLoadPausedHoldsTheTrackUntilPlayed(t *testing.T) {
+	player := newPlayerForTest(t)
+	defer player.Close()
+
+	require.NoError(t, player.LoadPaused(testTone))
+	assert.True(t, player.HasTrack())
+	assert.True(t, player.IsPaused())
+
+	elapsed, _ := player.Progress()
+	assert.Zero(t, elapsed, "a paused load must not consume the track")
+
+	isPaused, err := player.Play(testTone)
+	require.NoError(t, err)
+	assert.False(t, isPaused, "playing the paused track must unpause it")
+	assert.False(t, player.IsPaused())
+}
+
 func TestPlayAfterNaturalEndLoadsFresh(t *testing.T) {
 	player := newPlayerForTest(t)
 	defer player.Close()

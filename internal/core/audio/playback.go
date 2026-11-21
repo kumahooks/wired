@@ -37,7 +37,7 @@ type Player struct {
 	volumeBeforeMute atomic.Int64 // the volume percent to restore on unmute, 0 when not muted.
 
 	hasSpeakerStarted bool          // true once this player ran speaker.Play.
-	isToggleInFlight  atomic.Bool   // makes a second Play while one is still running fail with ErrBusy.
+	isToggleInFlight  atomic.Bool   // makes a second play, pause, or paused load fail with ErrBusy while one is in flight.
 	closeOnce         sync.Once     // makes Close safe to call twice.
 	terminatedChannel chan struct{} // closes when Close has detached the source from the speaker.
 
@@ -46,8 +46,8 @@ type Player struct {
 	terminatedErr      error
 }
 
-// ErrBusy is returned by Play when another play or pause call is still in flight.
-var ErrBusy = errors.New("another play or pause call is in flight")
+// ErrBusy is returned by Play and LoadPaused when another playback call is still in flight.
+var ErrBusy = errors.New("another playback call is in flight")
 
 // startPlayerMutex serializes speaker.Init across StartPlayer calls.
 var startPlayerMutex sync.Mutex
@@ -198,6 +198,27 @@ func (player *Player) HasTrack() bool {
 	return player.source != nil && player.source.loaded()
 }
 
+// IsPaused reports whether the held track is under the pause switch.
+func (player *Player) IsPaused() bool {
+	player.mutex.Lock()
+	defer player.mutex.Unlock()
+
+	return player.isPaused
+}
+
+// HoldsTrack reports whether the player currently holds the track at filePath, paused or playing.
+func (player *Player) HoldsTrack(filePath string) bool {
+	player.mutex.Lock()
+	defer player.mutex.Unlock()
+
+	return player.holdsTrackLocked(filePath)
+}
+
+// holdsTrackLocked reports whether the player holds the track at filePath, paused or playing.
+func (player *Player) holdsTrackLocked(filePath string) bool {
+	return filePath != "" && player.playedPath == filePath && player.source != nil && player.source.loaded()
+}
+
 // Stop drops the playing track and silences the speaker.
 func (player *Player) Stop() {
 	if player.terminatedChannel == nil {
@@ -235,31 +256,60 @@ func (player *Player) Stop() {
 
 // Play starts playing the track at filePath. Playing the currently held track toggles its pause instead.
 func (player *Player) Play(filePath string) (isPaused bool, err error) {
-	if !player.isToggleInFlight.CompareAndSwap(false, true) {
-		return false, fmt.Errorf("[audio:Play] %w", ErrBusy)
+	if err := player.beginToggle("[audio:Play]"); err != nil {
+		return false, err
 	}
-
-	defer player.isToggleInFlight.Store(false)
-
-	if player.terminatedChannel == nil {
-		return false, fmt.Errorf("[audio:Play] player is not initialized")
-	}
-
-	select {
-	case <-player.terminatedChannel:
-		return false, player.closingError("[audio:Play]")
-	default:
-	}
+	defer player.endToggle()
 
 	player.mutex.Lock()
-	sameTrack := filePath != "" && filePath == player.playedPath && player.source.loaded()
+	sameTrack := player.holdsTrackLocked(filePath)
 	player.mutex.Unlock()
 
 	if sameTrack {
 		return player.togglePause()
 	}
 
-	return player.loadTrack(filePath)
+	if err := player.loadTrack(filePath, false); err != nil {
+		return false, err
+	}
+
+	return false, nil
+}
+
+// LoadPaused decodes filePath and holds it under the pause switch without opening the audio output.
+func (player *Player) LoadPaused(filePath string) error {
+	if err := player.beginToggle("[audio:LoadPaused]"); err != nil {
+		return err
+	}
+	defer player.endToggle()
+
+	return player.loadTrack(filePath, true)
+}
+
+// beginToggle claims the player's single toggle slot, reporting if the player cannot take the call.
+func (player *Player) beginToggle(operation string) error {
+	if !player.isToggleInFlight.CompareAndSwap(false, true) {
+		return fmt.Errorf("%s %w", operation, ErrBusy)
+	}
+
+	if player.terminatedChannel == nil {
+		player.endToggle()
+		return fmt.Errorf("%s player is not initialized", operation)
+	}
+
+	select {
+	case <-player.terminatedChannel:
+		player.endToggle()
+		return player.closingError(operation)
+	default:
+	}
+
+	return nil
+}
+
+// endToggle releases the toggle slot claimed by beginToggle.
+func (player *Player) endToggle() {
+	player.isToggleInFlight.Store(false)
 }
 
 // drainEnded closes the decoder of every naturally finished track, one at a time, and signals the app layer.
@@ -304,8 +354,8 @@ func (player *Player) togglePause() (isPaused bool, err error) {
 	return targetPause, nil
 }
 
-// loadTrack decodes the track and hands it to the speaker.
-func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
+// loadTrack decodes the track and hands it to the speaker, holding it under a closed pause switch if startPaused is true.
+func (player *Player) loadTrack(filePath string, startPaused bool) error {
 	select {
 	case stale, ok := <-player.endedChannel:
 		if ok {
@@ -316,7 +366,7 @@ func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 
 	decoder, format, decodeErr := openDecoder(filePath)
 	if decodeErr != nil {
-		return false, fmt.Errorf("[audio:Play] open decoder: %w", decodeErr)
+		return fmt.Errorf("[audio:loadTrack] open decoder: %w", decodeErr)
 	}
 
 	stream := beep.Resample(resampleQuality, format.SampleRate, player.speakerSampleRate, decoder)
@@ -328,7 +378,7 @@ func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 		speaker.Unlock()
 		_ = decoder.Close()
 
-		return false, player.closingError("[audio:Play]")
+		return player.closingError("[audio:loadTrack]")
 	default:
 	}
 
@@ -339,21 +389,25 @@ func (player *Player) loadTrack(filePath string) (isPaused bool, err error) {
 		sampleRate: format.SampleRate,
 	})
 
-	player.ctrl.Paused = false
+	player.ctrl.Paused = startPaused
 	speaker.Unlock()
 
 	player.mutex.Lock()
 	player.playedPath = filePath
-	player.isPaused = false
+	player.isPaused = startPaused
 	player.mutex.Unlock()
 
 	if replaced != nil {
 		_ = replaced.decoder.Close()
 	}
 
-	player.resumeSpeaker()
+	if startPaused {
+		player.suspendSpeaker()
+	} else {
+		player.resumeSpeaker()
+	}
 
-	return false, nil
+	return nil
 }
 
 // suspendSpeaker suspends the audio callback goroutine.

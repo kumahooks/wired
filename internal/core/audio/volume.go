@@ -7,7 +7,7 @@ import (
 )
 
 // defaultVolumePercent is the volume a player starts with.
-const defaultVolumePercent = 100
+const defaultVolumePercent = 50
 
 // volumeFactorScale is the fixed point scale of the volume factor. The factor is the percent scaled to millionths (50 means 50_000).
 const volumeFactorScale = 1_000_000
@@ -54,6 +54,23 @@ func (player *Player) Volume() int {
 	return int((player.volumeFactor.Load()*100 + volumeFactorScale/2) / volumeFactorScale)
 }
 
+// VolumeBeforeMute returns the volume percent a later unmute restores, or 0 when the player is not muted.
+func (player *Player) VolumeBeforeMute() int {
+	return int(player.volumeBeforeMute.Load())
+}
+
+// RestoreVolume sets the volume percent and the level a later unmute restores, both clamped into [0, 100].
+func (player *Player) RestoreVolume(percent int, unmutePercent int) {
+	player.storeVolumeFactor(percent)
+
+	if player.Volume() == 0 && unmutePercent > 0 {
+		player.volumeBeforeMute.Store(int64(clampVolumePercent(unmutePercent)))
+		return
+	}
+
+	player.volumeBeforeMute.Store(0)
+}
+
 // ToggleMute quiets the playback if the volume is larger than zero, or goes back to volumeBeforeMute if volume is equal to zero.
 func (player *Player) ToggleMute() int {
 	if player.Volume() == 0 {
@@ -74,13 +91,18 @@ func (player *Player) ToggleMute() int {
 
 // storeVolumeFactor clamps the percent into [0, 100] and stores its factor in millionths.
 func (player *Player) storeVolumeFactor(percent int) {
+	player.volumeFactor.Store(int64(float64(clampVolumePercent(percent)) / 100 * volumeFactorScale))
+}
+
+// clampVolumePercent clamps a volume percent into [0, 100].
+func clampVolumePercent(percent int) int {
 	if percent < 0 {
-		percent = 0
+		return 0
 	}
 
 	if percent > 100 {
-		percent = 100
+		return 100
 	}
 
-	player.volumeFactor.Store(int64(float64(percent) / 100 * volumeFactorScale))
+	return percent
 }
