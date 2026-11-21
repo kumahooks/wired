@@ -88,11 +88,12 @@ const (
 	pathsCardTitle     = "LIBRARY PATHS" // the title for the "library paths" card.
 	pathsCardEmptyText = "no library paths"
 
-	buttonSpacing       = " "                       // the spacing string between every action button.
-	scanFullButtonLabel = "scan library (full)"     // the "scan library (full)" button's label.
-	scanNewButtonLabel  = "scan library (new only)" // the "scan library (new only)" button's label.
+	buttonSpacing                  = " "           // the spacing string between every action button.
+	scanFullButtonLabel            = "full scan"   // the "full scan" button's label.
+	scanNewButtonLabel             = "new scan"    // the "new scan" button's label.
+	openConfigDirectoryButtonLabel = "open config" // the "open config" button's label.
 
-	// the confirm dialog opened by the "scan library (full)" and "scan library (new)" buttons.
+	// the confirm dialog opened by the "full scan" and "new scan" buttons.
 	scanFullDialogText     = "a full scan rebuilds the library from scratch, wiping and overwriting the current cache."
 	scanNewDialogText      = "a new scan searches for files not yet scanned and append to the current file cache."
 	scanDialogConfirmLabel = "scan"

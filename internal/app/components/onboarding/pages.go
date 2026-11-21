@@ -41,7 +41,7 @@ the commands follow the screen: the library offers queueing, the playlist offers
 		subtitle: "listening stats and file scanning",
 		body: `open it with {key:open_actions} then {key:library_stats}.
 
-this is where the library is built. {accent:scan library (full)} walks every path, reads the tags, and rewrites the cache. {accent:scan library (new only)} adds only uncached files.
+this is where the library is built. {accent:full scan} walks every path, reads the tags, and rewrites the cache. {accent:new scan} adds only uncached files.
 
 startup never scans new files. on a fresh install you should start here, once you configured the library paths in the config.`,
 	},

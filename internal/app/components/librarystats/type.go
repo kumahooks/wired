@@ -11,6 +11,7 @@ type actionButton int
 const (
 	scanFullLibraryAction actionButton = iota
 	scanNewLibraryAction
+	openConfigDirectoryAction
 )
 
 // button is a selectable action rendered in the button row.

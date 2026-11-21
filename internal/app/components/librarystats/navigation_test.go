@@ -27,20 +27,27 @@ func TestHandleMessageMovesCursorAndWraps(t *testing.T) {
 			name:          "MoveLeft wraps from first button to last",
 			message:       tea.KeyPressMsg{Code: 'h', Text: "h"},
 			setupCursor:   0,
-			wantCursor:    1,
+			wantCursor:    2,
 			wantCursorSet: true,
 		},
 		{
-			name:          "MoveRight advances from first button to last",
+			name:          "MoveRight advances from first button to second",
 			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
 			setupCursor:   0,
 			wantCursor:    1,
 			wantCursorSet: true,
 		},
 		{
-			name:          "MoveRight wraps from last button to first",
+			name:          "MoveRight advances from second button to last",
 			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
 			setupCursor:   1,
+			wantCursor:    2,
+			wantCursorSet: true,
+		},
+		{
+			name:          "MoveRight wraps from last button to first",
+			message:       tea.KeyPressMsg{Code: 'l', Text: "l"},
+			setupCursor:   2,
 			wantCursor:    0,
 			wantCursorSet: true,
 		},
@@ -117,4 +124,15 @@ func TestHandleMessageSelectReturnsDialogActions(t *testing.T) {
 			assert.Equal(t, test.wantOpenDialog, gotAction)
 		})
 	}
+}
+
+func TestHandleMessageSelectOnOpenConfigReturnsOpenConfigDirectoryAction(t *testing.T) {
+	t.Parallel()
+
+	model := New(testutil.DefaultKeyMap(t), audio.NewLibrary())
+	model.cursorPosition = 2
+
+	gotAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	assert.Equal(t, action.OpenConfigDirectoryAction{}, gotAction)
 }

@@ -5,6 +5,7 @@ func (model *Model) visibleButtons() []button {
 	return []button{
 		{label: scanFullButtonLabel, action: scanFullLibraryAction},
 		{label: scanNewButtonLabel, action: scanNewLibraryAction},
+		{label: openConfigDirectoryButtonLabel, action: openConfigDirectoryAction},
 	}
 }
 

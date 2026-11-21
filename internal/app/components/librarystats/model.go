@@ -112,6 +112,8 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 				CancelLabel:   scanDialogCancelLabel,
 				ConfirmAction: action.DiscoverLibraryNewAction{},
 			}
+		case openConfigDirectoryAction:
+			return action.OpenConfigDirectoryAction{}
 		}
 	}
 
