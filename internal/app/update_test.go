@@ -1007,6 +1007,65 @@ func TestHandleKeyPressMsgWhichKeyRouting(t *testing.T) {
 	}
 }
 
+func TestHandleKeyPressMsgIgnoresModifierOnlyKeys(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		keyPress tea.KeyPressMsg
+	}{
+		{name: "left shift", keyPress: tea.KeyPressMsg{Code: tea.KeyLeftShift, Mod: tea.ModShift}},
+		{name: "right shift", keyPress: tea.KeyPressMsg{Code: tea.KeyRightShift, Mod: tea.ModShift}},
+		{name: "left ctrl", keyPress: tea.KeyPressMsg{Code: tea.KeyLeftCtrl, Mod: tea.ModCtrl}},
+		{name: "right ctrl", keyPress: tea.KeyPressMsg{Code: tea.KeyRightCtrl, Mod: tea.ModCtrl}},
+		{name: "left alt", keyPress: tea.KeyPressMsg{Code: tea.KeyLeftAlt, Mod: tea.ModAlt}},
+		{name: "right alt", keyPress: tea.KeyPressMsg{Code: tea.KeyRightAlt, Mod: tea.ModAlt}},
+		{name: "left super", keyPress: tea.KeyPressMsg{Code: tea.KeyLeftSuper, Mod: tea.ModSuper}},
+		{name: "right super", keyPress: tea.KeyPressMsg{Code: tea.KeyRightSuper, Mod: tea.ModSuper}},
+		{name: "left hyper", keyPress: tea.KeyPressMsg{Code: tea.KeyLeftHyper, Mod: tea.ModHyper}},
+		{name: "right hyper", keyPress: tea.KeyPressMsg{Code: tea.KeyRightHyper, Mod: tea.ModHyper}},
+		{name: "left meta", keyPress: tea.KeyPressMsg{Code: tea.KeyLeftMeta, Mod: tea.ModMeta}},
+		{name: "right meta", keyPress: tea.KeyPressMsg{Code: tea.KeyRightMeta, Mod: tea.ModMeta}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			model.setState(uiPlaylist)
+			model.Update(tea.KeyPressMsg{Code: ' '})
+
+			_, command := model.Update(test.keyPress)
+
+			assert.Nil(t, command, "a bare modifier must not schedule work")
+			assert.True(t, model.whichkeyModel.IsVisible(), "a bare modifier must not close the whichkey card")
+			assert.False(t, model.notificationModel.HasActiveNotifications(), "a bare modifier must not notify")
+		})
+	}
+}
+
+func TestHandleKeyPressMsgShiftChordAfterModifierPress(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+
+	model.Update(tea.KeyPressMsg{Code: ' '})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyLeftShift, Mod: tea.ModShift})
+	assert.True(t, model.whichkeyModel.IsVisible(), "the shift press must leave the whichkey card open")
+
+	model.Update(tea.KeyPressMsg{Code: 'P', Text: "P", BaseCode: 'p', Mod: tea.ModShift})
+	assert.False(
+		t,
+		model.whichkeyModel.IsVisible(),
+		"the shifted letter must close the whichkey card through its binding",
+	)
+
+	renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Contains(t, renderedNotifications, "there is nothing under the cursor to enqueue")
+}
+
 func TestHandleKeyPressMsgWhichKeyDoesNotSinkIntoInitializing(t *testing.T) {
 	t.Parallel()
 
