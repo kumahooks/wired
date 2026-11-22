@@ -115,6 +115,20 @@ func TestBuildCatalogSortsFilesNumericallyByTrack(t *testing.T) {
 	assert.Equal(t, []string{"Song One", "Song Two", "Song Ten"}, trackTitles)
 }
 
+func TestAlbumEntryTrackPathsEqual(t *testing.T) {
+	t.Parallel()
+
+	catalog := BuildCatalog(seedCatalogLibrary())
+	amber := catalog.Artists[1].Albums[1]
+	require.Equal(t, "Amber", amber.Name)
+
+	trackPaths := amber.TrackPaths()
+	assert.True(t, amber.TrackPathsEqual(trackPaths))
+	assert.False(t, amber.TrackPathsEqual(trackPaths[:len(trackPaths)-1]))
+	assert.False(t, amber.TrackPathsEqual(append(slices.Clone(trackPaths), "/m/extra.flac")))
+	assert.False(t, (*AlbumEntry)(nil).TrackPathsEqual(nil))
+}
+
 func TestBuildCatalogBucketsUnknownTags(t *testing.T) {
 	t.Parallel()
 

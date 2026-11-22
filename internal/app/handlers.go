@@ -147,12 +147,12 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 		model.library.File = message.library.File
 
 		model.libraryStatsModel.ComputeStats()
-		model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+		model.adoptCatalog(audio.BuildCatalog(model.library))
 
 		model.setState(uiLibrary)
 		model.openOnboardingIfPending()
 
-		return tea.Batch(model.reconcileCoverSupport(), appStateLoadCommand(model.appStateStore, true))
+		return tea.Batch(model.reconcileCovers(), appStateLoadCommand(model.appStateStore, true))
 	}
 
 	// without any cache, show to the user warnings/errors if any, and let them proceed if willing.
@@ -378,7 +378,7 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 	model.library.File = message.library.File
 
 	model.libraryStatsModel.ComputeStats()
-	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+	model.adoptCatalog(audio.BuildCatalog(model.library))
 
 	err := audio.WriteCache(model.library.File)
 	if err != nil {
@@ -392,7 +392,78 @@ func (model *UIModel) handleMetatagParseResultMessage(message metatagParseResult
 		fmt.Sprintf("%d files have been discovered and parsed successfully", message.parsedCount),
 	)
 
-	return model.reconcileCoverSupport()
+	return model.reconcileCovers()
+}
+
+// handleCoverLoadedMessage stores a resolved cover in the album cache and continues draining the visible queue.
+func (model *UIModel) handleCoverLoadedMessage(message coverLoadedMessage) tea.Cmd {
+	model.coverManager.FinishLoad(message.albumKey)
+
+	albumEntry := model.libraryModel.Album(message.albumKey)
+	if albumEntry == nil || !albumEntry.TrackPathsEqual(message.trackPaths) {
+		return model.reconcileCovers()
+	}
+
+	if message.err != nil {
+		model.coverManager.StoreCover(message.albumKey, message.trackPaths, nil)
+		return model.reconcileCovers()
+	}
+
+	model.coverManager.StoreCover(message.albumKey, message.trackPaths, message.image)
+
+	return model.reconcileCovers()
+}
+
+// handleCoverTransmittedMessage writes the encoded bitmap before applying its album's transmission record.
+func (model *UIModel) handleCoverTransmittedMessage(message coverTransmittedMessage) tea.Cmd {
+	isSameGeneration := message.generation == model.coverManager.Generation()
+
+	if message.err != nil || message.raw == "" {
+		if isSameGeneration {
+			model.coverManager.MarkFailed(message.albumKey, message.generation)
+		}
+		model.coverManager.RetireTransmission(message.albumKey, message.generation)
+
+		return model.reconcileCovers()
+	}
+
+	cellPixelWidth, cellPixelHeight := model.coverManager.CellPixelSize()
+	isCellPixelValid := message.cellPixelWidth == cellPixelWidth && message.cellPixelHeight == cellPixelHeight
+
+	albumEntry := model.libraryModel.Album(message.albumKey)
+	isSameAlbum := albumEntry != nil && albumEntry.TrackPathsEqual(message.trackPaths)
+	if !isSameGeneration || !isCellPixelValid || model.state != uiLibrary || !isSameAlbum || !model.libraryModel.IsAlbumVisible(message.albumKey) {
+		model.coverManager.RetireTransmission(message.albumKey, message.generation)
+		return model.reconcileCovers()
+	}
+
+	writeBitmapCommand := tea.Raw(message.raw)
+	applyResultCommand := func() tea.Msg {
+		return coverAppliedMessage{
+			albumKey:        message.albumKey,
+			generation:      message.generation,
+			imageID:         message.imageID,
+			cellPixelWidth:  message.cellPixelWidth,
+			cellPixelHeight: message.cellPixelHeight,
+		}
+	}
+
+	return tea.Sequence(writeBitmapCommand, applyResultCommand)
+}
+
+// handleCoverAppliedMessage records the bitmap the terminal now holds.
+func (model *UIModel) handleCoverAppliedMessage(message coverAppliedMessage) tea.Cmd {
+	model.coverManager.FinishTransmit(message.albumKey, message.generation)
+
+	cellPixelWidth, cellPixelHeight := model.coverManager.CellPixelSize()
+	isCellPixelValid := message.cellPixelWidth == cellPixelWidth && message.cellPixelHeight == cellPixelHeight
+	if message.generation != model.coverManager.Generation() || !isCellPixelValid {
+		return model.reconcileCovers()
+	}
+
+	model.libraryModel.SetCoverImage(message.albumKey, message.imageID)
+
+	return model.reconcileCovers()
 }
 
 // handlePlaylistEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.
@@ -878,7 +949,7 @@ func (model *UIModel) handleLastfmAuthGetSessionResultMessage(message lastfmGetS
 	}
 
 	model.scrobbleClient.SetSession(message.sessionKey, message.username)
-	model.PushNotification(fmt.Sprintf("welcome %s!", message.username))
+	model.PushNotification(fmt.Sprintf("welcome %s~", message.username))
 
 	if !model.vaultStore.State().IsOperational() {
 		model.PushNotification("last.fm session will not be saved as the secret storage is unavailable >.>")
@@ -928,7 +999,7 @@ func (model *UIModel) handleVaultSessionLoadResultMessage(message vaultSessionLo
 	}
 
 	model.scrobbleClient.SetSession(message.sessionKey, message.username)
-	model.PushNotification(fmt.Sprintf("welcome %s!", message.username))
+	model.PushNotification(fmt.Sprintf("welcome back, %s~", message.username))
 
 	return nil
 }

@@ -28,13 +28,6 @@ type row struct {
 	isHeader bool   // whether the row is an album header.
 }
 
-// coverImageTransmitKey identifies a transmitted cover image bitmap.
-type coverImageTransmitKey struct {
-	imageID         int // the stable kitty image id the bitmap is transmitted under.
-	cellPixelWidth  int // the terminal cell width in pixels the bitmap was fitted to.
-	cellPixelHeight int // the terminal cell height in pixels the bitmap was fitted to.
-}
-
 // Model holds the album card's view state.
 type Model struct {
 	sections  []Section // the album blocks the card renders, in render order.
@@ -51,9 +44,9 @@ type Model struct {
 	viewportHeight int // the card's total height in terminal cells, border included.
 
 	// cover is the kitty-graphics album cover rendered beside each album block.
-	coverSupported   bool                  // whether the terminal supports the kitty cover protocol.
-	coverTransmitKey coverImageTransmitKey // the last transmitted cover, so an unchanged pair is not retransmitted.
-	coverFogged      bool                  // whether a view overlay is fogging the base.
+	coverSupported bool           // whether the terminal supports the kitty cover protocol.
+	coverImages    map[string]int // the kitty image id each album renders, keyed by album key.
+	coverFogged    bool           // whether a view overlay is fogging the base.
 
 	// style is the styles (such as lipgloss colors) used in the view rendering.
 	style Style

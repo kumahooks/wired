@@ -14,9 +14,16 @@ import (
 	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
+	"wired/internal/core/cover"
 	"wired/internal/core/scrobble"
+	"wired/internal/core/terminal"
 	"wired/internal/core/vault"
 )
+
+// terminalFeaturesQueryCommand returns a tea.Cmd that asks the terminal for its rendering features.
+func terminalFeaturesQueryCommand() tea.Cmd {
+	return tea.Raw(terminal.QuerySequence())
+}
 
 // configLoadCommand returns a tea.Cmd that loads config from disk into a fresh *Config. The origin tag travels with the
 // result so the handler can pick the right feedback surface (initialization logs vs push notifications).
@@ -84,6 +91,60 @@ func initializationLoadLibraryCacheCommand() tea.Cmd {
 			err:     nil,
 		}
 	}
+}
+
+// coverLoadCommand resolves one album cover and downscales it into the cache thumbnail.
+func coverLoadCommand(ctx context.Context, target cover.LoadTarget) tea.Cmd {
+	return func() tea.Msg {
+		loadedImage, err := audio.LoadAlbumCover(ctx, target.TrackPaths)
+
+		return coverLoadedMessage{
+			albumKey:   target.AlbumKey,
+			trackPaths: target.TrackPaths,
+			image:      cover.Thumbnail(loadedImage),
+			err:        err,
+		}
+	}
+}
+
+// coverTransmitCommand encodes one album's cached cover, or the placeholder, for the terminal.
+func coverTransmitCommand(transmission cover.Transmission, coverColumns int, coverRows int) tea.Cmd {
+	return func() tea.Msg {
+		source := transmission.Source
+		if source == nil {
+			source = cover.Placeholder()
+		}
+		if source == nil {
+			return coverTransmittedMessage{
+				albumKey:        transmission.AlbumKey,
+				trackPaths:      transmission.TrackPaths,
+				generation:      transmission.Generation,
+				imageID:         transmission.ImageID,
+				cellPixelWidth:  transmission.CellPixelWidth,
+				cellPixelHeight: transmission.CellPixelHeight,
+				err:             errors.New("[ui:coverTransmitCommand] placeholder cover cannot be decoded"),
+			}
+		}
+
+		fitted := cover.Fit(source, coverColumns*transmission.CellPixelWidth, coverRows*transmission.CellPixelHeight)
+		raw, err := terminal.EncodeGraphics(fitted, transmission.ImageID, coverColumns, coverRows)
+
+		return coverTransmittedMessage{
+			albumKey:        transmission.AlbumKey,
+			trackPaths:      transmission.TrackPaths,
+			generation:      transmission.Generation,
+			imageID:         transmission.ImageID,
+			cellPixelWidth:  transmission.CellPixelWidth,
+			cellPixelHeight: transmission.CellPixelHeight,
+			raw:             raw,
+			err:             err,
+		}
+	}
+}
+
+// deleteCoverImagesCommand returns the kitty delete sequence for the given image ids.
+func deleteCoverImagesCommand(imageIDs []int) tea.Cmd {
+	return tea.Raw(terminal.DeleteGraphics(imageIDs))
 }
 
 // discoverFilesStartCommand launches the discovery goroutine and returns a StartMessage carrying the discovery's

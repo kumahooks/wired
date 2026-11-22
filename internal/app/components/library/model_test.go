@@ -129,6 +129,30 @@ func TestSetCatalogStaleKeyReSeedsToFirstRow(t *testing.T) {
 	assert.NotEqual(t, artistBKey, model.mainCard.cursorKey)
 }
 
+func TestHandleMessageReturnsSelectionChangedActionOnlyWhenVisibleAlbumsChange(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+	model.SetViewport(120, 40)
+	model.SetCoverSupport(true)
+	require.NotEmpty(t, model.albumCard.VisibleAlbumKeys())
+
+	// moving the main card changes the selected artist and therefore the album sections.
+	assert.IsType(t, action.LibrarySelectionChangedAction{}, model.HandleMessage(tea.KeyPressMsg{Code: 'j', Text: "j"}))
+
+	// switching focus does not change the visible albums.
+	assert.IsType(t, action.NoAction{}, model.HandleMessage(tea.KeyPressMsg{Code: 'l', Text: "l"}))
+
+	// moving inside the album card keeps the same visible albums because they all fit.
+	assert.IsType(t, action.NoAction{}, model.HandleMessage(tea.KeyPressMsg{Code: 'j', Text: "j"}))
+
+	// switching back to the main card does not change the visible albums either.
+	assert.IsType(t, action.NoAction{}, model.HandleMessage(tea.KeyPressMsg{Code: 'h', Text: "h"}))
+
+	// toggling the mode replaces the album sections.
+	assert.IsType(t, action.LibrarySelectionChangedAction{}, model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyTab}))
+}
+
 func TestSetCatalogNilResetsSelection(t *testing.T) {
 	t.Parallel()
 
@@ -248,6 +272,18 @@ func TestFindAlbumAndFindArtistUnknownKeysReturnNil(t *testing.T) {
 
 	assert.Nil(t, model.findAlbum("nonexistent"))
 	assert.Nil(t, model.findArtist("nonexistent"))
+}
+
+func TestFindAlbumUsesTheCatalogIndex(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+	albumEntry := model.catalog.Albums[0]
+
+	assert.Same(t, albumEntry, model.findAlbum(albumEntry.Key))
+
+	model.SetCatalog(&audio.Catalog{})
+	assert.Nil(t, model.findAlbum(albumEntry.Key), "a new catalog must drop stale album keys")
 }
 
 func TestHandleMessageNonKeyPressIsIgnored(t *testing.T) {

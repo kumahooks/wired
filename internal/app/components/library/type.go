@@ -51,6 +51,9 @@ type Model struct {
 	// catalog is the read-only, pre-sorted browse snapshot the view renders from
 	catalog *audio.Catalog
 
+	// albumByKey indexes the catalog's albums for faster lookup.
+	albumByKey map[string]*audio.AlbumEntry
+
 	mode        artistAlbumState // mode is the main card's artist/album list mode.
 	mainCard    *listCard        // mainCard is the left card, listing artists or albums.
 	albumCard   *albumcard.Model // albumCard is the right card, listing the selected artist's albums or album's tracks.

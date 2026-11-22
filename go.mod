@@ -9,7 +9,7 @@ require (
 	github.com/charmbracelet/ultraviolet v0.0.0-20260811164956-006e29f97886
 	github.com/charmbracelet/x/ansi v0.11.8
 	github.com/gopxl/beep/v2 v2.1.1
-	github.com/kumahooks/wiretag v0.1.0
+	github.com/kumahooks/wiretag v0.2.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/stretchr/testify v1.12.1
 	github.com/zalando/go-keyring v0.2.8

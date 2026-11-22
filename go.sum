@@ -47,8 +47,8 @@ github.com/jfreymuth/oggvorbis v1.0.5/go.mod h1:1U4pqWmghcoVsCJJ4fRBKv9peUJMBHix
 github.com/jfreymuth/vorbis v1.0.2 h1:m1xH6+ZI4thH927pgKD8JOH4eaGRm18rEE9/0WKjvNE=
 github.com/jfreymuth/vorbis v1.0.2/go.mod h1:DoftRo4AznKnShRl1GxiTFCseHr4zR9BN3TWXyuzrqQ=
 github.com/jszwec/csvutil v1.5.1/go.mod h1:Rpu7Uu9giO9subDyMCIQfHVDuLrcaC36UA4YcJjGBkg=
-github.com/kumahooks/wiretag v0.1.0 h1:djF8E9guIQj/QSpLhYCrQN6h6CNDUG2MseLSkYry4oo=
-github.com/kumahooks/wiretag v0.1.0/go.mod h1:50+/ialEAxUfnA3rW1TttRqLtswSi/p89KOWNaAykag=
+github.com/kumahooks/wiretag v0.2.0 h1:quzCyeP++8c/taL+20d5cYd6G/N7SM2uHTDkyCDuL6o=
+github.com/kumahooks/wiretag v0.2.0/go.mod h1:50+/ialEAxUfnA3rW1TttRqLtswSi/p89KOWNaAykag=
 github.com/lucasb-eyer/go-colorful v1.4.1 h1:1EO+WB73+EH8EVbzlrG3KLAfEypQWVHIBqlTf+2hNss=
 github.com/lucasb-eyer/go-colorful v1.4.1/go.mod h1:R4dSotOR9KMtayYi1e77YzuveK+i7ruzyGqttikkLy0=
 github.com/mattn/go-runewidth v0.0.27 h1:Feg/Oou5zI/wnpgDF6omIU0OokC9GxLC/WRknhVlIR0=

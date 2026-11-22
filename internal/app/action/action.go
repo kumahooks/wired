@@ -43,6 +43,9 @@ type OpenConfigDirectoryAction struct{}
 // OpenLibraryAction goes to the library screen.
 type OpenLibraryAction struct{}
 
+// LibrarySelectionChangedAction requests a cover refresh after the library's visible album set changed.
+type LibrarySelectionChangedAction struct{}
+
 // OpenPlaylistAction goes to the playlist screen.
 type OpenPlaylistAction struct{}
 

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"image"
 
 	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
@@ -84,6 +85,35 @@ type metatagParseResultMessage struct {
 	parsedCount int
 	err         error
 	generation  uint64
+}
+
+// coverLoadedMessage is produced when an album's cover lookup finishes.
+type coverLoadedMessage struct {
+	albumKey   string
+	trackPaths []string
+	image      image.Image
+	err        error
+}
+
+// coverTransmittedMessage is produced when an album's cover bitmap is encoded for the terminal.
+type coverTransmittedMessage struct {
+	albumKey        string
+	trackPaths      []string
+	generation      uint64
+	imageID         int
+	cellPixelWidth  int
+	cellPixelHeight int
+	raw             string
+	err             error
+}
+
+// coverAppliedMessage is produced after a cover bitmap is written to the terminal.
+type coverAppliedMessage struct {
+	albumKey        string
+	generation      uint64
+	imageID         int
+	cellPixelWidth  int
+	cellPixelHeight int
 }
 
 // notificationExpireMessage is produced by notificationExpireCommand after a notification's lifetime ends.

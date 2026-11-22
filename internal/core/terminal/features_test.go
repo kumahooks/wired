@@ -38,3 +38,28 @@ func TestFeaturesTrackKittyGraphics(t *testing.T) {
 
 	assert.True(t, features.SupportsKittyGraphics())
 }
+
+func TestFeaturesRejectOutOfRangeCellSize(t *testing.T) {
+	t.Parallel()
+
+	var features Features
+	features.SetCellSize(maxCellPixelWidth+1, maxCellPixelHeight+1)
+	features.SetPixelSize(maxTerminalPixelDimension+1, maxTerminalPixelDimension+1)
+	features.SetCellDimensions(maxTerminalCellDimension+1, maxTerminalCellDimension+1)
+
+	cellWidth, cellHeight := features.CellPixelSize()
+	assert.Zero(t, cellWidth)
+	assert.Zero(t, cellHeight)
+}
+
+func TestFeaturesKeepValidValuesWhenAReplacementIsRejected(t *testing.T) {
+	t.Parallel()
+
+	var features Features
+	features.SetCellSize(10, 20)
+	features.SetCellSize(maxCellPixelWidth+1, 20)
+
+	cellWidth, cellHeight := features.CellPixelSize()
+	assert.Equal(t, 10, cellWidth)
+	assert.Equal(t, 20, cellHeight)
+}

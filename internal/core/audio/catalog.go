@@ -27,6 +27,44 @@ type AlbumEntry struct {
 	Files []*AudioFile // the album's files, sorted by track then title then path.
 }
 
+// TrackPaths returns the album's track paths in catalog order.
+func (album *AlbumEntry) TrackPaths() []string {
+	if album == nil {
+		return nil
+	}
+
+	trackPaths := make([]string, 0, len(album.Files))
+	for _, file := range album.Files {
+		if file != nil {
+			trackPaths = append(trackPaths, file.Path)
+		}
+	}
+
+	return trackPaths
+}
+
+// TrackPathsEqual reports whether the album's track paths match the given paths in order.
+func (album *AlbumEntry) TrackPathsEqual(trackPaths []string) bool {
+	if album == nil {
+		return false
+	}
+
+	index := 0
+	for _, file := range album.Files {
+		if file == nil {
+			continue
+		}
+
+		if index >= len(trackPaths) || file.Path != trackPaths[index] {
+			return false
+		}
+
+		index++
+	}
+
+	return index == len(trackPaths)
+}
+
 // Catalog is a read-only, pre-sorted snapshot of a Library's browsable structure. It is built once by the root handlers
 // and is not supposed to mutate after that.
 type Catalog struct {

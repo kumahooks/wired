@@ -97,8 +97,8 @@ func Directory() (string, error) {
 	return filepath.Dir(configFilePath), nil
 }
 
-// Load reads the config file from disk, validates it, prunes invalid library paths, and persists the pruned form back.
-// The returned bool is true when no config file existed and one was just created from defaults.
+// Load reads the config file from disk, validates it, writes the normalized values back, and prunes invalid library paths
+// from the returned config. The returned bool is true when no config file existed and one was just created from defaults.
 func Load() (*Config, bool, []string, error) {
 	var isConfigDefaults bool = false
 

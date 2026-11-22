@@ -2,6 +2,7 @@
 package library
 
 import (
+	"slices"
 	"strconv"
 
 	"charm.land/bubbles/v2/key"
@@ -20,6 +21,7 @@ import (
 func New(defaultKeyMap keymap.KeyMap) *Model {
 	model := &Model{
 		catalog:     &audio.Catalog{},
+		albumByKey:  make(map[string]*audio.AlbumEntry),
 		mode:        artistList,
 		focusedCard: 0,
 		keyMap:      defaultKeyMap,
@@ -48,12 +50,18 @@ func (model *Model) SetCatalog(catalog *audio.Catalog) {
 	}
 
 	model.catalog = catalog
+	model.rebuildAlbumIndex()
 	model.rebuildCards()
 }
 
 // Catalog returns the catalog the view currently renders from.
 func (model *Model) Catalog() *audio.Catalog {
 	return model.catalog
+}
+
+// Album returns the catalog album with the given key, or nil.
+func (model *Model) Album(albumKey string) *audio.AlbumEntry {
+	return model.findAlbum(albumKey)
 }
 
 // EnqueueSelected returns the enqueue target under the focused card's cursor.
@@ -96,15 +104,47 @@ func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 	model.keyMap = resolvedKeyMap
 }
 
-// ApplyCoverSupport forwards the terminal's placeholder support and cell pixel size into the album card, returning the
-// cover transmit command when a transmission is due.
-func (model *Model) ApplyCoverSupport(supported bool, cellPixelWidth int, cellPixelHeight int) tea.Cmd {
-	return model.albumCard.ApplyCoverImageSupport(supported, cellPixelWidth, cellPixelHeight)
+// SetCoverSupport forwards the terminal's placeholder support into the album card and reports whether it changed.
+func (model *Model) SetCoverSupport(supported bool) bool {
+	return model.albumCard.SetCoverSupport(supported)
 }
 
-// InvalidateCoverTransmit drops the album card's transmitted cover record, so the next ApplyCoverSupport retransmits it.
-func (model *Model) InvalidateCoverTransmit() {
-	model.albumCard.InvalidateCoverTransmit()
+// CoverCellSize returns the cover image's fixed width and height in terminal cells.
+func (model *Model) CoverCellSize() (columns int, rows int) {
+	return albumcard.CoverCellSize()
+}
+
+// SetCoverImage records the kitty image id an album renders.
+func (model *Model) SetCoverImage(albumKey string, imageID int) {
+	model.albumCard.SetCoverImage(albumKey, imageID)
+}
+
+// ClearCoverImage drops one album's rendered bitmap record.
+func (model *Model) ClearCoverImage(albumKey string) {
+	model.albumCard.ClearCoverImage(albumKey)
+}
+
+// ResetCoverImages drops every rendered bitmap record.
+func (model *Model) ResetCoverImages() {
+	model.albumCard.ResetCoverImages()
+}
+
+// VisibleAlbums returns the albums whose sections currently intersect the album card's viewport.
+func (model *Model) VisibleAlbums() []*audio.AlbumEntry {
+	albumKeys := model.albumCard.VisibleAlbumKeys()
+	albums := make([]*audio.AlbumEntry, 0, len(albumKeys))
+	for _, albumKey := range albumKeys {
+		if albumEntry := model.findAlbum(albumKey); albumEntry != nil {
+			albums = append(albums, albumEntry)
+		}
+	}
+
+	return albums
+}
+
+// IsAlbumVisible reports whether an album currently intersects the album card's viewport.
+func (model *Model) IsAlbumVisible(albumKey string) bool {
+	return model.albumCard.IsAlbumVisible(albumKey)
 }
 
 // SetViewport pushes the album card's render size the scroll resolves against.
@@ -125,20 +165,32 @@ func (model *Model) HandleMessage(message tea.Msg) action.Action {
 		return action.NoAction{}
 	}
 
+	previousVisibleAlbums := model.albumCard.VisibleAlbumKeys()
+
+	handled := false
 	switch {
 	case key.Matches(keyPress, model.keyMap.MoveUp):
 		model.moveCursorVertically(-1)
+		handled = true
 	case key.Matches(keyPress, model.keyMap.MoveDown):
 		model.moveCursorVertically(1)
+		handled = true
 	case key.Matches(keyPress, model.keyMap.MoveRight):
 		model.moveCursorHorizontally(1)
+		handled = true
 	case key.Matches(keyPress, model.keyMap.MoveLeft):
 		model.moveCursorHorizontally(-1)
+		handled = true
 	case key.Matches(keyPress, model.keyMap.ChangeMode):
 		model.changeCardMode()
+		handled = true
 	}
 
-	return action.NoAction{}
+	if !handled || slices.Equal(previousVisibleAlbums, model.albumCard.VisibleAlbumKeys()) {
+		return action.NoAction{}
+	}
+
+	return action.LibrarySelectionChangedAction{}
 }
 
 // rebuildCards rebuilds the main card's logical rows from the catalog, resolves its cursor, and re-derives the album
@@ -250,7 +302,10 @@ func (model *Model) buildSections() []albumcard.Section {
 			return nil
 		}
 
-		return []albumcard.Section{{AlbumKey: albumEntry.Key, Tracks: sectionsTracks(albumEntry.Files)}}
+		return []albumcard.Section{{
+			AlbumKey: albumEntry.Key,
+			Tracks:   sectionsTracks(albumEntry.Files),
+		}}
 	}
 
 	// in artist mode every album is rendered in its own section.
@@ -330,17 +385,17 @@ func (model *Model) changeCardMode() {
 	model.rebuildCards()
 }
 
-// findAlbum returns the catalog's album entry with the given key, or nil.
-// TODO: this is O(n), in case this doesn't scale well, it's better to design this either against a map or use the fact
-// the albums are sorted by name and do a binary search.
-func (model *Model) findAlbum(albumKey string) *audio.AlbumEntry {
+// rebuildAlbumIndex rebuilds the album lookup from the current catalog.
+func (model *Model) rebuildAlbumIndex() {
+	model.albumByKey = make(map[string]*audio.AlbumEntry, len(model.catalog.Albums))
 	for _, albumEntry := range model.catalog.Albums {
-		if albumEntry.Key == albumKey {
-			return albumEntry
-		}
+		model.albumByKey[albumEntry.Key] = albumEntry
 	}
+}
 
-	return nil
+// findAlbum returns the catalog's album entry with the given key, or nil.
+func (model *Model) findAlbum(albumKey string) *audio.AlbumEntry {
+	return model.albumByKey[albumKey]
 }
 
 // findArtist returns the catalog's artist entry with the given key, or nil.

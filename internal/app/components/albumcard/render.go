@@ -74,15 +74,15 @@ func (model *Model) displayLines(innerWidth int) []displayLine {
 		textWidth = innerWidth - coverColumns - coverGutterWidth
 	}
 
-	var coverLines []string
-	if coverReserved && !model.coverFogged {
-		coverLines = coverImageLineBlock()
-	}
-
-	logicalRow := 0
 	var lines []displayLine
+	logicalRow := 0
 
 	for _, section := range model.sections {
+		var coverLines []string
+		if coverReserved && !model.coverFogged {
+			coverLines = model.coverLines(section)
+		}
+
 		if section.Header != "" {
 			lines = append(lines, model.renderHeaderLine(section.Header, innerWidth, logicalRow))
 			logicalRow++
@@ -196,9 +196,9 @@ func trackCellsLine(indexText string, title string, lengthText string, width int
 		truncateAndPad(lengthText, lengthColumnWidth)
 }
 
-// coverImageLineBlock returns the cover's placeholder cells, one string per cover row.
-func coverImageLineBlock() []string {
-	return strings.Split(coverImagePlaceholderCells(), "\n")
+// coverImageLineBlock returns an album's cover placeholder cells, one string per cover row.
+func coverImageLineBlock(imageID int) []string {
+	return strings.Split(coverImagePlaceholderCells(imageID), "\n")
 }
 
 // truncateAndPad truncates a text to a cell width and pads the remainder with spaces.

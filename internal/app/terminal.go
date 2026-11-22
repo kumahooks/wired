@@ -7,11 +7,6 @@ import (
 	"wired/internal/core/terminal"
 )
 
-// terminalFeaturesQueryCommand returns a tea.Cmd that asks the terminal for its rendering features.
-func terminalFeaturesQueryCommand() tea.Cmd {
-	return tea.Raw(terminal.QuerySequence())
-}
-
 // foldTerminalFeatures folds a tea message into the tracked terminal features and reports whether the message can change
 // the cover support.
 func foldTerminalFeatures(terminalFeatures *terminal.Features, message tea.Msg) bool {

@@ -21,6 +21,7 @@ import (
 	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
+	"wired/internal/core/cover"
 	"wired/internal/core/keymap"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/terminal"
@@ -89,7 +90,10 @@ type UIModel struct {
 	// terminalFeatures tracks what the running terminal can render.
 	terminalFeatures terminal.Features
 
-	// expireNotificationCmds holds expire commands queued by PushNotification. Update drains it into the batch before returning.
+	// coverManager coordinates album cover extraction, caching, and terminal transmission.
+	coverManager *cover.Manager
+
+	// expireNotificationCmds holds expire commands queued by PushNotification.
 	expireNotificationCmds []tea.Cmd
 
 	// Components models.
@@ -126,12 +130,12 @@ func New(
 		theme:               theme.Default(),
 		config:              config,
 		orchestratorContext: orchestratorCtx,
-
-		library:        audioLibrary,
-		player:         player,
-		scrobbleClient: scrobbleClient,
-		vaultStore:     vaultStore,
-		appStateStore:  appStateStore,
+		library:             audioLibrary,
+		player:              player,
+		scrobbleClient:      scrobbleClient,
+		vaultStore:          vaultStore,
+		appStateStore:       appStateStore,
+		coverManager:        cover.NewManager(),
 
 		initializationModel: initializing.New(defaultKeyMap),
 		libraryModel:        library.New(defaultKeyMap),

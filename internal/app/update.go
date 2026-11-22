@@ -78,6 +78,17 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case playbackProgressTickMessage:
 		commands = append(commands, model.handlePlaybackProgressTickMessage(message))
 
+	// Library covers:
+	// an album's cover extraction settled.
+	case coverLoadedMessage:
+		commands = append(commands, model.handleCoverLoadedMessage(message))
+	// an album's bitmap was encoded and is ready to write.
+	case coverTransmittedMessage:
+		commands = append(commands, model.handleCoverTransmittedMessage(message))
+	// the bitmap reached the terminal, so the album's cells may render.
+	case coverAppliedMessage:
+		commands = append(commands, model.handleCoverAppliedMessage(message))
+
 	// Last.fm messages.
 	case lastfmGetTokenStartMessage:
 		commands = append(commands, model.handleLastfmAuthGetTokenStartMessage(message))
@@ -128,37 +139,16 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	// Application state persistence drains the save ticks queued by state changes, if any.
 	commands = append(commands, model.drainAppStateSaveCmds()...)
 
-	// A terminal feature message can change the cover support, so the cover is reconciled only then.
+	// A terminal feature message can change the cover support or cell size.
 	if featuresChanged {
 		if _, isResize := message.(tea.WindowSizeMsg); isResize {
-			model.libraryModel.InvalidateCoverTransmit()
+			model.invalidateCoverTransmissions()
 		}
 
-		commands = append(commands, model.reconcileCoverSupport())
+		commands = append(commands, model.reconcileCovers())
 	}
 
 	return model, tea.Batch(commands...)
-}
-
-// reconcileCoverSupport pushes the terminal's graphics support and cell size into the library view. The cover only renders
-// in the library, so a hidden or empty library transmits nothing.
-func (model *UIModel) reconcileCoverSupport() tea.Cmd {
-	if model.state != uiLibrary {
-		return nil
-	}
-
-	catalog := model.libraryModel.Catalog()
-	if catalog == nil || (len(catalog.Artists) == 0 && len(catalog.Albums) == 0) {
-		return nil
-	}
-
-	cellPixelWidth, cellPixelHeight := model.terminalFeatures.CellPixelSize()
-
-	return model.libraryModel.ApplyCoverSupport(
-		model.terminalFeatures.SupportsKittyGraphics(),
-		cellPixelWidth,
-		cellPixelHeight,
-	)
 }
 
 // cancelCurrentLibraryDiscovery aborts the current library discovery, if any, so its goroutine exits and stops feeding the waiter.
@@ -341,7 +331,9 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	// UI movement actions.
 	case action.OpenLibraryAction:
 		model.setState(uiLibrary)
-		return model.reconcileCoverSupport()
+		return model.reconcileCovers()
+	case action.LibrarySelectionChangedAction:
+		return model.reconcileCovers()
 	case action.OpenPlaylistAction:
 		model.setState(uiPlaylist)
 		return nil
