@@ -147,6 +147,26 @@ func deleteCoverImagesCommand(imageIDs []int) tea.Cmd {
 	return tea.Raw(terminal.DeleteGraphics(imageIDs))
 }
 
+// fileMetatagsLoadCommand reads a track's metatags off the tea goroutine.
+func fileMetatagsLoadCommand(
+	orchestratorContext context.Context,
+	generation uint64,
+	state uiState,
+	trackPath string,
+) tea.Cmd {
+	return func() tea.Msg {
+		metatags, err := audio.LoadFileMetatags(orchestratorContext, trackPath)
+
+		return fileMetatagsLoadedMessage{
+			state:      state,
+			trackPath:  trackPath,
+			metatags:   metatags,
+			err:        err,
+			generation: generation,
+		}
+	}
+}
+
 // discoverFilesStartCommand launches the discovery goroutine and returns a StartMessage carrying the discovery's
 // DiscoveryProgress reporter and cancel func.
 func discoverFilesStartCommand(

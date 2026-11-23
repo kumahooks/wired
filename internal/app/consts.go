@@ -19,6 +19,7 @@ const (
 	overlayNone uiOverlay = iota
 	overlayLibraryStats
 	overlayLastfm
+	overlayFileMetatags
 	overlayOnboarding
 )
 

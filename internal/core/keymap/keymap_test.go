@@ -96,6 +96,13 @@ func TestNewHappyPath(t *testing.T) {
 			wantKey:  bindings.Actions.ReloadConfig[0],
 			wantKeys: bindings.Actions.ReloadConfig,
 		},
+		{
+			name:     "actions file metatags",
+			binding:  func() string { return keyMap.Actions.FileMetatags.Help().Key },
+			keys:     func() []string { return keyMap.Actions.FileMetatags.Keys() },
+			wantKey:  bindings.Actions.FileMetatags[0],
+			wantKeys: bindings.Actions.FileMetatags,
+		},
 	}
 
 	for _, test := range tests {
@@ -227,6 +234,14 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 				return bindings
 			},
 			wantError: "[keymap:New] reload_config must have at least one binding",
+		},
+		{
+			name: "empty actions.file_metatags fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.Actions.FileMetatags = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] file_metatags must have at least one binding",
 		},
 	}
 

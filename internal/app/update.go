@@ -89,6 +89,11 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case coverAppliedMessage:
 		commands = append(commands, model.handleCoverAppliedMessage(message))
 
+	// File metatags:
+	// the tags of the track the card was opened for have been read.
+	case fileMetatagsLoadedMessage:
+		commands = append(commands, model.handleFileMetatagsLoadedMessage(message))
+
 	// Last.fm messages.
 	case lastfmGetTokenStartMessage:
 		commands = append(commands, model.handleLastfmAuthGetTokenStartMessage(message))
@@ -214,6 +219,8 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 			return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
 		case overlayLastfm:
 			return model.handleComponentAction(model.lastfmModel.HandleMessage(message))
+		case overlayFileMetatags:
+			return model.handleComponentAction(model.metatagsModel.HandleMessage(message))
 		case overlayOnboarding:
 			return model.handleComponentAction(model.onboardingModel.HandleMessage(message))
 		}
@@ -344,6 +351,16 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	case action.OpenLastfmAction:
 		model.setOpenOverlay(overlayLastfm)
 		model.lastfmModel.Open()
+		return nil
+	case action.OpenFileMetatagsAction:
+		return model.handleOpenFileMetatagsAction()
+
+	// File metatags actions.
+	case action.FileMetatagsEditAction:
+		model.PushNotification("TODO")
+		return nil
+	case action.FileMetatagsMusicBrainzAction:
+		model.PushNotification("TODO")
 		return nil
 
 	// Playlist enqueue and pop actions.

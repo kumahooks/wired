@@ -432,7 +432,8 @@ func (model *UIModel) handleCoverTransmittedMessage(message coverTransmittedMess
 
 	albumEntry := model.libraryModel.Album(message.albumKey)
 	isSameAlbum := albumEntry != nil && albumEntry.TrackPathsEqual(message.trackPaths)
-	if !isSameGeneration || !isCellPixelValid || model.state != uiLibrary || !isSameAlbum || !model.libraryModel.IsAlbumVisible(message.albumKey) {
+	if !isSameGeneration || !isCellPixelValid || model.state != uiLibrary || !isSameAlbum ||
+		!model.libraryModel.IsAlbumVisible(message.albumKey) {
 		model.coverManager.RetireTransmission(message.albumKey, message.generation)
 		return model.reconcileCovers()
 	}
@@ -464,6 +465,45 @@ func (model *UIModel) handleCoverAppliedMessage(message coverAppliedMessage) tea
 	model.libraryModel.SetCoverImage(message.albumKey, message.imageID)
 
 	return model.reconcileCovers()
+}
+
+// handleFileMetatagsLoadedMessage opens the file metatags card once a track's tags have been read.
+func (model *UIModel) handleFileMetatagsLoadedMessage(message fileMetatagsLoadedMessage) tea.Cmd {
+	isSameGeneration := message.generation == model.fileMetatagsGeneration
+	if !isSameGeneration || model.openOverlay != overlayNone || model.state != message.state {
+		return nil
+	}
+
+	trackPath, hasTrack := model.selectedTrackPath()
+	if !hasTrack || trackPath != message.trackPath {
+		return nil
+	}
+
+	if message.err != nil {
+		if errors.Is(message.err, context.Canceled) {
+			return nil
+		}
+
+		model.PushNotification(fmt.Sprintf("could not read the file metatags x_x: %v", message.err))
+		return nil
+	}
+
+	model.metatagsModel.Open(message.metatags)
+	model.setOpenOverlay(overlayFileMetatags)
+
+	return nil
+}
+
+// handleOpenFileMetatagsAction reads the track under the active view's cursor and opens its metatags card.
+func (model *UIModel) handleOpenFileMetatagsAction() tea.Cmd {
+	trackPath, hasTrack := model.selectedTrackPath()
+	if !hasTrack {
+		model.PushNotification("there is no track under the cursor w_w")
+		return nil
+	}
+
+	model.fileMetatagsGeneration++
+	return fileMetatagsLoadCommand(model.orchestratorContext, model.fileMetatagsGeneration, model.state, trackPath)
 }
 
 // handlePlaylistEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.

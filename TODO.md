@@ -15,30 +15,33 @@ Completely unorganized and without a deep thought behind.
 - [X] View: Library.
 	- [X] View: Currently selected album.
 	- [X] View: Currently selected artist.
-- [ ] View: Playlist.
-	- [ ] Introduce complex tag visualization in wiretag (to view cover art etc).
+	- [X] Introduce complex tag visualization in wiretag (to view cover art etc).
+- [X] View: Playlist.
 	- [X] Playing system with playlist, queue, stats, etc.
+- [X] Last.fm scrobbling.
+	- [X] Auth
+	- [X] Now Playing
+	- [X] Scrobble
+- [X] Notifications should push older notifications as new ones are pushed.
+- [X] Add trailing lines to the currently played track in the footer. Fix the rendering of the footer to never be pushed right in case width is not enough.
+- [X] Playlist: "length" and "format" header columns should be smaller AND change dynamically depending on window size.
+
+- [ ] Introduce more vim motions to browse through library and playlist views.
 - [ ] Revisit the idea of using SQLite instead of JSON for the cache.
 - [ ] Playback: formats without a pure-Go decoder (m4a, aac, opus, wma, alac, ape, etc.) are rejected with a notification. Long term, bind libmpv for full codec coverage and an established playback engine.
 - [ ] Playback: gapless queue transitions (preloaded next track streamed in the same audio buffer).
 - [ ] View: Visualizer.
 	- [ ] Spectrum/waveform visualizer.
-- [X] Last.fm scrobbling.
-	- [X] Auth
-	- [X] Now Playing
-	- [X] Scrobble
 - [ ] Radio integration.
-- [ ] Metatag editing
-	- [ ] Introduce edition in CGO bindings for wiretag.
-	- [ ] In librarystats view.
+- [ ] View: Files Metatag
+	- [X] Initial screen to view the selected track metatag.
+	- [X] Introduce edition in CGO bindings for wiretag.
+	- [ ] Manual edit of the track metatag.
 	- [ ] Validation on playing a song using musicbrainz. Gives the user an option to overwrite the metatag.
 - [ ] Librarystats dump to a file.
 - [ ] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).
 	- [ ] Maybe it's better to have a dedicated logger service as a core to be used in many different places?
 - [ ] Once views are done and a PoC of the application is finished, it's important to revisit the UI/UX.
-- [X] Notifications should push older notifications as new ones are pushed.
-- [X] Add trailing lines to the currently played track in the footer. Fix the rendering of the footer to never be pushed right in case width is not enough.
-- [X] Playlist: "length" and "format" header columns should be smaller AND change dynamically depending on window size.
 
 ? - Maybe this is a bad idea. Needs more thought.
 

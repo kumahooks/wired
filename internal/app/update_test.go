@@ -128,6 +128,25 @@ func assertCmdDoesNotChainLibraryCache(t *testing.T, command tea.Cmd) {
 	}
 }
 
+// seedFileMetatagsSelection seeds one track and leaves it under the library's album card cursor.
+func seedFileMetatagsSelection(t *testing.T, model *UIModel) string {
+	t.Helper()
+
+	trackPath := "/music/album/01.flac"
+	seedLibraryTrack(model, trackPath)
+	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+	model.setState(uiLibrary)
+
+	model.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
+	model.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
+
+	selectedPath, hasTrack := model.selectedTrackPath()
+	require.True(t, hasTrack, "the seeded track must be selected")
+	require.Equal(t, trackPath, selectedPath)
+
+	return trackPath
+}
+
 func TestConfigLoadedInitOriginError(t *testing.T) {
 	t.Parallel()
 
@@ -1630,6 +1649,96 @@ func TestHandleKeyPressMsgWhichKeyOpensOverlays(t *testing.T) {
 	}
 }
 
+func TestHandleFileMetatagsLoadedMessageDropsStaleResults(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		prepare func(model *UIModel, trackPath string) fileMetatagsLoadedMessage
+	}{
+		{
+			name: "superseded generation",
+			prepare: func(model *UIModel, trackPath string) fileMetatagsLoadedMessage {
+				model.fileMetatagsGeneration = 2
+
+				return fileMetatagsLoadedMessage{
+					generation: 1,
+					state:      uiLibrary,
+					trackPath:  trackPath,
+					err:        errors.New("read failed"),
+				}
+			},
+		},
+		{
+			name: "state changed",
+			prepare: func(model *UIModel, trackPath string) fileMetatagsLoadedMessage {
+				model.playlistModel.Push(*model.library.File[trackPath])
+				model.setState(uiPlaylist)
+				model.fileMetatagsGeneration = 1
+
+				return fileMetatagsLoadedMessage{
+					generation: 1,
+					state:      uiLibrary,
+					trackPath:  trackPath,
+					err:        errors.New("read failed"),
+				}
+			},
+		},
+		{
+			name: "another overlay is open",
+			prepare: func(model *UIModel, trackPath string) fileMetatagsLoadedMessage {
+				model.fileMetatagsGeneration = 1
+				model.setOpenOverlay(overlayLibraryStats)
+
+				return fileMetatagsLoadedMessage{
+					generation: 1,
+					state:      uiLibrary,
+					trackPath:  trackPath,
+					err:        errors.New("read failed"),
+				}
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			trackPath := seedFileMetatagsSelection(t, model)
+			message := test.prepare(model, trackPath)
+
+			model.handleFileMetatagsLoadedMessage(message)
+
+			assert.NotEqual(t, overlayFileMetatags, model.openOverlay, "a stale read must not open the card")
+			renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+			assert.NotContains(
+				t,
+				renderedNotifications,
+				"could not read the file metatags",
+				"a stale read must not notify",
+			)
+		})
+	}
+}
+
+func TestHandleFileMetatagsLoadedMessageOpensCurrentResult(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := seedFileMetatagsSelection(t, model)
+	model.fileMetatagsGeneration = 1
+
+	model.handleFileMetatagsLoadedMessage(fileMetatagsLoadedMessage{
+		generation: 1,
+		state:      uiLibrary,
+		trackPath:  trackPath,
+		metatags:   audio.FileMetatags{"TITLE": {"Xtal"}},
+	})
+
+	assert.Equal(t, overlayFileMetatags, model.openOverlay, "the current read must open the card")
+}
+
 func TestSetOpenOverlayFogsCover(t *testing.T) {
 	t.Parallel()
 
@@ -1649,7 +1758,11 @@ func TestSetOpenOverlayFogsCover(t *testing.T) {
 
 	// closing the overlay restores the cover cells.
 	model.setOpenOverlay(overlayNone)
-	assert.Contains(t, testutil.StripANSI(model.libraryModel.Render(model.windowWidth, model.contentHeight())), string(kitty.Placeholder))
+	assert.Contains(
+		t,
+		testutil.StripANSI(model.libraryModel.Render(model.windowWidth, model.contentHeight())),
+		string(kitty.Placeholder),
+	)
 }
 
 func TestHandleKeyPressMsgOverlayResizeDoesNotPanic(t *testing.T) {

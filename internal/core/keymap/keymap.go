@@ -20,6 +20,7 @@ type ActionsKeyMap struct {
 	PlayMode        key.Binding
 	ClearPlaylist   key.Binding
 	ToggleMute      key.Binding
+	FileMetatags    key.Binding
 }
 
 type KeyMap struct {
@@ -86,6 +87,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	playModeKeys := canonicalTeaKeyNames(bindings.Actions.PlayMode)
 	clearPlaylistKeys := canonicalTeaKeyNames(bindings.Actions.ClearPlaylist)
 	toggleMuteKeys := canonicalTeaKeyNames(bindings.Actions.ToggleMute)
+	fileMetatagsKeys := canonicalTeaKeyNames(bindings.Actions.FileMetatags)
 
 	if len(bindings.MoveLeft) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] move_left must have at least one binding")
@@ -177,6 +179,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	if len(bindings.Actions.ToggleMute) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] toggle_mute must have at least one binding")
 	}
+	if len(bindings.Actions.FileMetatags) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] file_metatags must have at least one binding")
+	}
 
 	generalKeys := [][]string{
 		moveLeftKeys,
@@ -214,6 +219,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		playModeKeys,
 		clearPlaylistKeys,
 		toggleMuteKeys,
+		fileMetatagsKeys,
 	}
 
 	if err := rejectDuplicateKeys(generalKeys); err != nil {
@@ -258,6 +264,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 			PlayMode:        newBinding(playModeKeys, "change play mode"),
 			ClearPlaylist:   newBinding(clearPlaylistKeys, "clear playlist queue"),
 			ToggleMute:      newBinding(toggleMuteKeys, "mute/unmute playback"),
+			FileMetatags:    newBinding(fileMetatagsKeys, "open file metatags"),
 		},
 	}, nil
 }

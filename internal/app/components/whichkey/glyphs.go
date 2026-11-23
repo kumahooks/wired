@@ -13,6 +13,8 @@ func actionGlyph(element action.Action, useNerdFont bool) (string, bool) {
 		return pickGlyph(useNerdFont, "󱖫", "S"), true
 	case action.OpenLastfmAction:
 		return pickGlyph(useNerdFont, "󰒿", "L"), true
+	case action.OpenFileMetatagsAction:
+		return pickGlyph(useNerdFont, "", "V"), true
 	case action.EnqueueAction:
 		if element.ClearBefore {
 			return pickGlyph(useNerdFont, "󰝛", "++"), true

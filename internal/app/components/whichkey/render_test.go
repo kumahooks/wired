@@ -248,6 +248,8 @@ func TestActionGlyph(t *testing.T) {
 		{"library stats portable glyph", action.OpenLibraryStatsAction{}, false, "S", true},
 		{"lastfm nerd glyph", action.OpenLastfmAction{}, true, "󰒿", true},
 		{"lastfm portable glyph", action.OpenLastfmAction{}, false, "L", true},
+		{"file metatags nerd glyph", action.OpenFileMetatagsAction{}, true, "", true},
+		{"file metatags portable glyph", action.OpenFileMetatagsAction{}, false, "V", true},
 		{"enqueue nerd glyph", action.EnqueueAction{ClearBefore: false}, true, "󰷞", true},
 		{"enqueue portable glyph", action.EnqueueAction{ClearBefore: false}, false, "+", true},
 		{"enqueue and clear nerd glyph", action.EnqueueAction{ClearBefore: true}, true, "󰝛", true},

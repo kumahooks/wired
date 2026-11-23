@@ -13,6 +13,7 @@ import (
 	"wired/internal/app/components/lastfm"
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/librarystats"
+	"wired/internal/app/components/metatags"
 	"wired/internal/app/components/notification"
 	"wired/internal/app/components/onboarding"
 	"wired/internal/app/components/playlist"
@@ -87,6 +88,9 @@ type UIModel struct {
 	// playbackProgressGeneration tags the in-flight progress-bar tick chain, incremented each time a track starts playing.
 	playbackProgressGeneration uint64
 
+	// fileMetatagsGeneration tags the in-flight metatag read.
+	fileMetatagsGeneration uint64
+
 	// terminalFeatures tracks what the running terminal can render.
 	terminalFeatures terminal.Features
 
@@ -102,6 +106,7 @@ type UIModel struct {
 	playlistModel       *playlist.Model
 	libraryStatsModel   *librarystats.Model
 	lastfmModel         *lastfm.Model
+	metatagsModel       *metatags.Model
 	whichkeyModel       *whichkey.Model
 	notificationModel   *notification.Model
 	dialogModel         *dialog.Model
@@ -141,6 +146,7 @@ func New(
 		libraryModel:        library.New(defaultKeyMap),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		lastfmModel:         lastfm.New(defaultKeyMap, scrobbleClient),
+		metatagsModel:       metatags.New(defaultKeyMap),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),
@@ -206,6 +212,7 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			action.Binding{Keys: model.keyMap.Actions.Lastfm, Action: action.OpenLastfmAction{}},
 			action.Binding{Keys: model.keyMap.Actions.Enqueue, Action: action.EnqueueAction{ClearBefore: false}},
 			action.Binding{Keys: model.keyMap.Actions.EnqueueAndClear, Action: action.EnqueueAction{ClearBefore: true}},
+			action.Binding{Keys: model.keyMap.Actions.FileMetatags, Action: action.OpenFileMetatagsAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
 		)
 	case uiPlaylist:
@@ -218,6 +225,7 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			action.Binding{Keys: model.keyMap.Actions.RepeatMode, Action: action.ToggleRepeatModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.PlayMode, Action: action.TogglePlayModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ClearPlaylist, Action: action.ClearPlaylistAction{}},
+			action.Binding{Keys: model.keyMap.Actions.FileMetatags, Action: action.OpenFileMetatagsAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
 		)
 	}

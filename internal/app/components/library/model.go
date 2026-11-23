@@ -92,6 +92,21 @@ func (model *Model) EnqueueSelected() (EnqueueTarget, bool) {
 	return EnqueueTarget{Kind: EnqueueTrack, Value: selection.TrackPath}, true
 }
 
+// SelectedTrackPath returns the file path under the focused album card's cursor. It returns false when the main card is
+// focused, the selection is an album header, or there is no selection.
+func (model *Model) SelectedTrackPath() (string, bool) {
+	if model.focusedCard != 1 {
+		return "", false
+	}
+
+	selection, ok := model.albumCard.Selected()
+	if !ok || selection.IsAlbum {
+		return "", false
+	}
+
+	return selection.TrackPath, true
+}
+
 // ApplyTheme rebuilds the component style from a resolved `theme.Theme`.
 func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 	model.style = newStyle(resolvedTheme)

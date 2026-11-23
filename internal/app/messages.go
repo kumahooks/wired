@@ -225,3 +225,12 @@ type playbackLoadPausedResultMessage struct {
 	filePath   string
 	err        error
 }
+
+// fileMetatagsLoadedMessage is produced by fileMetatagsLoadCommand once a track's metatags have been read.
+type fileMetatagsLoadedMessage struct {
+	state      uiState
+	trackPath  string
+	metatags   audio.FileMetatags
+	err        error
+	generation uint64
+}

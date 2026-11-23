@@ -52,6 +52,7 @@ func (model *UIModel) applyThemeToComponents() {
 	model.libraryModel.ApplyTheme(model.theme)
 	model.playlistModel.ApplyTheme(model.theme)
 	model.lastfmModel.ApplyTheme(model.theme)
+	model.metatagsModel.ApplyTheme(model.theme)
 	model.whichkeyModel.ApplyTheme(model.theme)
 	model.notificationModel.ApplyTheme(model.theme)
 	model.dialogModel.ApplyTheme(model.theme)
@@ -73,6 +74,7 @@ func (model *UIModel) applyKeyMapToComponents() {
 	model.libraryModel.ApplyKeyMap(model.keyMap)
 	model.playlistModel.ApplyKeyMap(model.keyMap)
 	model.lastfmModel.ApplyKeyMap(model.keyMap)
+	model.metatagsModel.ApplyKeyMap(model.keyMap)
 	model.dialogModel.ApplyKeyMap(model.keyMap)
 	model.onboardingModel.ApplyKeyMap(model.keyMap)
 	model.whichkeyModel.SetBindings(model.commandBindingsFor(model.state))
@@ -199,6 +201,18 @@ func (model *UIModel) resolvePlaylistEnqueueTrack(filePath string) enqueueTarget
 		subject:        audio.TrackTitle(audioFile),
 		candidateFiles: []audio.AudioFile{*audioFile},
 		resolved:       true,
+	}
+}
+
+// selectedTrackPath returns the file path under the active view's cursor, when the selection resolves to a track.
+func (model *UIModel) selectedTrackPath() (string, bool) {
+	switch model.state {
+	case uiLibrary:
+		return model.libraryModel.SelectedTrackPath()
+	case uiPlaylist:
+		return model.playlistModel.SelectedTrackPath()
+	default:
+		return "", false
 	}
 }
 

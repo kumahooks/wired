@@ -361,6 +361,42 @@ func TestSelectedEnqueueResolvesPerCardAndIndent(t *testing.T) {
 	assert.Equal(t, model.catalog.Albums[0].Files[0].Path, target.Value)
 }
 
+func TestSelectedTrackPathResolvesOnlyTrackRows(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+
+	_, ok := model.SelectedTrackPath()
+	assert.False(t, ok, "an empty catalog has no track to resolve")
+
+	model = newPopulatedTestModel(t)
+
+	_, ok = model.SelectedTrackPath()
+	assert.False(t, ok, "the main card's cursor must not resolve to a track")
+
+	model.moveCursorHorizontally(1)
+	_, ok = model.SelectedTrackPath()
+	assert.False(t, ok, "an album header row must not resolve to a track")
+
+	model.moveCursorVertically(1)
+	trackPath, ok := model.SelectedTrackPath()
+	require.True(t, ok)
+	assert.Equal(t, model.catalog.Artists[0].Albums[0].Files[0].Path, trackPath)
+
+	// the album card keeps its track selection, but the main card owns the cursor again.
+	model.moveCursorHorizontally(-1)
+	_, ok = model.SelectedTrackPath()
+	assert.False(t, ok, "the album card's track must not resolve while the main card is focused")
+	model.moveCursorHorizontally(1)
+
+	// album mode's album card rows are plain file rows.
+	model.changeCardMode()
+	model.moveCursorHorizontally(1)
+	trackPath, ok = model.SelectedTrackPath()
+	require.True(t, ok)
+	assert.Equal(t, model.catalog.Albums[0].Files[0].Path, trackPath)
+}
+
 func TestSelectedEnqueueEmptyCatalogDeselects(t *testing.T) {
 	t.Parallel()
 

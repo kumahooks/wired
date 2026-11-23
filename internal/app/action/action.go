@@ -55,6 +55,15 @@ type OpenLibraryStatsAction struct{}
 // OpenLastfmAction opens the last.fm overlay.
 type OpenLastfmAction struct{}
 
+// OpenFileMetatagsAction requests the metatags card for the track under the active view's cursor.
+type OpenFileMetatagsAction struct{}
+
+// FileMetatagsEditAction requests editing the metatags of the track the card is showing.
+type FileMetatagsEditAction struct{}
+
+// FileMetatagsMusicBrainzAction requests a MusicBrainz lookup for the track the card is showing.
+type FileMetatagsMusicBrainzAction struct{}
+
 // EnqueueAction requests the library's selection under the cursor to be appended to the playlist queue.
 type EnqueueAction struct {
 	ClearBefore bool

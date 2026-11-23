@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 
+	"wired/internal/core/audio"
 	"wired/internal/core/testutil"
 )
 
@@ -168,6 +169,26 @@ func TestViewContentLastfmOverlayComposition(t *testing.T) {
 	model.openOverlay = overlayLastfm
 
 	testutil.AssertSnapshot(t, "view_composition_lastfm_overlay", model.viewContent())
+}
+
+func TestViewContentFileMetatagsOverlayComposition(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	updatedModel, _ := model.Update(tea.WindowSizeMsg{Width: 79, Height: 40})
+	model = updatedModel.(*UIModel)
+	model.footerModel.SetAppName(model.config.Title)
+	model.setState(uiLibrary)
+	model.metatagsModel.Open(
+		audio.FileMetatags{
+			"ALBUM":  {"Selected Ambient Works 85-92"},
+			"ARTIST": {"Aphex Twin"},
+			"TITLE":  {"Xtal"},
+		},
+	)
+	model.openOverlay = overlayFileMetatags
+
+	testutil.AssertSnapshot(t, "view_composition_file_metatags_overlay", model.viewContent())
 }
 
 func TestViewContentOnboardingOverlayComposition(t *testing.T) {
