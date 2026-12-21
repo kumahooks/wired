@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi/kitty"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -242,15 +243,37 @@ func TestResizeRetransmitsTheCachedCoverWithoutLoading(t *testing.T) {
 	seedLibraryCoverContent(t, model)
 	applyTestCover(t, model)
 
-	// the 100x40 window against a 1000x800 pixel area still yields 10x20 cells.
-	model.terminalFeatures.SetPixelSize(1000, 800)
+	// a resize asks for fresh terminal dimensions before fitting again.
 	_, resizeCommand := model.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
-	messages := executeBatchTree(t, resizeCommand)
+	executeBatchTree(t, resizeCommand)
+	_, sizeCommand := model.Update(uv.PixelSizeEvent{Width: 1000, Height: 800})
+	messages := executeBatchTree(t, sizeCommand)
 
 	_, isLoaded := findMessage[coverLoadedMessage](messages)
 	assert.False(t, isLoaded, "a resize reuses the cached cover")
 	_, isTransmitted := findMessage[coverTransmittedMessage](messages)
 	assert.True(t, isTransmitted, "a resize retransmits the cached cover")
+}
+
+func TestResizeDoesNotFitCoversToStalePixelSize(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	seedCoverTerminal(model)
+	seedLibraryCoverContent(t, model)
+	applyTestCover(t, model)
+
+	_, resizeCommand := model.Update(tea.WindowSizeMsg{Width: 180, Height: 40})
+	resizeMessages := executeBatchTree(t, resizeCommand)
+
+	_, isTransmitted := findMessage[coverTransmittedMessage](resizeMessages)
+	assert.False(t, isTransmitted, "a resize must not fit the cover to stale pixel dimensions")
+
+	_, sizeCommand := model.Update(uv.PixelSizeEvent{Width: 1800, Height: 800})
+	transmitted, isTransmitted := findMessage[coverTransmittedMessage](executeBatchTree(t, sizeCommand))
+	require.True(t, isTransmitted, "the fresh pixel size retransmits the cached cover")
+	assert.Equal(t, 10, transmitted.cellPixelWidth)
+	assert.Equal(t, 20, transmitted.cellPixelHeight)
 }
 
 func TestCoverLoadResultForChangedPathsIsDropped(t *testing.T) {

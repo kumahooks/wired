@@ -28,6 +28,7 @@ import (
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
 	"wired/internal/core/scrobble"
+	"wired/internal/core/terminal"
 	"wired/internal/core/testutil"
 	"wired/internal/core/theme"
 	"wired/internal/core/vault"
@@ -867,7 +868,9 @@ func TestHandleWindowResize(t *testing.T) {
 
 	assert.Equal(t, 100, model.windowWidth)
 	assert.Equal(t, 40, model.windowHeight)
-	assert.Nil(t, command, "returned cmd should be nil for window resize")
+	raw, isRaw := findMessage[tea.RawMsg](executeBatchTree(t, command))
+	require.True(t, isRaw, "a window resize must ask the terminal for fresh dimensions")
+	assert.Equal(t, terminal.SizeQuerySequence(), raw.Msg)
 }
 
 func TestHandleKeyPressMsgQuit(t *testing.T) {

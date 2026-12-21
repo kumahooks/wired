@@ -162,6 +162,7 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	if featuresChanged {
 		if _, isResize := message.(tea.WindowSizeMsg); isResize {
 			model.invalidateCoverTransmissions()
+			commands = append(commands, terminalSizeQueryCommand())
 		}
 
 		commands = append(commands, model.reconcileCovers())

@@ -25,6 +25,11 @@ func terminalFeaturesQueryCommand() tea.Cmd {
 	return tea.Raw(terminal.QuerySequence())
 }
 
+// terminalSizeQueryCommand returns a tea.Cmd that asks the terminal for its text-area pixel size and cell size.
+func terminalSizeQueryCommand() tea.Cmd {
+	return tea.Raw(terminal.SizeQuerySequence())
+}
+
 // configLoadCommand returns a tea.Cmd that loads config from disk into a fresh *Config. The origin tag travels with the
 // result so the handler can pick the right feedback surface (initialization logs vs push notifications).
 func configLoadCommand(origin configLoadOrigin) tea.Cmd {

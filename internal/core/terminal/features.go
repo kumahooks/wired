@@ -51,6 +51,12 @@ func (features *Features) SetCellDimensions(columns int, rows int) {
 		return
 	}
 
+	// terminal size changed so this value is stale. reset until the resize message fixes the size.
+	if features.columns > 0 && features.rows > 0 && (features.columns != columns || features.rows != rows) {
+		features.pixelWidth = 0
+		features.pixelHeight = 0
+	}
+
 	features.columns = columns
 	features.rows = rows
 }
