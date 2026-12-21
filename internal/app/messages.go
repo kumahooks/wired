@@ -234,3 +234,11 @@ type fileMetatagsLoadedMessage struct {
 	err        error
 	generation uint64
 }
+
+// fileMetatagsSavedMessage is produced by fileMetatagsSaveCommand once a track's edited metatags have been written and re-read.
+type fileMetatagsSavedMessage struct {
+	trackPath string
+	metatags  audio.FileMetatags
+	audioFile *audio.AudioFile
+	err       error
+}

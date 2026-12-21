@@ -1,6 +1,7 @@
 package metatags
 
 import (
+	"charm.land/bubbles/v2/textinput"
 	"charm.land/lipgloss/v2"
 
 	"wired/internal/core/theme"
@@ -16,13 +17,28 @@ type Style struct {
 	card      lipgloss.Style // the base bordered box every tag card wraps its content with.
 	cardTitle lipgloss.Style // renders the title written into the card's first line.
 
-	rowLabel lipgloss.Style // renders a tag row's label.
-	rowValue lipgloss.Style // renders a tag row's value.
-	empty    lipgloss.Style // renders the placeholder dashes for empty values.
-	muted    lipgloss.Style // renders the small-window fallback message.
+	rowLabel        lipgloss.Style // renders a tag row's label.
+	rowLabelFocused lipgloss.Style // renders the label of the field the focus ring is at.
+	rowValue        lipgloss.Style // renders a tag row's value.
+	empty           lipgloss.Style // renders the placeholder dashes for empty values.
+	muted           lipgloss.Style // renders the small-window fallback message.
+
+	textInput textinput.Styles // the styles of the edit inputs.
 
 	buttonFocused lipgloss.Style // renders the button the cursor is at.
 	buttonBlurred lipgloss.Style // renders the button the cursor is NOT at.
+}
+
+// newTextInputStyle builds the edit input styles from the theme.
+func newTextInputStyle(resolvedTheme theme.Theme) textinput.Styles {
+	styles := textinput.DefaultDarkStyles()
+	styles.Focused.Text = lipgloss.NewStyle().Foreground(resolvedTheme.AccentBright).Bold(true)
+	styles.Focused.Placeholder = lipgloss.NewStyle().Foreground(resolvedTheme.TextFaint)
+	styles.Blurred.Text = lipgloss.NewStyle().Foreground(resolvedTheme.TextMuted)
+	styles.Blurred.Placeholder = lipgloss.NewStyle().Foreground(resolvedTheme.TextFaint)
+	styles.Cursor.Color = resolvedTheme.AccentInteractive
+
+	return styles
 }
 
 func newStyle(resolvedTheme theme.Theme) Style {
@@ -44,14 +60,18 @@ func newStyle(resolvedTheme theme.Theme) Style {
 		cardTitle: lipgloss.NewStyle().Foreground(resolvedTheme.AccentInteractive).Bold(true),
 
 		// rowLabel and rowValue render the "{label} {value}" pair of every tag row.
-		rowLabel: lipgloss.NewStyle().Foreground(resolvedTheme.TextMuted),
-		rowValue: lipgloss.NewStyle().Foreground(resolvedTheme.AccentBright).Bold(true),
+		rowLabel:        lipgloss.NewStyle().Foreground(resolvedTheme.TextMuted),
+		rowLabelFocused: lipgloss.NewStyle().Foreground(resolvedTheme.AccentInteractive).Bold(true),
+		rowValue:        lipgloss.NewStyle().Foreground(resolvedTheme.AccentBright).Bold(true),
 
 		// empty renders the dashed placeholder for missing tags.
 		empty: lipgloss.NewStyle().Foreground(resolvedTheme.TextFaint),
 
 		// muted renders the small-window fallback message.
 		muted: lipgloss.NewStyle().Foreground(resolvedTheme.TextMuted),
+
+		// textInput renders the edit inputs in their focused and blurred states.
+		textInput: newTextInputStyle(resolvedTheme),
 
 		// the buttons in this component have two states: either the cursor is selecting them, or not.
 		buttonFocused: lipgloss.NewStyle().

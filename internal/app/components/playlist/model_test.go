@@ -130,6 +130,36 @@ func TestPushBatchBumpsQueueVersionOnMutation(t *testing.T) {
 	assert.Equal(t, versionBeforeEmptyPush, model.queueVersion, "a fully rejected push must not bump the queue version")
 }
 
+func TestReplaceTrackKeepsPositionAndSelection(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+	model.SetPlayingTrack("/music/track02.flac")
+	model.playlistCard.cursor = 1
+	model.playlistCard.cursorKey = "/music/track02.flac"
+	pathsBefore := model.QueuePaths()
+
+	refreshedTrack := testTrack("/music/track02.flac")
+	refreshedTrack.Title = "edited title"
+
+	model.ReplaceTrack(refreshedTrack)
+
+	assert.Equal(t, pathsBefore, model.QueuePaths(), "replacing a track must not reorder the queue")
+	assert.Equal(t, "/music/track02.flac", model.playedPath, "replacing a track must not drop the playing track")
+	assert.Equal(t, 1, model.playlistCard.cursor, "the cursor must stay on the replaced track")
+	assert.Equal(t, "/music/track02.flac", model.playlistCard.cursorKey)
+	assert.Contains(t, model.playlistCard.card.Render(160, 10), "edited title")
+}
+
+func TestReplaceTrackMissingPathKeepsTheQueue(t *testing.T) {
+	t.Parallel()
+
+	model := newPopulatedTestModel(t)
+
+	model.ReplaceTrack(testTrack("/missing.flac"))
+	assert.Len(t, model.playlistQueue, 3)
+}
+
 func TestPopUnderCursor(t *testing.T) {
 	t.Parallel()
 

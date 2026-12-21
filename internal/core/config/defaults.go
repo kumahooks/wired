@@ -41,6 +41,9 @@ func Defaults() Config {
 			ChangeMode:       []string{"tab"},
 			ToggleOnboarding: []string{"f12"},
 
+			NextField:     []string{"tab"},
+			PreviousField: []string{"shift+tab"},
+
 			PlayPause:       []string{"p"},
 			PlayPauseLoaded: []string{"P"},
 

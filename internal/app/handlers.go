@@ -488,10 +488,74 @@ func (model *UIModel) handleFileMetatagsLoadedMessage(message fileMetatagsLoaded
 		return nil
 	}
 
-	model.metatagsModel.Open(message.metatags)
+	model.metatagsModel.Open(message.trackPath, message.metatags)
 	model.setOpenOverlay(overlayFileMetatags)
 
 	return nil
+}
+
+// handleFileMetatagsSaveAction writes its changed properties. It stops the player if it holds the edited track.
+func (model *UIModel) handleFileMetatagsSaveAction(trackPath string, changes audio.FileMetatags) tea.Cmd {
+	if model.isFileMetatagsSaving {
+		return nil
+	}
+
+	if model.libraryDiscoveryCancel != nil {
+		model.PushNotification("a library scan is running, wait for it to finish before saving the metatags~")
+		return nil
+	}
+
+	var stopCommand tea.Cmd
+	if model.player.HoldsTrack(trackPath) {
+		stopCommand = model.stopPlaybackAndScrobble(trackPath)
+		model.requestAppStateSave()
+	}
+
+	model.isFileMetatagsSaving = true
+
+	return tea.Batch(
+		stopCommand,
+		fileMetatagsSaveCommand(
+			model.orchestratorContext,
+			trackPath,
+			changes,
+		),
+	)
+}
+
+// handleFileMetatagsSavedMessage adopts a written metatag edit into the library, cache, and playlist.
+func (model *UIModel) handleFileMetatagsSavedMessage(message fileMetatagsSavedMessage) tea.Cmd {
+	model.isFileMetatagsSaving = false
+
+	if message.err != nil {
+		if errors.Is(message.err, context.Canceled) {
+			return nil
+		}
+
+		model.PushNotification(fmt.Sprintf("could not save the file metatags x_x: %v", message.err))
+		return nil
+	}
+
+	if _, isKnownTrack := model.library.File[message.trackPath]; isKnownTrack {
+		model.library.File[message.trackPath] = message.audioFile
+	}
+
+	model.playlistModel.ReplaceTrack(*message.audioFile)
+	model.libraryStatsModel.ComputeStats()
+	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+
+	if err := audio.WriteCache(model.library.File); err != nil {
+		model.PushNotification("there was an error when trying to save the library to cache x_x")
+	}
+
+	// The card keeps showing the track it was opened for, so refresh it with the saved tags.
+	if model.openOverlay == overlayFileMetatags && model.metatagsModel.TrackPath() == message.trackPath {
+		model.metatagsModel.Open(message.trackPath, message.metatags)
+	}
+
+	model.PushNotification(fmt.Sprintf("saved the metatags of %s", audio.TrackTitle(message.audioFile)))
+
+	return model.reconcileCovers()
 }
 
 // handleOpenFileMetatagsAction reads the track under the active view's cursor and opens its metatags card.

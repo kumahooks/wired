@@ -34,6 +34,8 @@ func configsEqual(want Config, got Config) bool {
 		output.Keybinds.GoBack = normalizeEmptyToNil(output.Keybinds.GoBack)
 		output.Keybinds.OpenActions = normalizeEmptyToNil(output.Keybinds.OpenActions)
 		output.Keybinds.ChangeMode = normalizeEmptyToNil(output.Keybinds.ChangeMode)
+		output.Keybinds.NextField = normalizeEmptyToNil(output.Keybinds.NextField)
+		output.Keybinds.PreviousField = normalizeEmptyToNil(output.Keybinds.PreviousField)
 		output.Keybinds.PlayPause = normalizeEmptyToNil(output.Keybinds.PlayPause)
 
 		return output
@@ -84,6 +86,8 @@ func TestDefaults(t *testing.T) {
 	assertKeybinds("go_back", defaults.Keybinds.GoBack)
 	assertKeybinds("change_mode", defaults.Keybinds.ChangeMode)
 	assertKeybinds("toggle_onboarding", defaults.Keybinds.ToggleOnboarding)
+	assertKeybinds("next_field", defaults.Keybinds.NextField)
+	assertKeybinds("previous_field", defaults.Keybinds.PreviousField)
 	assertKeybinds("play_pause", defaults.Keybinds.PlayPause)
 	assertKeybinds("volume_up", defaults.Keybinds.VolumeUp)
 	assertKeybinds("volume_down", defaults.Keybinds.VolumeDown)

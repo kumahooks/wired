@@ -180,6 +180,7 @@ func TestViewContentFileMetatagsOverlayComposition(t *testing.T) {
 	model.footerModel.SetAppName(model.config.Title)
 	model.setState(uiLibrary)
 	model.metatagsModel.Open(
+		"/music/aphex twin/selected ambient works 85-92/01 xtal.flac",
 		audio.FileMetatags{
 			"ALBUM":  {"Selected Ambient Works 85-92"},
 			"ARTIST": {"Aphex Twin"},

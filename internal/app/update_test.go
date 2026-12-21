@@ -147,6 +147,34 @@ func seedFileMetatagsSelection(t *testing.T, model *UIModel) string {
 	return trackPath
 }
 
+// openFileMetatagsCard opens the metatags card for a track without running the load command.
+func openFileMetatagsCard(model *UIModel, trackPath string, metatags audio.FileMetatags) {
+	model.metatagsModel.Open(trackPath, metatags)
+	model.setOpenOverlay(overlayFileMetatags)
+}
+
+// copyAudioTestTrack copies a core audio testdata track into a temporary directory so write tests never mutate the fixture.
+func copyAudioTestTrack(t *testing.T, trackName string) string {
+	t.Helper()
+
+	trackData, err := os.ReadFile(filepath.Join("..", "core", "audio", "testdata", trackName))
+	require.NoError(t, err)
+
+	trackPath := filepath.Join(t.TempDir(), trackName)
+	require.NoError(t, os.WriteFile(trackPath, trackData, 0o644))
+
+	return trackPath
+}
+
+// isolateConfigHome points the config and cache files at a temporary directory and creates the wire_d directory.
+func isolateConfigHome(t *testing.T) {
+	t.Helper()
+
+	configHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	require.NoError(t, os.MkdirAll(filepath.Join(configHome, "wire_d"), 0o755))
+}
+
 func TestConfigLoadedInitOriginError(t *testing.T) {
 	t.Parallel()
 
@@ -372,7 +400,7 @@ func TestConfigLoadedInitOriginLibrariesEmitsCacheLoad(t *testing.T) {
 
 func TestConfigLoadedInitOriginEmptyLibraryCacheWarnsUser(t *testing.T) {
 	// The cache load command reads the real user config dir, so set it like this.
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 
@@ -404,7 +432,7 @@ func TestConfigLoadedInitOriginEmptyLibraryCacheWarnsUser(t *testing.T) {
 
 func TestVaultProbeFallsBackWhenConfigEnablesIt(t *testing.T) {
 	// The keyring mock is process global, so this test does not run in parallel.
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 	keyring.MockInitWithError(errors.New("keyring down"))
 
 	model := newTestUI(t)
@@ -431,7 +459,7 @@ func TestVaultProbeFallsBackWhenConfigEnablesIt(t *testing.T) {
 }
 
 func TestVaultProbeStaysUnavailableWhenFallbackDisabled(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 	keyring.MockInitWithError(errors.New("keyring down"))
 
 	model := newTestUI(t)
@@ -457,7 +485,7 @@ func TestVaultProbeStaysUnavailableWhenFallbackDisabled(t *testing.T) {
 }
 
 func TestHandleUserConfigLoadedHappyPath(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 	initialKeyMap := model.keyMap
@@ -500,7 +528,7 @@ func TestHandleUserConfigLoadedHappyPath(t *testing.T) {
 }
 
 func TestHandleUserConfigLoadedErrorKeepsPreviousState(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 	initialKeyMap := model.keyMap
@@ -524,7 +552,7 @@ func TestHandleUserConfigLoadedErrorKeepsPreviousState(t *testing.T) {
 }
 
 func TestHandleUserConfigLoadedKeymapFailureKeepsPreviousKeymap(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 	initialKeyMap := model.keyMap
@@ -554,7 +582,7 @@ func TestHandleUserConfigLoadedKeymapFailureKeepsPreviousKeymap(t *testing.T) {
 }
 
 func TestHandleUserConfigLoadedInvalidPathsNotifies(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 
@@ -578,7 +606,7 @@ func TestHandleUserConfigLoadedInvalidPathsNotifies(t *testing.T) {
 }
 
 func TestConfigLoadDoubleTriggerGuard(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 	model.state = uiPlaylist
@@ -595,7 +623,7 @@ func TestConfigLoadDoubleTriggerGuard(t *testing.T) {
 }
 
 func TestConfigLoadGuardLifecycle(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 	model.state = uiPlaylist
@@ -1739,6 +1767,297 @@ func TestHandleFileMetatagsLoadedMessageOpensCurrentResult(t *testing.T) {
 	assert.Equal(t, overlayFileMetatags, model.openOverlay, "the current read must open the card")
 }
 
+func TestHandleFileMetatagsEscapeCancelsEditingWithoutClosingTheOverlay(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := seedFileMetatagsSelection(t, model)
+	openFileMetatagsCard(model, trackPath, audio.FileMetatags{"TITLE": {"Xtal"}})
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	require.True(t, model.metatagsModel.IsEditing(), "enter on the edit button must start editing")
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	assert.False(t, model.metatagsModel.IsEditing(), "esc must cancel the edit")
+	assert.Equal(t, overlayFileMetatags, model.openOverlay, "esc must not close the overlay while editing")
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	assert.Equal(t, overlayNone, model.openOverlay, "esc must close the overlay in display mode")
+}
+
+func TestFileMetatagsSaveRefreshesLibraryCacheAndPlaylist(t *testing.T) {
+	isolateConfigHome(t)
+
+	model := newTestUI(t)
+	trackPath := copyAudioTestTrack(t, "complete_boa_fool.flac")
+
+	model.library.File[trackPath] = &audio.AudioFile{
+		Path:   trackPath,
+		Title:  "Fool",
+		Artist: "bôa",
+		Album:  "Twilight",
+	}
+	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+	model.setState(uiLibrary)
+	model.playlistModel.Push(*model.library.File[trackPath])
+	model.playlistModel.SetPlayingTrack(trackPath)
+	openFileMetatagsCard(model, trackPath, audio.FileMetatags{"TITLE": {"Fool"}})
+
+	saveCommand := model.handleComponentAction(action.FileMetatagsSaveAction{
+		TrackPath: trackPath,
+		Changes:   map[string][]string{"TITLE": {"Edited"}},
+	})
+	require.NotNil(t, saveCommand)
+	require.True(t, model.isFileMetatagsSaving)
+
+	// a save in flight freezes every key, so the card cannot close while the file is rewritten.
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	assert.Equal(t, overlayFileMetatags, model.openOverlay)
+
+	savedMessage := executeCmd(t, saveCommand)
+	require.IsType(t, fileMetatagsSavedMessage{}, savedMessage)
+	model.Update(savedMessage)
+
+	assert.False(t, model.isFileMetatagsSaving, "the save result must unfreeze the UI")
+	assert.Equal(t, "Edited", model.library.File[trackPath].Title)
+	assert.Positive(t, model.library.File[trackPath].SizeBytes)
+
+	playlistRendering := flattenRender(testutil.StripANSI(model.playlistModel.Render(160, 24)))
+	assert.Contains(t, playlistRendering, "Edited", "the queue entry must be replaced in place")
+	assert.Equal(t, []string{trackPath}, model.playlistModel.QueuePaths(), "the queue must keep its order")
+
+	metatagsRendering := testutil.StripANSI(model.metatagsModel.Render(80, 40))
+	assert.Contains(t, metatagsRendering, "Edited", "the open card must show the saved tags")
+
+	notifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Contains(t, notifications, "saved the metatags of Edited")
+
+	savedProperties, err := audio.LoadFileMetatags(context.Background(), trackPath)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Edited"}, savedProperties["TITLE"])
+
+	_, cacheErr := os.Stat(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "wire_d", "cache.json"))
+	require.NoError(t, cacheErr, "the library cache must be rewritten")
+}
+
+func TestFileMetatagsSavePreservesTheCoverCache(t *testing.T) {
+	isolateConfigHome(t)
+
+	model := newTestUI(t)
+	directory := t.TempDir()
+
+	writeTestCoverPNG(t, directory)
+
+	trackData, err := os.ReadFile(filepath.Join("..", "core", "audio", "testdata", "complete_boa_fool.flac"))
+	require.NoError(t, err)
+	trackPath := filepath.Join(directory, "complete_boa_fool.flac")
+	require.NoError(t, os.WriteFile(trackPath, trackData, 0o644))
+
+	seedCoverTerminal(model)
+	model.library.File[trackPath] = &audio.AudioFile{
+		Path:   trackPath,
+		Title:  "Fool",
+		Artist: "bôa",
+		Album:  "Twilight",
+	}
+	model.setState(uiLibrary)
+	model.adoptCatalog(audio.BuildCatalog(model.library))
+	applyTestCover(t, model)
+	generationBeforeSave := model.coverManager.Generation()
+	openFileMetatagsCard(model, trackPath, audio.FileMetatags{"TITLE": {"Fool"}})
+
+	saveCommand := model.handleComponentAction(action.FileMetatagsSaveAction{
+		TrackPath: trackPath,
+		Changes:   map[string][]string{"TITLE": {"Edited"}},
+	})
+	require.NotNil(t, saveCommand)
+
+	savedMessage := executeCmd(t, saveCommand)
+	require.IsType(t, fileMetatagsSavedMessage{}, savedMessage)
+	model.Update(savedMessage)
+
+	assert.Equal(
+		t,
+		generationBeforeSave,
+		model.coverManager.Generation(),
+		"a metatag save must not reset the cover cache",
+	)
+}
+
+func TestFileMetatagsSaveStopsPlaybackAndGoesIdle(t *testing.T) {
+	isolateConfigHome(t)
+
+	model := newTestUI(t)
+	player := newLivePlayerForTest(t)
+	model.player = player
+
+	trackPath := copyAudioTestTrack(t, "complete_boa_fool.flac")
+	_, playErr := player.Play(trackPath)
+	require.NoError(t, playErr)
+	require.True(t, player.HoldsTrack(trackPath))
+
+	model.library.File[trackPath] = &audio.AudioFile{Path: trackPath, Title: "Fool", Artist: "bôa"}
+	model.libraryModel.SetCatalog(audio.BuildCatalog(model.library))
+	model.setState(uiPlaylist)
+	model.playlistModel.Push(*model.library.File[trackPath])
+	model.playlistModel.SetPlayingTrack(trackPath)
+	openFileMetatagsCard(model, trackPath, audio.FileMetatags{"TITLE": {"Fool"}})
+
+	saveCommand := model.handleComponentAction(action.FileMetatagsSaveAction{
+		TrackPath: trackPath,
+		Changes:   map[string][]string{"TITLE": {"Edited"}},
+	})
+	require.NotNil(t, saveCommand)
+	require.False(t, player.HoldsTrack(trackPath), "the save must release the file before writing")
+
+	_, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	assert.False(t, hasPlayingTrack, "the edited track must not stay marked as playing")
+	assert.False(t, player.IsPaused())
+	assert.Contains(t, flattenRender(testutil.StripANSI(model.footerModel.Render(80))), "Idle")
+
+	savedMessage := executeCmd(t, saveCommand)
+	require.IsType(t, fileMetatagsSavedMessage{}, savedMessage)
+	model.Update(savedMessage)
+
+	assert.False(t, model.isFileMetatagsSaving, "the save result must unfreeze the keys")
+	assert.Equal(t, "Edited", model.library.File[trackPath].Title)
+	assert.False(t, player.HoldsTrack(trackPath), "the edited track must not resume after the write")
+	assert.False(t, player.IsPaused())
+	assert.Contains(t, flattenRender(testutil.StripANSI(model.footerModel.Render(80))), "Idle")
+}
+
+func TestFileMetatagsSaveIgnoresASecondSaveWhileInFlight(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.isFileMetatagsSaving = true
+
+	saveCommand := model.handleComponentAction(action.FileMetatagsSaveAction{
+		TrackPath: "/music/album/01.flac",
+		Changes:   map[string][]string{"TITLE": {"Edited"}},
+	})
+
+	assert.Nil(t, saveCommand, "a save in flight must swallow a second save action")
+}
+
+func TestFileMetatagsSaveBlockedDuringScanKeepsTheDraft(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := seedFileMetatagsSelection(t, model)
+	openFileMetatagsCard(model, trackPath, audio.FileMetatags{"TITLE": {"Xtal"}})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	require.True(t, model.metatagsModel.IsEditing())
+
+	model.libraryDiscoveryCancel = func() {}
+
+	saveCommand := model.handleComponentAction(action.FileMetatagsSaveAction{
+		TrackPath: trackPath,
+		Changes:   map[string][]string{"TITLE": {"Edited"}},
+	})
+
+	assert.Nil(t, saveCommand, "a save must not start while a scan is running")
+	assert.False(t, model.isFileMetatagsSaving)
+	assert.True(t, model.metatagsModel.IsEditing(), "the rejected save must keep the draft")
+	assert.Contains(
+		t,
+		flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24))),
+		"a library scan is running",
+	)
+}
+
+func TestFileMetatagsSaveErrorKeepsTheDraft(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := seedFileMetatagsSelection(t, model)
+	openFileMetatagsCard(model, trackPath, audio.FileMetatags{"TITLE": {"Xtal"}})
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	require.True(t, model.metatagsModel.IsEditing())
+	model.isFileMetatagsSaving = true
+
+	model.handleFileMetatagsSavedMessage(fileMetatagsSavedMessage{
+		trackPath: trackPath,
+		err:       errors.New("write failed"),
+	})
+
+	assert.False(t, model.isFileMetatagsSaving, "the failed save must unfreeze the keys")
+	assert.True(t, model.metatagsModel.IsEditing(), "the failed save must keep the draft")
+	assert.Equal(t, overlayFileMetatags, model.openOverlay)
+}
+
+func TestFileMetatagsValidationFailedPushesNotificationsAndReturnsCommand(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	messages := []string{
+		"the track number only takes digits x_x",
+		"the date must be YYYY, YYYY-MM, or YYYY-MM-DD x_x",
+	}
+	focusCommand := func() tea.Msg { return "focused" }
+
+	command := model.handleComponentAction(action.FileMetatagsValidationFailedAction{
+		Messages: messages,
+		Command:  focusCommand,
+	})
+
+	require.NotNil(t, command)
+	assert.Equal(t, "focused", command())
+	assert.Len(t, model.expireNotificationCmds, len(messages), "every notification queues its expiry")
+
+	rendered := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	for _, message := range messages {
+		assert.Contains(t, rendered, message)
+	}
+}
+
+func TestFileMetatagsSaveErrorKeepsOtherPlayback(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	playingPath := "/music/other.flac"
+	model.playlistModel.Push(audio.AudioFile{Path: playingPath, Title: "Other"})
+	model.playlistModel.SetPlayingTrack(playingPath)
+	model.isFileMetatagsSaving = true
+
+	model.handleFileMetatagsSavedMessage(fileMetatagsSavedMessage{
+		trackPath: "/music/album/01.flac",
+		err:       errors.New("write failed"),
+	})
+
+	assert.False(t, model.isFileMetatagsSaving)
+	actualPath, stillPlaying := model.playlistModel.PlayingTrackPath()
+	assert.True(t, stillPlaying, "a failed write of another track must keep the queue's playback state")
+	assert.Equal(t, playingPath, actualPath)
+	assert.Contains(
+		t,
+		flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24))),
+		"could not save the file metatags",
+	)
+}
+
+func TestFileMetatagsSaveCanceledContextIsSilent(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.isFileMetatagsSaving = true
+
+	model.handleFileMetatagsSavedMessage(fileMetatagsSavedMessage{
+		trackPath: "/music/album/01.flac",
+		err:       context.Canceled,
+	})
+
+	assert.False(t, model.isFileMetatagsSaving)
+	assert.NotContains(
+		t,
+		flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24))),
+		"could not save the file metatags",
+		"a canceled save must not notify",
+	)
+}
+
 func TestSetOpenOverlayFogsCover(t *testing.T) {
 	t.Parallel()
 
@@ -1987,7 +2306,7 @@ func TestHandleDiscoverFilesResultMessageFullNothingFoundNotifies(t *testing.T) 
 }
 
 func TestHandleMetatagParseResultMessageSuccess(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	model := newTestUI(t)
 	model.libraryDiscoveryGeneration = 4
@@ -2059,7 +2378,7 @@ func TestHandleMetatagParseResultMessageErrorPreservesLibrary(t *testing.T) {
 // TestHandleMetatagParseResultMessageSuccessAdoptsFreshLibrary asserts a successful pipeline adopts the fresh library's
 // maps into the shared library.
 func TestHandleMetatagParseResultMessageSuccessAdoptsFreshLibrary(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	isolateConfigHome(t)
 
 	seededLibrary := audio.NewLibrary()
 

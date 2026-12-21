@@ -37,6 +37,9 @@ type KeyMap struct {
 	ChangeMode       key.Binding
 	ToggleOnboarding key.Binding
 
+	NextField     key.Binding
+	PreviousField key.Binding
+
 	PlayPause       key.Binding
 	PlayPauseLoaded key.Binding
 
@@ -65,6 +68,8 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	goBackKeys := canonicalTeaKeyNames(bindings.GoBack)
 	changeModeKeys := canonicalTeaKeyNames(bindings.ChangeMode)
 	toggleOnboardingKeys := canonicalTeaKeyNames(bindings.ToggleOnboarding)
+	nextFieldKeys := canonicalTeaKeyNames(bindings.NextField)
+	previousFieldKeys := canonicalTeaKeyNames(bindings.PreviousField)
 
 	playPauseKeys := canonicalTeaKeyNames(bindings.PlayPause)
 	playLoadedKeys := canonicalTeaKeyNames(bindings.PlayPauseLoaded)
@@ -122,6 +127,12 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	}
 	if len(bindings.ToggleOnboarding) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] toggle_onboarding must have at least one binding")
+	}
+	if len(bindings.NextField) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] next_field must have at least one binding")
+	}
+	if len(bindings.PreviousField) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] previous_field must have at least one binding")
 	}
 
 	if len(bindings.PlayPause) == 0 {
@@ -221,11 +232,19 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		toggleMuteKeys,
 		fileMetatagsKeys,
 	}
+	// TODO: colissions with these editKeys could maybe mess with the other bindings and break screens. Is this really serious?
+	editKeys := [][]string{
+		nextFieldKeys,
+		previousFieldKeys,
+	}
 
 	if err := rejectDuplicateKeys(generalKeys); err != nil {
 		return KeyMap{}, err
 	}
 	if err := rejectDuplicateKeys(actionKeys); err != nil {
+		return KeyMap{}, err
+	}
+	if err := rejectDuplicateKeys(editKeys); err != nil {
 		return KeyMap{}, err
 	}
 
@@ -243,6 +262,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		OpenActions:      newBinding(openActionsKeys, "open actions"),
 		ChangeMode:       newBinding(changeModeKeys, "change mode"),
 		ToggleOnboarding: newBinding(toggleOnboardingKeys, "toggle onboarding"),
+
+		NextField:     newBinding(nextFieldKeys, "next field"),
+		PreviousField: newBinding(previousFieldKeys, "previous field"),
 
 		PlayPause:       newBinding(playPauseKeys, "play or pause the selected track"),
 		PlayPauseLoaded: newBinding(playLoadedKeys, "play or pause the loaded track"),

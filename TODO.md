@@ -36,7 +36,7 @@ Completely unorganized and without a deep thought behind.
 - [ ] View: Files Metatag
 	- [X] Initial screen to view the selected track metatag.
 	- [X] Introduce edition in CGO bindings for wiretag.
-	- [ ] Manual edit of the track metatag.
+	- [X] Manual edit of the track metatag.
 	- [ ] Validation on playing a song using musicbrainz. Gives the user an option to overwrite the metatag.
 - [ ] Librarystats dump to a file.
 - [ ] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).

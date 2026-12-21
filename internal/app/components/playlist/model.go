@@ -86,6 +86,20 @@ func (model *Model) PushBatch(
 	return accepted, rejected, firstAccepted
 }
 
+// ReplaceTrack swaps the queue entry at the given path with the refreshed audio file, preserving its position.
+func (model *Model) ReplaceTrack(audioFile audio.AudioFile) {
+	for index := range model.playlistQueue {
+		if model.playlistQueue[index].audioFile.Path != audioFile.Path {
+			continue
+		}
+
+		model.playlistQueue[index].audioFile = audioFile
+		model.rebuildCard()
+
+		return
+	}
+}
+
 // QueuePaths returns the queue's file paths in play order.
 func (model *Model) QueuePaths() []string {
 	paths := make([]string, 0, len(model.playlistQueue))

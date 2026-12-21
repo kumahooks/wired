@@ -58,8 +58,18 @@ type OpenLastfmAction struct{}
 // OpenFileMetatagsAction requests the metatags card for the track under the active view's cursor.
 type OpenFileMetatagsAction struct{}
 
-// FileMetatagsEditAction requests editing the metatags of the track the card is showing.
-type FileMetatagsEditAction struct{}
+// FileMetatagsSaveAction carries the edited property values to write to the card's track.
+type FileMetatagsSaveAction struct {
+	TrackPath string
+	Changes   map[string][]string
+}
+
+// FileMetatagsValidationFailedAction carries the reasons an edited metatags draft was not saved and the command that
+// moves focus to the first invalid field.
+type FileMetatagsValidationFailedAction struct {
+	Messages []string
+	Command  tea.Cmd
+}
 
 // FileMetatagsMusicBrainzAction requests a MusicBrainz lookup for the track the card is showing.
 type FileMetatagsMusicBrainzAction struct{}

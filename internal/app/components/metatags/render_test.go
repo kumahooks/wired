@@ -12,6 +12,9 @@ import (
 	"wired/internal/core/testutil"
 )
 
+// testTrackPath is the file path the render tests open the card for.
+const testTrackPath = "/music/test track.flac"
+
 // newTestModel returns a metatags model with the default keymap.
 func newTestModel(t *testing.T) *Model {
 	t.Helper()
@@ -78,7 +81,7 @@ func TestRenderShowsMetatags(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	testutil.AssertSnapshot(t, "render_metatags", model.Render(80, 40))
 }
@@ -87,7 +90,7 @@ func TestRenderHeaderAndSubtitleShareACenteredLine(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	rendered := testutil.StripANSI(model.Render(80, 40))
 	lines := strings.Split(rendered, "\n")
@@ -105,7 +108,7 @@ func TestRenderShowsBothCards(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	rendered := testutil.StripANSI(model.Render(80, 40))
 
@@ -117,7 +120,7 @@ func TestRenderShowsBothCards(t *testing.T) {
 	for _, label := range []string{"title", "album", "artist", "album artist", "artists"} {
 		assert.Contains(t, rendered, label, "render output:\n%s", rendered)
 	}
-	for _, label := range []string{"track number", "date", "label", "genre"} {
+	for _, label := range []string{"track number", "track total", "date", "label", "genre"} {
 		assert.Contains(t, rendered, label, "render output:\n%s", rendered)
 	}
 }
@@ -126,7 +129,7 @@ func TestRenderJoinsMultipleValues(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	rendered := testutil.StripANSI(model.Render(80, 40))
 
@@ -134,22 +137,25 @@ func TestRenderJoinsMultipleValues(t *testing.T) {
 	assert.Contains(t, rendered, "ambient; techno", "render output:\n%s", rendered)
 }
 
-func TestRenderFormatsTrackNumber(t *testing.T) {
+func TestRenderShowsSeparateTrackNumberAndTotal(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	rendered := testutil.StripANSI(model.Render(80, 40))
+	lines := strings.Split(rendered, "\n")
 
-	assert.Contains(t, rendered, "1/13", "render output:\n%s", rendered)
+	assert.NotContains(t, rendered, "1/13", "the track position must not be rendered as a single value:\n%s", rendered)
+	assert.Contains(t, findLineContaining(t, lines, trackNumberLabel), "1", "render output:\n%s", rendered)
+	assert.Contains(t, findLineContaining(t, lines, trackTotalLabel), "13", "render output:\n%s", rendered)
 }
 
 func TestRenderMissingValuesShowPlaceholder(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(nil)
+	model.Open(testTrackPath, nil)
 
 	testutil.AssertSnapshot(t, "render_empty", model.Render(80, 40))
 
@@ -168,7 +174,7 @@ func TestRenderSanitizesValues(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(audio.FileMetatags{
+	model.Open(testTrackPath, audio.FileMetatags{
 		"TITLE": {"\x1b[31mred\x1b[0m\x00\nnext"},
 	})
 
@@ -182,7 +188,7 @@ func TestRenderStaysContentSized(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	shortWindow := model.Render(80, 40)
 	tallWindow := model.Render(80, 60)
@@ -195,7 +201,7 @@ func TestRenderValuesAreRightAligned(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	rendered := testutil.StripANSI(model.Render(80, 40))
 	lines := strings.Split(rendered, "\n")
@@ -221,7 +227,7 @@ func TestRenderButtonsAreLeftAligned(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	rendered := testutil.StripANSI(model.Render(80, 40))
 	lines := strings.Split(rendered, "\n")
@@ -240,7 +246,7 @@ func TestRenderWrapsLongValuesWithoutDroppingThem(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(audio.FileMetatags{
+	model.Open(testTrackPath, audio.FileMetatags{
 		"GENRE": {
 			"Alternative Rock",
 			"Indie Rock",
@@ -265,7 +271,7 @@ func TestRenderTinyWindowShowsSizeMessage(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	testutil.AssertSnapshot(t, "render_tiny_window", model.Render(36, 6))
 
@@ -278,7 +284,7 @@ func TestRenderFitsWindow(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(sampleMetatags())
+	model.Open(testTrackPath, sampleMetatags())
 
 	for _, windowSize := range []struct {
 		width  int

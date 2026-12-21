@@ -65,6 +65,9 @@ type KeybindMapping struct {
 	ChangeMode       []string `toml:"change_mode"`
 	ToggleOnboarding []string `toml:"toggle_onboarding"`
 
+	NextField     []string `toml:"next_field"`
+	PreviousField []string `toml:"previous_field"`
+
 	PlayPause       []string `toml:"play_pause"`
 	PlayPauseLoaded []string `toml:"play_pause_loaded"`
 
@@ -183,6 +186,8 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
 	nonEmptyArray("keybinds.change_mode", config.Keybinds.ChangeMode)
 	nonEmptyArray("keybinds.toggle_onboarding", config.Keybinds.ToggleOnboarding)
+	nonEmptyArray("keybinds.next_field", config.Keybinds.NextField)
+	nonEmptyArray("keybinds.previous_field", config.Keybinds.PreviousField)
 
 	nonEmptyArray("keybinds.play_pause", config.Keybinds.PlayPause)
 	nonEmptyArray("keybinds.play_pause_loaded", config.Keybinds.PlayPauseLoaded)

@@ -147,7 +147,7 @@ func deleteCoverImagesCommand(imageIDs []int) tea.Cmd {
 	return tea.Raw(terminal.DeleteGraphics(imageIDs))
 }
 
-// fileMetatagsLoadCommand reads a track's metatags off the tea goroutine.
+// fileMetatagsLoadCommand reads a track's metatags without blocking Update.
 func fileMetatagsLoadCommand(
 	orchestratorContext context.Context,
 	generation uint64,
@@ -163,6 +163,24 @@ func fileMetatagsLoadCommand(
 			metatags:   metatags,
 			err:        err,
 			generation: generation,
+		}
+	}
+}
+
+// fileMetatagsSaveCommand writes a track's changed properties and re-reads the file without blocking Update.
+func fileMetatagsSaveCommand(
+	orchestratorContext context.Context,
+	trackPath string,
+	changes audio.FileMetatags,
+) tea.Cmd {
+	return func() tea.Msg {
+		metatags, audioFile, err := audio.SaveFileMetatags(orchestratorContext, trackPath, changes)
+
+		return fileMetatagsSavedMessage{
+			trackPath: trackPath,
+			metatags:  metatags,
+			audioFile: audioFile,
+			err:       err,
 		}
 	}
 }
@@ -294,7 +312,7 @@ func appStateSaveCommand(appStateStore *appstate.Store, revision uint64, state a
 	}
 }
 
-// playbackLoadPausedCommand runs the player's paused load off the tea goroutine.
+// playbackLoadPausedCommand runs the player's paused load without blocking Update.
 func playbackLoadPausedCommand(player *audio.Player, filePath string, trackTitle string) tea.Cmd {
 	return func() tea.Msg {
 		return playbackLoadPausedResultMessage{
@@ -305,7 +323,7 @@ func playbackLoadPausedCommand(player *audio.Player, filePath string, trackTitle
 	}
 }
 
-// playbackToggleCommand runs the player's play or pause call off the tea goroutine. It samples how long the displaced
+// playbackToggleCommand runs the player's play or pause call without blocking Update. It samples how long the displaced
 // track played before the player swaps it out.
 func playbackToggleCommand(player *audio.Player, filePath string, trackTitle string, isNextTrack bool) tea.Cmd {
 	return func() tea.Msg {
@@ -418,7 +436,7 @@ func openConfigDirectoryCommand() tea.Cmd {
 	}
 }
 
-// nowPlayingCommand runs the last.fm now-playing notification off the tea goroutine.
+// nowPlayingCommand runs the last.fm now-playing notification without blocking Update.
 func nowPlayingCommand(
 	orchestratorContext context.Context,
 	scrobbleClient *scrobble.Client,
@@ -429,7 +447,7 @@ func nowPlayingCommand(
 	}
 }
 
-// scrobbleCommand runs the last.fm scrobble off the tea goroutine.
+// scrobbleCommand runs the last.fm scrobble without blocking Update.
 func scrobbleCommand(
 	orchestratorContext context.Context,
 	scrobbleClient *scrobble.Client,

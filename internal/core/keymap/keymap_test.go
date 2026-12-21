@@ -83,6 +83,20 @@ func TestNewHappyPath(t *testing.T) {
 			wantKeys: bindings.ToggleOnboarding,
 		},
 		{
+			name:     "next field",
+			binding:  func() string { return keyMap.NextField.Help().Key },
+			keys:     func() []string { return keyMap.NextField.Keys() },
+			wantKey:  bindings.NextField[0],
+			wantKeys: bindings.NextField,
+		},
+		{
+			name:     "previous field",
+			binding:  func() string { return keyMap.PreviousField.Help().Key },
+			keys:     func() []string { return keyMap.PreviousField.Keys() },
+			wantKey:  bindings.PreviousField[0],
+			wantKeys: bindings.PreviousField,
+		},
+		{
 			name:     "play pause",
 			binding:  func() string { return keyMap.PlayPause.Help().Key },
 			keys:     func() []string { return keyMap.PlayPause.Keys() },
@@ -186,6 +200,22 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 				return bindings
 			},
 			wantError: "[keymap:New] toggle_onboarding must have at least one binding",
+		},
+		{
+			name: "empty next_field fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.NextField = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] next_field must have at least one binding",
+		},
+		{
+			name: "empty previous_field fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.PreviousField = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] previous_field must have at least one binding",
 		},
 		{
 			name: "empty play_pause fails",
@@ -331,6 +361,22 @@ func TestNewDuplicateKeyErrors(t *testing.T) {
 				bindings.Actions.ReloadConfig = []string{"enter"}
 				return bindings
 			},
+		},
+		{
+			name: "same key in general and edit namespaces is allowed",
+			collideFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.NextField = []string{"enter"}
+				return bindings
+			},
+		},
+		{
+			name: "duplicate key within the edit namespace fails",
+			collideFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.NextField = []string{"x"}
+				bindings.PreviousField = []string{"x"}
+				return bindings
+			},
+			wantKeyError: `[keymap:New] duplicate keybinding "x"`,
 		},
 	}
 

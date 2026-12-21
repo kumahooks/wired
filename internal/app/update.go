@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"charm.land/bubbles/v2/cursor"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -93,6 +94,9 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	// the tags of the track the card was opened for have been read.
 	case fileMetatagsLoadedMessage:
 		commands = append(commands, model.handleFileMetatagsLoadedMessage(message))
+	// the edited metatags of the card's track have been written and re-read.
+	case fileMetatagsSavedMessage:
+		commands = append(commands, model.handleFileMetatagsSavedMessage(message))
 
 	// Last.fm messages.
 	case lastfmGetTokenStartMessage:
@@ -119,6 +123,13 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case vaultWriteResultMessage:
 		commands = append(commands, model.handleVaultWriteResultMessage(message))
 
+	// File metatags edit inputs blink their virtual cursor through this message.
+	// TODO: like the spinner, maybe this needs a per-owner routing...
+	case cursor.BlinkMsg:
+		if model.openOverlay == overlayFileMetatags && model.metatagsModel.IsEditing() {
+			commands = append(commands, model.handleComponentAction(model.metatagsModel.HandleMessage(message)))
+		}
+
 	// Spinner frames are forwarded to the component owning the running spinner.
 	// TODO: with a second spinner consumer this needs per-owner routing...
 	case spinner.TickMsg:
@@ -135,7 +146,10 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		if command := model.handleKeyPressMsg(message); command != nil {
 			commands = append(commands, command)
 		}
-
+	case tea.PasteMsg:
+		if model.openOverlay == overlayFileMetatags && model.metatagsModel.IsEditing() && !model.isFileMetatagsSaving {
+			commands = append(commands, model.handleComponentAction(model.metatagsModel.HandleMessage(message)))
+		}
 	}
 
 	// Notification expiration: drain expire commands queued, if any.
@@ -186,6 +200,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 
+	// TODO: in-flight metatag saves can be interrupted midway and potentially screwing things up...
 	if key.Matches(message, model.keyMap.Quit) {
 		model.cancelCurrentLibraryDiscovery()
 		model.cancelCurrentLastfmAuthentication()
@@ -201,6 +216,11 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return model.handleComponentAction(model.dialogModel.HandleMessage(message))
 	}
 
+	// A metatag write freezes the keys.
+	if model.isFileMetatagsSaving {
+		return nil
+	}
+
 	// The onboarding card toggles from any screen that no other modal owns.
 	if key.Matches(message, model.keyMap.ToggleOnboarding) {
 		model.toggleOnboarding()
@@ -209,6 +229,10 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 
 	// The view overlays are modal too, consuming every key while open.
 	if model.openOverlay != overlayNone {
+		if model.openOverlay == overlayFileMetatags && model.metatagsModel.IsEditing() {
+			return model.handleComponentAction(model.metatagsModel.HandleMessage(message))
+		}
+
 		if key.Matches(message, model.keyMap.GoBack) {
 			model.setOpenOverlay(overlayNone)
 			return nil
@@ -356,9 +380,14 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return model.handleOpenFileMetatagsAction()
 
 	// File metatags actions.
-	case action.FileMetatagsEditAction:
-		model.PushNotification("TODO")
-		return nil
+	case action.FileMetatagsSaveAction:
+		return model.handleFileMetatagsSaveAction(act.TrackPath, audio.FileMetatags(act.Changes))
+	case action.FileMetatagsValidationFailedAction:
+		for _, message := range act.Messages {
+			model.PushNotification(message)
+		}
+
+		return act.Command
 	case action.FileMetatagsMusicBrainzAction:
 		model.PushNotification("TODO")
 		return nil

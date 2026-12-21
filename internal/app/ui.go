@@ -88,8 +88,8 @@ type UIModel struct {
 	// playbackProgressGeneration tags the in-flight progress-bar tick chain, incremented each time a track starts playing.
 	playbackProgressGeneration uint64
 
-	// fileMetatagsGeneration tags the in-flight metatag read.
-	fileMetatagsGeneration uint64
+	fileMetatagsGeneration uint64 // tags the in-flight metatag read.
+	isFileMetatagsSaving   bool   // true while a metatag write is in flight, freezing the keys.
 
 	// terminalFeatures tracks what the running terminal can render.
 	terminalFeatures terminal.Features

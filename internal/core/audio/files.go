@@ -171,6 +171,11 @@ func parseAudioFileMetaTag(audioFile *AudioFile) {
 	}
 	defer file.Close()
 
+	setAudioFileTags(audioFile, file)
+}
+
+// setAudioFileTags reads the open file's metatag and audio properties into audioFile.
+func setAudioFileTags(audioFile *AudioFile, file *wiretag.AudioFile) {
 	// TODO: wiretag was made to return idiomatic Go errors, but honestly this is kinda bad... can this be improved?
 	title, _ := file.Title()
 	artist, _ := file.Artist()

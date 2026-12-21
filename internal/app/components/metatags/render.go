@@ -32,10 +32,20 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 // renderContent composes the centered header, the two cards, and the left-aligned button row.
 func (model *Model) renderContent(contentWidth int) string {
 	header := lipgloss.NewStyle().Width(contentWidth).Align(lipgloss.Center).Render(model.renderHeader())
+	buttons := lipgloss.NewStyle().PaddingLeft(buttonRowLeftPadding).Render(model.renderButtonsRow())
+
+	if model.mode == editingMode {
+		return lipgloss.JoinVertical(
+			lipgloss.Left,
+			header,
+			model.renderEditCard(trackCardTitle, trackCard, contentWidth),
+			model.renderEditCard(releaseCardTitle, releaseCard, contentWidth),
+			buttons,
+		)
+	}
 
 	trackCard := model.renderCard(trackCardTitle, model.trackRows, labelColumnWidth, contentWidth)
 	releaseCard := model.renderCard(releaseCardTitle, model.releaseRows, labelColumnWidth, contentWidth)
-	buttons := lipgloss.NewStyle().PaddingLeft(buttonRowLeftPadding).Render(model.renderButtonsRow())
 
 	return lipgloss.JoinVertical(lipgloss.Left, header, trackCard, releaseCard, buttons)
 }
@@ -66,6 +76,37 @@ func (model *Model) renderCard(title string, rows []tagRow, labelWidth int, cont
 	}
 
 	return model.style.card.Width(contentWidth).Render(strings.Join(lines, "\n"))
+}
+
+// renderEditCard wraps the titled edit rows of one card in a bordered box.
+func (model *Model) renderEditCard(title string, card tagCard, contentWidth int) string {
+	lines := make([]string, 0, len(model.editOrder)+1)
+	lines = append(lines, model.style.cardTitle.Render(title))
+
+	for _, key := range model.editOrder {
+		editInput := model.editInputs[key]
+		if editInput.field.card != card {
+			continue
+		}
+
+		lines = append(lines, model.renderEditRow(key))
+	}
+
+	return model.style.card.Width(contentWidth).Render(strings.Join(lines, "\n"))
+}
+
+// renderEditRow draws a "{label} {input}" right-aligned row.
+func (model *Model) renderEditRow(key editFieldKey) string {
+	labelStyle := model.style.rowLabel
+	if key == model.focusedField {
+		labelStyle = model.style.rowLabelFocused
+	}
+
+	editInput := model.editInputs[key]
+	label := labelStyle.Width(labelColumnWidth).Render(editInput.field.label)
+	input := lipgloss.NewStyle().Width(editInputWidth).Align(lipgloss.Right).Render(editInput.input.View())
+
+	return lipgloss.JoinHorizontal(lipgloss.Top, label, editLabelGap, input)
 }
 
 // renderRowLines draws a "{label} {value}" row. A value that fits is right-aligned.
@@ -109,7 +150,7 @@ func (model *Model) valueLines(value string, width int) []string {
 // renderButtonsRow draws the action buttons.
 func (model *Model) renderButtonsRow() string {
 	visibleButtons := model.visibleButtons()
-	focusedPosition := model.clampedCursorPosition()
+	focusedPosition := model.focusedButtonPosition()
 	buttonsRendering := make([]string, 0, len(visibleButtons)*2)
 
 	for position, visibleButton := range visibleButtons {

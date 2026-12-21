@@ -152,6 +152,24 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "keybinds.toggle_onboarding must have at least one binding",
 		},
 		{
+			name: "empty next_field fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.NextField = []string{}
+				return config
+			}(),
+			wantError: "keybinds.next_field must have at least one binding",
+		},
+		{
+			name: "empty previous_field fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.PreviousField = []string{}
+				return config
+			}(),
+			wantError: "keybinds.previous_field must have at least one binding",
+		},
+		{
 			name: "empty play_pause fails",
 			config: func() Config {
 				config := Defaults()
