@@ -6,12 +6,13 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"wired/internal/app/action"
+	"wired/internal/core/metatagfields"
 )
 
 // beginEditing builds the edit fields and their inputs, and gives the first input focus.
 func (model *Model) beginEditing() tea.Cmd {
-	fields, editOrder := editableFields(model.metatags)
-	model.editInputs = make(map[editFieldKey]editInput, len(fields))
+	fields, editOrder := metatagfields.EditableFields(model.metatags)
+	model.editInputs = make(map[metatagfields.FieldKey]editInput, len(fields))
 	model.editOrder = editOrder
 
 	for _, key := range editOrder {
@@ -20,10 +21,10 @@ func (model *Model) beginEditing() tea.Cmd {
 		input := textinput.New()
 		input.Prompt = ""
 		input.Placeholder = emptyValueText
-		input.CharLimit = field.mask.charLimit()
-		input.SetWidth(editDisplayWidth(field.value))
+		input.CharLimit = field.Mask.CharLimit()
+		input.SetWidth(editDisplayWidth(field.Value))
 		input.SetStyles(model.style.textInput)
-		input.SetValue(field.value)
+		input.SetValue(field.Value)
 		input.Blur()
 
 		model.editInputs[key] = editInput{field: field, input: input}
@@ -47,7 +48,7 @@ func (model *Model) cancelEditing() {
 	model.editOrder = nil
 	model.mode = displayMode
 	model.cursorPosition = 0
-	model.focusedField = noEditFieldKey
+	model.focusedField = metatagfields.NoFieldKey
 }
 
 // save validates the draft and returns the changed properties for the root to persist.
@@ -63,7 +64,7 @@ func (model *Model) save() action.Action {
 		return action.NoAction{}
 	}
 
-	return action.FileMetatagsSaveAction{
+	return action.MetatagsSaveAction{
 		TrackPath: model.trackPath,
 		Changes:   propertyChanges,
 	}
@@ -79,7 +80,7 @@ func (model *Model) rejectSave(validationErrors []validationError) action.Action
 	model.focusedField = validationErrors[0].fieldKey
 	focusCommand := model.syncInputFocus()
 
-	return action.FileMetatagsValidationFailedAction{
+	return action.MetatagsValidationFailedAction{
 		Messages: messages,
 		Command:  focusCommand,
 	}
@@ -125,7 +126,7 @@ func (model *Model) updateFocusedInput(message tea.Msg) action.Action {
 	}
 
 	// The mask drops the special characters before they reach the input.
-	filteredMessage := editInput.field.mask.filterMessage(message)
+	filteredMessage := filterMaskMessage(editInput.field.Mask, message)
 	if filteredMessage == nil {
 		return action.NoAction{}
 	}
@@ -172,14 +173,14 @@ func (model *Model) formatFocusedInput() {
 	field := editInput.field
 
 	inputValue := editInput.input.Value()
-	formattedValue := field.mask.format(inputValue)
+	formattedValue := field.Mask.Format(inputValue)
 	if formattedValue == inputValue {
 		return
 	}
 
-	digitOffset := digitsBeforePosition(inputValue, editInput.input.Position())
+	digitOffset := metatagfields.DigitsBeforePosition(inputValue, editInput.input.Position())
 	editInput.input.SetValue(formattedValue)
-	editInput.input.SetCursor(positionAfterDigits(formattedValue, digitOffset))
+	editInput.input.SetCursor(metatagfields.PositionAfterDigits(formattedValue, digitOffset))
 
 	model.editInputs[model.focusedField] = editInput
 }

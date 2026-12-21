@@ -38,6 +38,11 @@ Completely unorganized and without a deep thought behind.
 	- [X] Introduce edition in CGO bindings for wiretag.
 	- [X] Manual edit of the track metatag.
 	- [ ] Validation on playing a song using musicbrainz. Gives the user an option to overwrite the metatag.
+		- [X] API Implementation
+		- [ ] Retry
+		- [ ] Tests
+		- [ ] Automatically requesting tags upon playing a song
+- [ ] Code: improve comments, as some of them are starting to repeat stuff we should now expect as "pattern". See handlers.go and messages.go
 - [ ] Librarystats dump to a file.
 - [ ] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).
 	- [ ] Maybe it's better to have a dedicated logger service as a core to be used in many different places?

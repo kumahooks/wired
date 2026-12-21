@@ -14,6 +14,7 @@ import (
 	"wired/internal/app/components/library"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
+	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/theme"
 )
@@ -467,9 +468,9 @@ func (model *UIModel) handleCoverAppliedMessage(message coverAppliedMessage) tea
 	return model.reconcileCovers()
 }
 
-// handleFileMetatagsLoadedMessage opens the file metatags card once a track's tags have been read.
-func (model *UIModel) handleFileMetatagsLoadedMessage(message fileMetatagsLoadedMessage) tea.Cmd {
-	isSameGeneration := message.generation == model.fileMetatagsGeneration
+// handleMetatagsLoadedMessage opens the metatags card once a track's tags have been read.
+func (model *UIModel) handleMetatagsLoadedMessage(message metatagsLoadedMessage) tea.Cmd {
+	isSameGeneration := message.generation == model.metatagsGeneration
 	if !isSameGeneration || model.openOverlay != overlayNone || model.state != message.state {
 		return nil
 	}
@@ -484,19 +485,19 @@ func (model *UIModel) handleFileMetatagsLoadedMessage(message fileMetatagsLoaded
 			return nil
 		}
 
-		model.PushNotification(fmt.Sprintf("could not read the file metatags x_x: %v", message.err))
+		model.PushNotification(fmt.Sprintf("could not read the metatags x_x: %v", message.err))
 		return nil
 	}
 
 	model.metatagsModel.Open(message.trackPath, message.metatags)
-	model.setOpenOverlay(overlayFileMetatags)
+	model.setOpenOverlay(overlayMetatags)
 
 	return nil
 }
 
-// handleFileMetatagsSaveAction writes its changed properties. It stops the player if it holds the edited track.
-func (model *UIModel) handleFileMetatagsSaveAction(trackPath string, changes audio.FileMetatags) tea.Cmd {
-	if model.isFileMetatagsSaving {
+// handleMetatagsSaveAction writes its changed properties. It stops the player if it holds the edited track.
+func (model *UIModel) handleMetatagsSaveAction(trackPath string, changes audio.Metatags) tea.Cmd {
+	if model.isMetatagsSaving {
 		return nil
 	}
 
@@ -511,28 +512,24 @@ func (model *UIModel) handleFileMetatagsSaveAction(trackPath string, changes aud
 		model.requestAppStateSave()
 	}
 
-	model.isFileMetatagsSaving = true
+	model.isMetatagsSaving = true
 
 	return tea.Batch(
 		stopCommand,
-		fileMetatagsSaveCommand(
-			model.orchestratorContext,
-			trackPath,
-			changes,
-		),
+		metatagsSaveCommand(model.orchestratorContext, trackPath, changes),
 	)
 }
 
-// handleFileMetatagsSavedMessage adopts a written metatag edit into the library, cache, and playlist.
-func (model *UIModel) handleFileMetatagsSavedMessage(message fileMetatagsSavedMessage) tea.Cmd {
-	model.isFileMetatagsSaving = false
+// handleMetatagsSavedMessage adopts a written metatag edit into the library, cache, and playlist.
+func (model *UIModel) handleMetatagsSavedMessage(message metatagsSavedMessage) tea.Cmd {
+	model.isMetatagsSaving = false
 
 	if message.err != nil {
 		if errors.Is(message.err, context.Canceled) {
 			return nil
 		}
 
-		model.PushNotification(fmt.Sprintf("could not save the file metatags x_x: %v", message.err))
+		model.PushNotification(fmt.Sprintf("could not save the metatags x_x: %v", message.err))
 		return nil
 	}
 
@@ -548,8 +545,13 @@ func (model *UIModel) handleFileMetatagsSavedMessage(message fileMetatagsSavedMe
 		model.PushNotification("there was an error when trying to save the library to cache x_x")
 	}
 
-	// The card keeps showing the track it was opened for, so refresh it with the saved tags.
-	if model.openOverlay == overlayFileMetatags && model.metatagsModel.TrackPath() == message.trackPath {
+	if model.openOverlay == overlayMusicBrainz && model.musicBrainzModel.TrackPath() == message.trackPath {
+		// the MusicBrainz overlay goes back to the now refreshed metatags card.
+		model.musicBrainzModel.Reset()
+		model.metatagsModel.Open(message.trackPath, message.metatags)
+		model.setOpenOverlay(overlayMetatags)
+	} else if model.openOverlay == overlayMetatags && model.metatagsModel.TrackPath() == message.trackPath {
+		// the card keeps showing the track it was opened for, so refresh it with the saved tags.
 		model.metatagsModel.Open(message.trackPath, message.metatags)
 	}
 
@@ -558,16 +560,128 @@ func (model *UIModel) handleFileMetatagsSavedMessage(message fileMetatagsSavedMe
 	return model.reconcileCovers()
 }
 
-// handleOpenFileMetatagsAction reads the track under the active view's cursor and opens its metatags card.
-func (model *UIModel) handleOpenFileMetatagsAction() tea.Cmd {
+// handleOpenMetatagsAction reads the track under the active view's cursor and opens its metatags card.
+func (model *UIModel) handleOpenMetatagsAction() tea.Cmd {
 	trackPath, hasTrack := model.selectedTrackPath()
 	if !hasTrack {
 		model.PushNotification("there is no track under the cursor w_w")
 		return nil
 	}
 
-	model.fileMetatagsGeneration++
-	return fileMetatagsLoadCommand(model.orchestratorContext, model.fileMetatagsGeneration, model.state, trackPath)
+	model.invalidateMusicBrainzMetatags()
+	model.metatagsGeneration++
+
+	return metatagsLoadCommand(model.orchestratorContext, model.metatagsGeneration, model.state, trackPath)
+}
+
+// handleMusicBrainzMetatagsAction starts a lookup for the metatags card's track.
+func (model *UIModel) handleMusicBrainzMetatagsAction() tea.Cmd {
+	if model.openOverlay != overlayMetatags {
+		return nil
+	}
+
+	model.invalidateMusicBrainzMetatags()
+
+	return musicBrainzMetatagsStartCommand(
+		model.orchestratorContext,
+		model.musicBrainzMetatagsGeneration,
+		model.metatagsModel.TrackPath(),
+		model.musicBrainzClient,
+		model.metatagsModel.Metatags(),
+	)
+}
+
+// handleMusicBrainzMetatagsStartMessage stores the lookup's cancel func and opens the overlay in loading mode.
+func (model *UIModel) handleMusicBrainzMetatagsStartMessage(message musicBrainzMetatagsStartMessage) tea.Cmd {
+	if model.openOverlay != overlayMetatags {
+		message.lookupCancel()
+		return nil
+	}
+	if message.generation != model.musicBrainzMetatagsGeneration {
+		message.lookupCancel()
+		return nil
+	}
+	if model.metatagsModel.TrackPath() != message.trackPath {
+		message.lookupCancel()
+		return nil
+	}
+
+	model.musicBrainzMetatagsCancel = message.lookupCancel
+	model.musicBrainzModel.Open(message.trackPath, message.metatags)
+	model.setOpenOverlay(overlayMusicBrainz)
+
+	return tea.Batch(
+		model.musicBrainzModel.StartSpinnerTick(),
+		waitForMusicBrainzMetatagsResultCommand(message.result),
+	)
+}
+
+// handleMusicBrainzMetatagsCancelAction aborts any current lookup and returns to the track's metatags view.
+func (model *UIModel) handleMusicBrainzMetatagsCancelAction() tea.Cmd {
+	model.invalidateMusicBrainzMetatags()
+	model.musicBrainzModel.Reset()
+	model.setOpenOverlay(overlayMetatags)
+
+	return nil
+}
+
+// handleMusicBrainzMetatagsResultMessage shows the diff review or reports a failure, if any.
+func (model *UIModel) handleMusicBrainzMetatagsResultMessage(message musicBrainzMetatagsResultMessage) tea.Cmd {
+	if message.generation != model.musicBrainzMetatagsGeneration {
+		return nil
+	}
+	if model.openOverlay != overlayMusicBrainz || model.musicBrainzModel.TrackPath() != message.trackPath {
+		return nil
+	}
+
+	model.cancelCurrentMusicBrainzMetatags()
+
+	if message.err != nil {
+		model.handleMusicBrainzMetatagsError(message.err)
+		return nil
+	}
+
+	model.showMusicBrainzMetatagsReview(message.metadata)
+
+	return nil
+}
+
+// showMusicBrainzMetatagsReview enters review mode, notifying and returning to metatags when no changes exist.
+func (model *UIModel) showMusicBrainzMetatagsReview(metadata musicbrainzapi.TrackMetadata) {
+	if model.musicBrainzModel.OpenReview(metadata) != 0 {
+		return
+	}
+
+	model.PushNotification("MusicBrainz proposed no metatag changes")
+	model.musicBrainzModel.Reset()
+	model.setOpenOverlay(overlayMetatags)
+}
+
+// handleMusicBrainzMetatagsError closes the MusicBrainz overlay and reports the lookup failure.
+func (model *UIModel) handleMusicBrainzMetatagsError(err error) {
+	model.musicBrainzModel.Reset()
+	model.setOpenOverlay(overlayMetatags)
+
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+
+	if errors.Is(err, musicbrainzapi.ErrAmbiguous) {
+		model.PushNotification("TODO: more than one musicbrainz candidate")
+		return
+	}
+
+	if errors.Is(err, musicbrainzapi.ErrNoMatch) {
+		model.PushNotification("no MusicBrainz match found for this track x_x")
+		return
+	}
+
+	if errors.Is(err, musicbrainzapi.ErrUnavailable) {
+		model.PushNotification("MusicBrainz is throttling or temporarily unavailable, wait a moment and try again x_x")
+		return
+	}
+
+	model.PushNotification(fmt.Sprintf("could not query MusicBrainz x_x: %v", err))
 }
 
 // handlePlaylistEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.

@@ -7,6 +7,7 @@ import (
 	"wired/internal/app/components/lastfm"
 	"wired/internal/app/components/librarystats"
 	"wired/internal/app/components/metatags"
+	"wired/internal/app/components/musicbrainz"
 	"wired/internal/app/components/onboarding"
 	"wired/internal/app/components/whichkey"
 )
@@ -56,10 +57,19 @@ func (model *UIModel) composeOverlays(base string) string {
 		))
 	}
 
-	// the file metatags overlay is a centered card.
-	if model.openOverlay == overlayFileMetatags {
+	// the metatags overlay is a centered card.
+	if model.openOverlay == overlayMetatags {
 		baseLayer.AddLayers(metatags.Anchor(
 			model.metatagsModel.Render(model.windowWidth, model.overlayWindowHeight()),
+			model.windowWidth,
+			model.overlayWindowHeight(),
+		))
+	}
+
+	// the MusicBrainz overlay is a centered card opened from the metatags overlay.
+	if model.openOverlay == overlayMusicBrainz {
+		baseLayer.AddLayers(musicbrainz.Anchor(
+			model.musicBrainzModel.Render(model.windowWidth, model.overlayWindowHeight()),
 			model.windowWidth,
 			model.overlayWindowHeight(),
 		))

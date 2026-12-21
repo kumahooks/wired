@@ -24,10 +24,10 @@ func copyTestTrack(t *testing.T, trackName string) string {
 	return trackPath
 }
 
-func TestLoadFileMetatagsReadsProperties(t *testing.T) {
+func TestLoadMetatagsReadsProperties(t *testing.T) {
 	t.Parallel()
 
-	metatags, err := LoadFileMetatags(context.Background(), filepath.Join("testdata", "complete_boa_fool.flac"))
+	metatags, err := LoadMetatags(context.Background(), filepath.Join("testdata", "complete_boa_fool.flac"))
 	require.NoError(t, err)
 	require.NotEmpty(t, metatags)
 
@@ -36,12 +36,12 @@ func TestLoadFileMetatagsReadsProperties(t *testing.T) {
 	assert.NotEmpty(t, metatags["ALBUM"])
 }
 
-func TestLoadFileMetatagsMissingFileErrors(t *testing.T) {
+func TestLoadMetatagsMissingFileErrors(t *testing.T) {
 	t.Parallel()
 
 	missingPath := filepath.Join(t.TempDir(), "missing.flac")
 
-	_, err := LoadFileMetatags(context.Background(), missingPath)
+	_, err := LoadMetatags(context.Background(), missingPath)
 	require.Error(t, err)
 	assert.True(
 		t,
@@ -51,23 +51,23 @@ func TestLoadFileMetatagsMissingFileErrors(t *testing.T) {
 	)
 }
 
-func TestLoadFileMetatagsCanceledContext(t *testing.T) {
+func TestLoadMetatagsCanceledContext(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, err := LoadFileMetatags(ctx, filepath.Join("testdata", "complete_boa_fool.flac"))
+	_, err := LoadMetatags(ctx, filepath.Join("testdata", "complete_boa_fool.flac"))
 	require.Error(t, err)
 	assert.ErrorIs(t, err, context.Canceled)
 }
 
-func TestSaveFileMetatagsWritesChangedProperties(t *testing.T) {
+func TestSaveMetatagsWritesChangedProperties(t *testing.T) {
 	t.Parallel()
 
 	trackPath := copyTestTrack(t, "complete_boa_fool.flac")
 
-	properties, audioFile, err := SaveFileMetatags(
+	properties, audioFile, err := SaveMetatags(
 		context.Background(),
 		trackPath,
 		map[string][]string{
@@ -84,24 +84,24 @@ func TestSaveFileMetatagsWritesChangedProperties(t *testing.T) {
 	assert.Equal(t, []string{"Edited"}, properties["TITLE"])
 	assert.ElementsMatch(t, []string{"ambient", "techno"}, properties["GENRE"])
 
-	reloadedProperties, err := LoadFileMetatags(context.Background(), trackPath)
+	reloadedProperties, err := LoadMetatags(context.Background(), trackPath)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Edited"}, reloadedProperties["TITLE"])
 	assert.ElementsMatch(t, []string{"ambient", "techno"}, reloadedProperties["GENRE"])
 }
 
-func TestSaveFileMetatagsOnlyTouchesGivenProperties(t *testing.T) {
+func TestSaveMetatagsOnlyTouchesGivenProperties(t *testing.T) {
 	t.Parallel()
 
 	trackPath := copyTestTrack(t, "complete_boa_fool.flac")
 
-	before, err := LoadFileMetatags(context.Background(), trackPath)
+	before, err := LoadMetatags(context.Background(), trackPath)
 	require.NoError(t, err)
 
-	_, _, err = SaveFileMetatags(context.Background(), trackPath, map[string][]string{"GENRE": {"ambient"}})
+	_, _, err = SaveMetatags(context.Background(), trackPath, map[string][]string{"GENRE": {"ambient"}})
 	require.NoError(t, err)
 
-	after, err := LoadFileMetatags(context.Background(), trackPath)
+	after, err := LoadMetatags(context.Background(), trackPath)
 	require.NoError(t, err)
 
 	assert.Equal(t, before["TITLE"], after["TITLE"])
@@ -110,25 +110,25 @@ func TestSaveFileMetatagsOnlyTouchesGivenProperties(t *testing.T) {
 	assert.Equal(t, []string{"ambient"}, after["GENRE"])
 }
 
-func TestSaveFileMetatagsRemovesEmptyProperties(t *testing.T) {
+func TestSaveMetatagsRemovesEmptyProperties(t *testing.T) {
 	t.Parallel()
 
 	trackPath := copyTestTrack(t, "complete_boa_fool.flac")
 
-	_, _, err := SaveFileMetatags(context.Background(), trackPath, map[string][]string{"ALBUM": nil})
+	_, _, err := SaveMetatags(context.Background(), trackPath, map[string][]string{"ALBUM": nil})
 	require.NoError(t, err)
 
-	reloadedProperties, err := LoadFileMetatags(context.Background(), trackPath)
+	reloadedProperties, err := LoadMetatags(context.Background(), trackPath)
 	require.NoError(t, err)
 	assert.Empty(t, reloadedProperties["ALBUM"])
 }
 
-func TestSaveFileMetatagsMissingFileErrors(t *testing.T) {
+func TestSaveMetatagsMissingFileErrors(t *testing.T) {
 	t.Parallel()
 
 	missingPath := filepath.Join(t.TempDir(), "missing.flac")
 
-	_, _, err := SaveFileMetatags(context.Background(), missingPath, map[string][]string{"TITLE": {"Edited"}})
+	_, _, err := SaveMetatags(context.Background(), missingPath, map[string][]string{"TITLE": {"Edited"}})
 	require.Error(t, err)
 	assert.True(
 		t,
@@ -138,18 +138,18 @@ func TestSaveFileMetatagsMissingFileErrors(t *testing.T) {
 	)
 }
 
-func TestSaveFileMetatagsCanceledContext(t *testing.T) {
+func TestSaveMetatagsCanceledContext(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, _, err := SaveFileMetatags(ctx, filepath.Join("testdata", "complete_boa_fool.flac"), nil)
+	_, _, err := SaveMetatags(ctx, filepath.Join("testdata", "complete_boa_fool.flac"), nil)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, context.Canceled)
 }
 
-func TestLoadFileMetatagsReadsMultipleValues(t *testing.T) {
+func TestLoadMetatagsReadsMultipleValues(t *testing.T) {
 	t.Parallel()
 
 	testData, err := os.ReadFile(filepath.Join("testdata", "complete_boa_fool.flac"))
@@ -168,7 +168,7 @@ func TestLoadFileMetatagsReadsMultipleValues(t *testing.T) {
 
 	file.Close()
 
-	metatags, err := LoadFileMetatags(context.Background(), trackPath)
+	metatags, err := LoadMetatags(context.Background(), trackPath)
 	require.NoError(t, err)
 
 	genres := metatags["GENRE"]

@@ -90,13 +90,19 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case coverAppliedMessage:
 		commands = append(commands, model.handleCoverAppliedMessage(message))
 
-	// File metatags:
+	// Metatags:
 	// the tags of the track the card was opened for have been read.
-	case fileMetatagsLoadedMessage:
-		commands = append(commands, model.handleFileMetatagsLoadedMessage(message))
-	// the edited metatags of the card's track have been written and re-read.
-	case fileMetatagsSavedMessage:
-		commands = append(commands, model.handleFileMetatagsSavedMessage(message))
+	case metatagsLoadedMessage:
+		commands = append(commands, model.handleMetatagsLoadedMessage(message))
+	// the edited metatags of the card's track have been written and read again.
+	case metatagsSavedMessage:
+		commands = append(commands, model.handleMetatagsSavedMessage(message))
+	// the MusicBrainz lookup started.
+	case musicBrainzMetatagsStartMessage:
+		commands = append(commands, model.handleMusicBrainzMetatagsStartMessage(message))
+	// the MusicBrainz lookup settled.
+	case musicBrainzMetatagsResultMessage:
+		commands = append(commands, model.handleMusicBrainzMetatagsResultMessage(message))
 
 	// Last.fm messages.
 	case lastfmGetTokenStartMessage:
@@ -123,17 +129,19 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case vaultWriteResultMessage:
 		commands = append(commands, model.handleVaultWriteResultMessage(message))
 
-	// File metatags edit inputs blink their virtual cursor through this message.
+	// Metatags edit inputs blink their virtual cursor through this message.
 	// TODO: like the spinner, maybe this needs a per-owner routing...
 	case cursor.BlinkMsg:
-		if model.openOverlay == overlayFileMetatags && model.metatagsModel.IsEditing() {
+		if model.openOverlay == overlayMetatags && model.metatagsModel.IsEditing() {
 			commands = append(commands, model.handleComponentAction(model.metatagsModel.HandleMessage(message)))
 		}
 
 	// Spinner frames are forwarded to the component owning the running spinner.
-	// TODO: with a second spinner consumer this needs per-owner routing...
 	case spinner.TickMsg:
 		if command := model.lastfmModel.UpdateSpinner(message); command != nil {
+			commands = append(commands, command)
+		}
+		if command := model.musicBrainzModel.UpdateSpinner(message); command != nil {
 			commands = append(commands, command)
 		}
 
@@ -147,7 +155,7 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			commands = append(commands, command)
 		}
 	case tea.PasteMsg:
-		if model.openOverlay == overlayFileMetatags && model.metatagsModel.IsEditing() && !model.isFileMetatagsSaving {
+		if model.openOverlay == overlayMetatags && model.metatagsModel.IsEditing() && !model.isMetatagsSaving {
 			commands = append(commands, model.handleComponentAction(model.metatagsModel.HandleMessage(message)))
 		}
 	}
@@ -187,6 +195,20 @@ func (model *UIModel) cancelCurrentLastfmAuthentication() {
 	}
 }
 
+// cancelCurrentMusicBrainzMetatags aborts the current MusicBrainz lookup, if any, so its request goroutine can exit.
+func (model *UIModel) cancelCurrentMusicBrainzMetatags() {
+	if model.musicBrainzMetatagsCancel != nil {
+		model.musicBrainzMetatagsCancel()
+		model.musicBrainzMetatagsCancel = nil
+	}
+}
+
+// invalidateMusicBrainzMetatags cancels any pending lookup and tags its start and result messages as stale.
+func (model *UIModel) invalidateMusicBrainzMetatags() {
+	model.cancelCurrentMusicBrainzMetatags()
+	model.musicBrainzMetatagsGeneration++
+}
+
 func (model *UIModel) handleWindowResize(message tea.WindowSizeMsg) tea.Cmd {
 	model.windowWidth = message.Width
 	model.windowHeight = message.Height
@@ -201,10 +223,12 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 
-	// TODO: in-flight metatag saves can be interrupted midway and potentially screwing things up...
+	// TODO: running metatag saves can be interrupted midway and potentially screw things up...
 	if key.Matches(message, model.keyMap.Quit) {
 		model.cancelCurrentLibraryDiscovery()
 		model.cancelCurrentLastfmAuthentication()
+		model.cancelCurrentMusicBrainzMetatags()
+
 		return tea.Quit
 	}
 
@@ -218,7 +242,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	}
 
 	// A metatag write freezes the keys.
-	if model.isFileMetatagsSaving {
+	if model.isMetatagsSaving {
 		return nil
 	}
 
@@ -230,11 +254,19 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 
 	// The view overlays are modal too, consuming every key while open.
 	if model.openOverlay != overlayNone {
-		if model.openOverlay == overlayFileMetatags && model.metatagsModel.IsEditing() {
+		if model.openOverlay == overlayMusicBrainz {
+			return model.handleComponentAction(model.musicBrainzModel.HandleMessage(message))
+		}
+
+		if model.openOverlay == overlayMetatags && model.metatagsModel.IsEditing() {
 			return model.handleComponentAction(model.metatagsModel.HandleMessage(message))
 		}
 
 		if key.Matches(message, model.keyMap.GoBack) {
+			if model.openOverlay == overlayMetatags {
+				model.invalidateMusicBrainzMetatags()
+			}
+
 			model.setOpenOverlay(overlayNone)
 			return nil
 		}
@@ -244,7 +276,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 			return model.handleComponentAction(model.libraryStatsModel.HandleMessage(message))
 		case overlayLastfm:
 			return model.handleComponentAction(model.lastfmModel.HandleMessage(message))
-		case overlayFileMetatags:
+		case overlayMetatags:
 			return model.handleComponentAction(model.metatagsModel.HandleMessage(message))
 		case overlayOnboarding:
 			return model.handleComponentAction(model.onboardingModel.HandleMessage(message))
@@ -377,21 +409,22 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		model.setOpenOverlay(overlayLastfm)
 		model.lastfmModel.Open()
 		return nil
-	case action.OpenFileMetatagsAction:
-		return model.handleOpenFileMetatagsAction()
+	case action.OpenMetatagsAction:
+		return model.handleOpenMetatagsAction()
 
-	// File metatags actions.
-	case action.FileMetatagsSaveAction:
-		return model.handleFileMetatagsSaveAction(act.TrackPath, audio.FileMetatags(act.Changes))
-	case action.FileMetatagsValidationFailedAction:
+	// Metatags actions.
+	case action.MetatagsSaveAction:
+		return model.handleMetatagsSaveAction(act.TrackPath, audio.Metatags(act.Changes))
+	case action.MetatagsValidationFailedAction:
 		for _, message := range act.Messages {
 			model.PushNotification(message)
 		}
 
 		return act.Command
-	case action.FileMetatagsMusicBrainzAction:
-		model.PushNotification("TODO")
-		return nil
+	case action.MusicBrainzMetatagsAction:
+		return model.handleMusicBrainzMetatagsAction()
+	case action.MusicBrainzMetatagsCancelAction:
+		return model.handleMusicBrainzMetatagsCancelAction()
 
 	// Playlist enqueue and pop actions.
 	case action.EnqueueAction:
@@ -456,6 +489,8 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 	case action.QuitAction:
 		model.cancelCurrentLibraryDiscovery()
 		model.cancelCurrentLastfmAuthentication()
+		model.cancelCurrentMusicBrainzMetatags()
+
 		return tea.Quit
 	case action.OpenConfirmDialogAction:
 		model.dialogModel.Open(act.Text, act.ConfirmLabel, act.CancelLabel, act.ConfirmAction)

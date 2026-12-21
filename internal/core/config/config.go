@@ -48,7 +48,7 @@ type ActionsMapping struct {
 	PlayMode        []string `toml:"play_mode"`
 	ClearPlaylist   []string `toml:"clear_playlist"`
 	ToggleMute      []string `toml:"toggle_mute"`
-	FileMetatags    []string `toml:"file_metatags"`
+	Metatags        []string `toml:"metatags"`
 }
 
 type KeybindMapping struct {
@@ -205,7 +205,7 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.actions.play_mode", config.Keybinds.Actions.PlayMode)
 	nonEmptyArray("keybinds.actions.clear_playlist", config.Keybinds.Actions.ClearPlaylist)
 	nonEmptyArray("keybinds.actions.toggle_mute", config.Keybinds.Actions.ToggleMute)
-	nonEmptyArray("keybinds.actions.file_metatags", config.Keybinds.Actions.FileMetatags)
+	nonEmptyArray("keybinds.actions.metatags", config.Keybinds.Actions.Metatags)
 
 	nonEmptyArray("keybinds.view_library", config.Keybinds.ViewLibrary)
 	nonEmptyArray("keybinds.view_playlist", config.Keybinds.ViewPlaylist)

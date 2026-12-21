@@ -7,7 +7,7 @@ import (
 	"wired/internal/core/theme"
 )
 
-// Style holds the component-specific lipgloss styles for the file metatags screen.
+// Style holds the lipgloss styles for the metatags screen.
 type Style struct {
 	frame           lipgloss.Style // the bordered overlay card the whole view renders within.
 	header          lipgloss.Style // renders the screen title.

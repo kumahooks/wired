@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"wired/internal/core/audio"
+	"wired/internal/core/metatagfields"
 	"wired/internal/core/testutil"
 )
 
@@ -23,8 +24,8 @@ func newTestModel(t *testing.T) *Model {
 }
 
 // sampleMetatags returns a representative tag set for the render tests.
-func sampleMetatags() audio.FileMetatags {
-	return audio.FileMetatags{
+func sampleMetatags() audio.Metatags {
+	return audio.Metatags{
 		"TITLE":       {"Xtal"},
 		"ALBUM":       {"Selected Ambient Works 85-92"},
 		"ARTIST":      {"Aphex Twin"},
@@ -147,8 +148,20 @@ func TestRenderShowsSeparateTrackNumberAndTotal(t *testing.T) {
 	lines := strings.Split(rendered, "\n")
 
 	assert.NotContains(t, rendered, "1/13", "the track position must not be rendered as a single value:\n%s", rendered)
-	assert.Contains(t, findLineContaining(t, lines, trackNumberLabel), "1", "render output:\n%s", rendered)
-	assert.Contains(t, findLineContaining(t, lines, trackTotalLabel), "13", "render output:\n%s", rendered)
+	assert.Contains(
+		t,
+		findLineContaining(t, lines, metatagfields.TrackNumberLabel),
+		"1",
+		"render output:\n%s",
+		rendered,
+	)
+	assert.Contains(
+		t,
+		findLineContaining(t, lines, metatagfields.TrackTotalLabel),
+		"13",
+		"render output:\n%s",
+		rendered,
+	)
 }
 
 func TestRenderMissingValuesShowPlaceholder(t *testing.T) {
@@ -174,14 +187,14 @@ func TestRenderSanitizesValues(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{
+	model.Open(testTrackPath, audio.Metatags{
 		"TITLE": {"\x1b[31mred\x1b[0m\x00\nnext"},
 	})
 
 	require.NotEmpty(t, model.trackRows)
-	assert.Contains(t, model.trackRows[0].value, "red next", "newlines must fold into spaces")
-	assert.NotContains(t, model.trackRows[0].value, "\x1b", "ANSI sequences must be stripped")
-	assert.NotContains(t, model.trackRows[0].value, "\x00", "control characters must be folded into spaces")
+	assert.Contains(t, model.trackRows[0].Value, "red next", "newlines must fold into spaces")
+	assert.NotContains(t, model.trackRows[0].Value, "\x1b", "ANSI sequences must be stripped")
+	assert.NotContains(t, model.trackRows[0].Value, "\x00", "control characters must be folded into spaces")
 }
 
 func TestRenderStaysContentSized(t *testing.T) {
@@ -246,7 +259,7 @@ func TestRenderWrapsLongValuesWithoutDroppingThem(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{
+	model.Open(testTrackPath, audio.Metatags{
 		"GENRE": {
 			"Alternative Rock",
 			"Indie Rock",

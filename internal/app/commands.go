@@ -15,6 +15,7 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/cover"
+	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/terminal"
 	"wired/internal/core/vault"
@@ -152,17 +153,17 @@ func deleteCoverImagesCommand(imageIDs []int) tea.Cmd {
 	return tea.Raw(terminal.DeleteGraphics(imageIDs))
 }
 
-// fileMetatagsLoadCommand reads a track's metatags without blocking Update.
-func fileMetatagsLoadCommand(
+// metatagsLoadCommand reads a track's metatags without blocking Update.
+func metatagsLoadCommand(
 	orchestratorContext context.Context,
 	generation uint64,
 	state uiState,
 	trackPath string,
 ) tea.Cmd {
 	return func() tea.Msg {
-		metatags, err := audio.LoadFileMetatags(orchestratorContext, trackPath)
+		metatags, err := audio.LoadMetatags(orchestratorContext, trackPath)
 
-		return fileMetatagsLoadedMessage{
+		return metatagsLoadedMessage{
 			state:      state,
 			trackPath:  trackPath,
 			metatags:   metatags,
@@ -172,21 +173,63 @@ func fileMetatagsLoadCommand(
 	}
 }
 
-// fileMetatagsSaveCommand writes a track's changed properties and re-reads the file without blocking Update.
-func fileMetatagsSaveCommand(
+// metatagsSaveCommand writes a track's changed properties and reads the file again without blocking Update.
+func metatagsSaveCommand(
 	orchestratorContext context.Context,
 	trackPath string,
-	changes audio.FileMetatags,
+	changes audio.Metatags,
 ) tea.Cmd {
 	return func() tea.Msg {
-		metatags, audioFile, err := audio.SaveFileMetatags(orchestratorContext, trackPath, changes)
+		metatags, audioFile, err := audio.SaveMetatags(orchestratorContext, trackPath, changes)
 
-		return fileMetatagsSavedMessage{
+		return metatagsSavedMessage{
 			trackPath: trackPath,
 			metatags:  metatags,
 			audioFile: audioFile,
 			err:       err,
 		}
+	}
+}
+
+// musicBrainzMetatagsStartCommand launches the MusicBrainz lookup goroutine and returns a StartMessage.
+func musicBrainzMetatagsStartCommand(
+	orchestratorContext context.Context,
+	generation uint64,
+	trackPath string,
+	musicBrainzClient *musicbrainzapi.Client,
+	metatags audio.Metatags,
+) tea.Cmd {
+	return func() tea.Msg {
+		lookupContext, lookupCancel := context.WithCancel(orchestratorContext)
+
+		resultChannel := make(chan musicBrainzMetatagsResultMessage, 1)
+		go func() {
+			defer lookupCancel()
+
+			metadata, err := musicBrainzClient.Lookup(lookupContext, metatags)
+
+			resultChannel <- musicBrainzMetatagsResultMessage{
+				generation: generation,
+				trackPath:  trackPath,
+				metadata:   metadata,
+				err:        err,
+			}
+		}()
+
+		return musicBrainzMetatagsStartMessage{
+			result:       resultChannel,
+			lookupCancel: lookupCancel,
+			generation:   generation,
+			trackPath:    trackPath,
+			metatags:     metatags,
+		}
+	}
+}
+
+// waitForMusicBrainzMetatagsResultCommand blocks on the lookup result channel so the result re-enters Update when ready.
+func waitForMusicBrainzMetatagsResultCommand(result <-chan musicBrainzMetatagsResultMessage) tea.Cmd {
+	return func() tea.Msg {
+		return <-result
 	}
 }
 

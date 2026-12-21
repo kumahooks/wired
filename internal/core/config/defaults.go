@@ -65,7 +65,7 @@ func Defaults() Config {
 				PlayMode:        []string{"m"},
 				ClearPlaylist:   []string{"X"},
 				ToggleMute:      []string{"v"},
-				FileMetatags:    []string{"V"},
+				Metatags:        []string{"V"},
 			},
 		},
 	}

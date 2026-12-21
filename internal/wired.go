@@ -15,6 +15,7 @@ import (
 	"wired/internal/core/broker"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
+	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/vault"
 )
@@ -45,6 +46,9 @@ type WiredOrchestrator struct {
 	// scrobbleClient holds the reference to the last.fm API client (dealing with scrobbling), and is shared with uiModel.
 	scrobbleClient *scrobble.Client
 
+	// musicBrainzClient holds the reference to the MusicBrainz API client, and is shared with uiModel.
+	musicBrainzClient *musicbrainzapi.Client
+
 	// vaultStore holds the reference to the secret store, and is shared with uiModel.
 	vaultStore *vault.Store
 
@@ -72,6 +76,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	orchestrator.library = audio.NewLibrary()
 	orchestrator.player = audio.StartPlayer(orchestrator.cancelContext)
 	orchestrator.scrobbleClient = scrobble.New()
+	orchestrator.musicBrainzClient = musicbrainzapi.New()
 	orchestrator.vaultStore = vault.New()
 	orchestrator.appStateStore = appstate.New()
 	orchestrator.events = broker.New[tea.Msg]()
@@ -93,6 +98,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 		orchestrator.library,
 		orchestrator.player,
 		orchestrator.scrobbleClient,
+		orchestrator.musicBrainzClient,
 		orchestrator.vaultStore,
 		orchestrator.appStateStore,
 		orchestrator.Publish,

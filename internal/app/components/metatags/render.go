@@ -7,9 +7,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"wired/internal/core/measure"
+	"wired/internal/core/metatagfields"
 )
 
-// Render draws the file metatags overlay card.
+// Render draws the metatags overlay card.
 func (model *Model) Render(windowWidth int, windowHeight int) string {
 	windowWidth = max(windowWidth, 0)
 	windowHeight = max(windowHeight, 0)
@@ -38,8 +39,8 @@ func (model *Model) renderContent(contentWidth int) string {
 		return lipgloss.JoinVertical(
 			lipgloss.Left,
 			header,
-			model.renderEditCard(trackCardTitle, trackCard, contentWidth),
-			model.renderEditCard(releaseCardTitle, releaseCard, contentWidth),
+			model.renderEditCard(trackCardTitle, metatagfields.TrackCard, contentWidth),
+			model.renderEditCard(releaseCardTitle, metatagfields.ReleaseCard, contentWidth),
 			buttons,
 		)
 	}
@@ -66,7 +67,7 @@ func (model *Model) renderSmallWindow(contentWidth int) string {
 }
 
 // renderCard wraps the titled rows in a bordered box.
-func (model *Model) renderCard(title string, rows []tagRow, labelWidth int, contentWidth int) string {
+func (model *Model) renderCard(title string, rows []metatagfields.Row, labelWidth int, contentWidth int) string {
 	innerWidth := max(contentWidth-borderWidth, 0)
 	lines := make([]string, 0, len(rows)+1)
 	lines = append(lines, model.style.cardTitle.Render(title))
@@ -79,13 +80,13 @@ func (model *Model) renderCard(title string, rows []tagRow, labelWidth int, cont
 }
 
 // renderEditCard wraps the titled edit rows of one card in a bordered box.
-func (model *Model) renderEditCard(title string, card tagCard, contentWidth int) string {
+func (model *Model) renderEditCard(title string, card metatagfields.Card, contentWidth int) string {
 	lines := make([]string, 0, len(model.editOrder)+1)
 	lines = append(lines, model.style.cardTitle.Render(title))
 
 	for _, key := range model.editOrder {
 		editInput := model.editInputs[key]
-		if editInput.field.card != card {
+		if editInput.field.Card != card {
 			continue
 		}
 
@@ -96,29 +97,29 @@ func (model *Model) renderEditCard(title string, card tagCard, contentWidth int)
 }
 
 // renderEditRow draws a "{label} {input}" right-aligned row.
-func (model *Model) renderEditRow(key editFieldKey) string {
+func (model *Model) renderEditRow(key metatagfields.FieldKey) string {
 	labelStyle := model.style.rowLabel
 	if key == model.focusedField {
 		labelStyle = model.style.rowLabelFocused
 	}
 
 	editInput := model.editInputs[key]
-	label := labelStyle.Width(labelColumnWidth).Render(editInput.field.label)
+	label := labelStyle.Width(labelColumnWidth).Render(editInput.field.Label)
 	input := lipgloss.NewStyle().Width(editInputWidth).Align(lipgloss.Right).Render(editInput.input.View())
 
 	return lipgloss.JoinHorizontal(lipgloss.Top, label, editLabelGap, input)
 }
 
 // renderRowLines draws a "{label} {value}" row. A value that fits is right-aligned.
-func (model *Model) renderRowLines(row tagRow, labelWidth int, innerWidth int) []string {
+func (model *Model) renderRowLines(row metatagfields.Row, labelWidth int, innerWidth int) []string {
 	valueWidth := max(innerWidth-labelWidth, 1)
-	valueLines := model.valueLines(row.value, valueWidth)
+	valueLines := model.valueLines(row.Value, valueWidth)
 	lines := make([]string, 0, len(valueLines))
 
 	for index, valueLine := range valueLines {
 		label := strings.Repeat(" ", labelWidth)
 		if index == 0 {
-			label = model.style.rowLabel.Width(labelWidth).Render(row.label)
+			label = model.style.rowLabel.Width(labelWidth).Render(row.Label)
 		}
 
 		lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, label, valueLine))

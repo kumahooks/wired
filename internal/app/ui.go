@@ -14,6 +14,7 @@ import (
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/librarystats"
 	"wired/internal/app/components/metatags"
+	"wired/internal/app/components/musicbrainz"
 	"wired/internal/app/components/notification"
 	"wired/internal/app/components/onboarding"
 	"wired/internal/app/components/playlist"
@@ -24,6 +25,7 @@ import (
 	"wired/internal/core/config"
 	"wired/internal/core/cover"
 	"wired/internal/core/keymap"
+	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/terminal"
 	"wired/internal/core/theme"
@@ -88,8 +90,12 @@ type UIModel struct {
 	// playbackProgressGeneration tags the in-flight progress-bar tick chain, incremented each time a track starts playing.
 	playbackProgressGeneration uint64
 
-	fileMetatagsGeneration uint64 // tags the in-flight metatag read.
-	isFileMetatagsSaving   bool   // true while a metatag write is in flight, freezing the keys.
+	metatagsGeneration uint64 // tags the running metatag read.
+	isMetatagsSaving   bool   // true while a metatag write is running, freezing the keys.
+
+	musicBrainzClient             *musicbrainzapi.Client // the orchestrator's owned MusicBrainz client.
+	musicBrainzMetatagsGeneration uint64                 // tags the running MusicBrainz lookup, incremented each time one starts.
+	musicBrainzMetatagsCancel     context.CancelFunc     // aborts the current MusicBrainz lookup, if any.
 
 	// terminalFeatures tracks what the running terminal can render.
 	terminalFeatures terminal.Features
@@ -107,6 +113,7 @@ type UIModel struct {
 	libraryStatsModel   *librarystats.Model
 	lastfmModel         *lastfm.Model
 	metatagsModel       *metatags.Model
+	musicBrainzModel    *musicbrainz.Model
 	whichkeyModel       *whichkey.Model
 	notificationModel   *notification.Model
 	dialogModel         *dialog.Model
@@ -125,6 +132,7 @@ func New(
 	audioLibrary *audio.Library,
 	player *audio.Player,
 	scrobbleClient *scrobble.Client,
+	musicBrainzClient *musicbrainzapi.Client,
 	vaultStore *vault.Store,
 	appStateStore *appstate.Store,
 	publishMessage func(msg tea.Msg),
@@ -138,6 +146,7 @@ func New(
 		library:             audioLibrary,
 		player:              player,
 		scrobbleClient:      scrobbleClient,
+		musicBrainzClient:   musicBrainzClient,
 		vaultStore:          vaultStore,
 		appStateStore:       appStateStore,
 		coverManager:        cover.NewManager(),
@@ -147,6 +156,7 @@ func New(
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		lastfmModel:         lastfm.New(defaultKeyMap, scrobbleClient),
 		metatagsModel:       metatags.New(defaultKeyMap),
+		musicBrainzModel:    musicbrainz.New(defaultKeyMap),
 		whichkeyModel:       whichkey.New(),
 		notificationModel:   notification.New(),
 		dialogModel:         dialog.New(),
@@ -212,7 +222,7 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			action.Binding{Keys: model.keyMap.Actions.Lastfm, Action: action.OpenLastfmAction{}},
 			action.Binding{Keys: model.keyMap.Actions.Enqueue, Action: action.EnqueueAction{ClearBefore: false}},
 			action.Binding{Keys: model.keyMap.Actions.EnqueueAndClear, Action: action.EnqueueAction{ClearBefore: true}},
-			action.Binding{Keys: model.keyMap.Actions.FileMetatags, Action: action.OpenFileMetatagsAction{}},
+			action.Binding{Keys: model.keyMap.Actions.Metatags, Action: action.OpenMetatagsAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
 		)
 	case uiPlaylist:
@@ -225,7 +235,7 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			action.Binding{Keys: model.keyMap.Actions.RepeatMode, Action: action.ToggleRepeatModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.PlayMode, Action: action.TogglePlayModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ClearPlaylist, Action: action.ClearPlaylistAction{}},
-			action.Binding{Keys: model.keyMap.Actions.FileMetatags, Action: action.OpenFileMetatagsAction{}},
+			action.Binding{Keys: model.keyMap.Actions.Metatags, Action: action.OpenMetatagsAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
 		)
 	}

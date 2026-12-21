@@ -10,6 +10,7 @@ import (
 
 	"wired/internal/app/action"
 	"wired/internal/core/audio"
+	"wired/internal/core/metatagfields"
 	"wired/internal/core/testutil"
 )
 
@@ -43,7 +44,7 @@ func pressShiftTab(model *Model) action.Action {
 }
 
 // setInputValue replaces a field's input value.
-func setInputValue(model *Model, key editFieldKey, value string) {
+func setInputValue(model *Model, key metatagfields.FieldKey, value string) {
 	editInput := model.editInputs[key]
 	editInput.input.SetValue(value)
 
@@ -51,15 +52,15 @@ func setInputValue(model *Model, key editFieldKey, value string) {
 }
 
 // setFocus moves both focus cursors into the given state.
-func setFocus(model *Model, focusedField editFieldKey, cursorPosition int) {
+func setFocus(model *Model, focusedField metatagfields.FieldKey, cursorPosition int) {
 	model.focusedField = focusedField
 	model.cursorPosition = cursorPosition
 	model.syncInputFocus()
 }
 
-// audioFileMetatagsWithYearOnly builds a tag set whose release date only carries YEAR.
-func audioFileMetatagsWithYearOnly() audio.FileMetatags {
-	return audio.FileMetatags{
+// audioMetatagsWithYearOnly builds a tag set whose release date only carries YEAR.
+func audioMetatagsWithYearOnly() audio.Metatags {
+	return audio.Metatags{
 		"TITLE": {"Year only"},
 		"YEAR":  {"1992"},
 	}
@@ -75,8 +76,8 @@ func typeDigits(model *Model, digits string) {
 func assertValidationFailedAction(t *testing.T, returnedAction action.Action, wantMessages []string) {
 	t.Helper()
 
-	validationFailedAction, ok := returnedAction.(action.FileMetatagsValidationFailedAction)
-	require.True(t, ok, "returned action = %T, want action.FileMetatagsValidationFailedAction", returnedAction)
+	validationFailedAction, ok := returnedAction.(action.MetatagsValidationFailedAction)
+	require.True(t, ok, "returned action = %T, want action.MetatagsValidationFailedAction", returnedAction)
 	assert.Equal(t, wantMessages, validationFailedAction.Messages)
 	require.NotNil(t, validationFailedAction.Command, "a rejected save must keep the focus command")
 }
@@ -89,7 +90,7 @@ func TestOpenStartsInDisplayMode(t *testing.T) {
 	assert.False(t, model.IsEditing())
 	assert.Equal(t, displayMode, model.mode)
 	assert.Zero(t, model.cursorPosition)
-	assert.Equal(t, noEditFieldKey, model.focusedField)
+	assert.Equal(t, metatagfields.NoFieldKey, model.focusedField)
 	assert.Equal(t, testTrackPath, model.TrackPath())
 	assert.Equal(t, editButtonLabel, model.currentButton().label)
 }
@@ -103,8 +104,8 @@ func TestSelectEditStartsEditingTheFirstField(t *testing.T) {
 	require.Len(t, model.editInputs, 10)
 	require.Len(t, model.editOrder, 10)
 	assert.Zero(t, model.cursorPosition)
-	assert.Equal(t, titleFieldKey, model.focusedField)
-	assert.True(t, model.editInputs[titleFieldKey].input.Focused(), "the first input must start focused")
+	assert.Equal(t, metatagfields.TitleFieldKey, model.focusedField)
+	assert.True(t, model.editInputs[metatagfields.TitleFieldKey].input.Focused(), "the first input must start focused")
 
 	for _, key := range model.editOrder[1:] {
 		assert.False(t, model.editInputs[key].input.Focused(), "input %s must start blurred", key)
@@ -116,58 +117,58 @@ func TestTabCyclesTheFocusRingAndWraps(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		startField  editFieldKey
+		startField  metatagfields.FieldKey
 		startButton int
 		forward     bool
-		wantField   editFieldKey
+		wantField   metatagfields.FieldKey
 		wantButton  int
 	}{
 		{
 			name:        "first field to second field",
-			startField:  titleFieldKey,
+			startField:  metatagfields.TitleFieldKey,
 			startButton: 0,
 			forward:     true,
-			wantField:   albumFieldKey,
+			wantField:   metatagfields.AlbumFieldKey,
 			wantButton:  0,
 		},
 		{
 			name:        "last field to save",
-			startField:  genreFieldKey,
+			startField:  metatagfields.GenreFieldKey,
 			startButton: 0,
 			forward:     true,
-			wantField:   noEditFieldKey,
+			wantField:   metatagfields.NoFieldKey,
 			wantButton:  0,
 		},
 		{
 			name:        "save to cancel",
-			startField:  noEditFieldKey,
+			startField:  metatagfields.NoFieldKey,
 			startButton: 0,
 			forward:     true,
-			wantField:   noEditFieldKey,
+			wantField:   metatagfields.NoFieldKey,
 			wantButton:  1,
 		},
 		{
 			name:        "cancel moves to the first field",
-			startField:  noEditFieldKey,
+			startField:  metatagfields.NoFieldKey,
 			startButton: 1,
 			forward:     true,
-			wantField:   titleFieldKey,
+			wantField:   metatagfields.TitleFieldKey,
 			wantButton:  1,
 		},
 		{
 			name:        "first field wraps back to cancel",
-			startField:  titleFieldKey,
+			startField:  metatagfields.TitleFieldKey,
 			startButton: 0,
 			forward:     false,
-			wantField:   noEditFieldKey,
+			wantField:   metatagfields.NoFieldKey,
 			wantButton:  1,
 		},
 		{
 			name:        "cancel moves back to save",
-			startField:  noEditFieldKey,
+			startField:  metatagfields.NoFieldKey,
 			startButton: 1,
 			forward:     false,
-			wantField:   noEditFieldKey,
+			wantField:   metatagfields.NoFieldKey,
 			wantButton:  0,
 		},
 	}
@@ -210,7 +211,7 @@ func TestTypingUpdatesTheFocusedInput(t *testing.T) {
 
 	model.HandleMessage(tea.KeyPressMsg{Code: 'Z', Text: "Z"})
 
-	assert.Equal(t, "XtalZ", model.editInputs[titleFieldKey].input.Value())
+	assert.Equal(t, "XtalZ", model.editInputs[metatagfields.TitleFieldKey].input.Value())
 }
 
 func TestLeftAndRightMoveTheTextCursorInsideAnInput(t *testing.T) {
@@ -222,7 +223,7 @@ func TestLeftAndRightMoveTheTextCursorInsideAnInput(t *testing.T) {
 	model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyLeft})
 	model.HandleMessage(tea.KeyPressMsg{Code: 'Z', Text: "Z"})
 
-	assert.Equal(t, "XtaZl", model.editInputs[titleFieldKey].input.Value())
+	assert.Equal(t, "XtaZl", model.editInputs[metatagfields.TitleFieldKey].input.Value())
 }
 
 func TestEscapeCancelsEditingAndRestoresTheRows(t *testing.T) {
@@ -230,16 +231,16 @@ func TestEscapeCancelsEditingAndRestoresTheRows(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, titleFieldKey, "discarded")
+	setInputValue(model, metatagfields.TitleFieldKey, "discarded")
 
 	model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	assert.False(t, model.IsEditing())
 	assert.Equal(t, displayMode, model.mode)
 	assert.Zero(t, model.cursorPosition)
-	assert.Equal(t, noEditFieldKey, model.focusedField)
+	assert.Equal(t, metatagfields.NoFieldKey, model.focusedField)
 	require.Len(t, model.trackRows, 5)
-	assert.Equal(t, "Xtal", model.trackRows[0].value)
+	assert.Equal(t, "Xtal", model.trackRows[0].Value)
 }
 
 func TestCancelButtonCancelsEditing(t *testing.T) {
@@ -247,13 +248,13 @@ func TestCancelButtonCancelsEditing(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, titleFieldKey, "discarded")
-	setFocus(model, noEditFieldKey, 1)
+	setInputValue(model, metatagfields.TitleFieldKey, "discarded")
+	setFocus(model, metatagfields.NoFieldKey, 1)
 
 	model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	assert.False(t, model.IsEditing())
-	assert.Equal(t, "Xtal", model.trackRows[0].value)
+	assert.Equal(t, "Xtal", model.trackRows[0].Value)
 }
 
 func TestSaveKeepsEditingUntilTheRootConfirms(t *testing.T) {
@@ -261,14 +262,14 @@ func TestSaveKeepsEditingUntilTheRootConfirms(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, titleFieldKey, "Edited")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TitleFieldKey, "Edited")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{titleProperty: {"Edited"}},
+		Changes:   map[string][]string{metatagfields.TitleProperty: {"Edited"}},
 	}, returnedAction)
 	assert.True(t, model.IsEditing(), "the root owns leaving edit mode once the write lands")
 }
@@ -278,7 +279,7 @@ func TestSaveWithoutChangesLeavesEditModeWithoutAnAction(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setFocus(model, noEditFieldKey, 0)
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
@@ -291,14 +292,14 @@ func TestSaveSplitsMultiValueFieldsOnTheSeparator(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, genreFieldKey, "ambient; techno ; ")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.GenreFieldKey, "ambient; techno ; ")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{genreProperty: {"ambient", "techno"}},
+		Changes:   map[string][]string{metatagfields.GenreProperty: {"ambient", "techno"}},
 	}, returnedAction)
 }
 
@@ -306,23 +307,23 @@ func TestSaveWritesSingleValueFieldsOnce(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{"TITLE": {"First", "Second"}})
+	model.Open(testTrackPath, audio.Metatags{"TITLE": {"First", "Second"}})
 	startEditing(t, model)
 
 	require.Equal(
 		t,
 		"First",
-		model.editInputs[titleFieldKey].input.Value(),
+		model.editInputs[metatagfields.TitleFieldKey].input.Value(),
 		"single-value fields seed from the first value",
 	)
-	setInputValue(model, titleFieldKey, "Edited; Kept")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TitleFieldKey, "Edited; Kept")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{titleProperty: {"Edited; Kept"}},
+		Changes:   map[string][]string{metatagfields.TitleProperty: {"Edited; Kept"}},
 	}, returnedAction)
 }
 
@@ -331,14 +332,14 @@ func TestSaveClearsEmptyFields(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, titleFieldKey, "")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TitleFieldKey, "")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{titleProperty: nil},
+		Changes:   map[string][]string{metatagfields.TitleProperty: nil},
 	}, returnedAction)
 }
 
@@ -355,31 +356,37 @@ func TestSaveWritesTheTrackNumberAndTotalIndependently(t *testing.T) {
 			name:        "number only",
 			number:      "3",
 			total:       "13",
-			wantChanges: map[string][]string{trackNumberProperty: {"3"}},
+			wantChanges: map[string][]string{metatagfields.TrackNumberProperty: {"3"}},
 		},
 		{
 			name:        "total only",
 			number:      "1",
 			total:       "12",
-			wantChanges: map[string][]string{trackTotalProperty: {"12"}},
+			wantChanges: map[string][]string{metatagfields.TrackTotalProperty: {"12"}},
 		},
 		{
-			name:        "number and total",
-			number:      "3",
-			total:       "12",
-			wantChanges: map[string][]string{trackNumberProperty: {"3"}, trackTotalProperty: {"12"}},
+			name:   "number and total",
+			number: "3",
+			total:  "12",
+			wantChanges: map[string][]string{
+				metatagfields.TrackNumberProperty: {"3"},
+				metatagfields.TrackTotalProperty:  {"12"},
+			},
 		},
 		{
 			name:        "empty number clears it",
 			number:      "",
 			total:       "13",
-			wantChanges: map[string][]string{trackNumberProperty: nil},
+			wantChanges: map[string][]string{metatagfields.TrackNumberProperty: nil},
 		},
 		{
-			name:        "empty number and total clear both",
-			number:      "",
-			total:       "",
-			wantChanges: map[string][]string{trackNumberProperty: nil, trackTotalProperty: nil},
+			name:   "empty number and total clear both",
+			number: "",
+			total:  "",
+			wantChanges: map[string][]string{
+				metatagfields.TrackNumberProperty: nil,
+				metatagfields.TrackTotalProperty:  nil,
+			},
 		},
 	}
 
@@ -389,13 +396,13 @@ func TestSaveWritesTheTrackNumberAndTotalIndependently(t *testing.T) {
 
 			model := openTestModel(t)
 			startEditing(t, model)
-			setInputValue(model, trackNumberFieldKey, test.number)
-			setInputValue(model, trackTotalFieldKey, test.total)
-			setFocus(model, noEditFieldKey, 0)
+			setInputValue(model, metatagfields.TrackNumberFieldKey, test.number)
+			setInputValue(model, metatagfields.TrackTotalFieldKey, test.total)
+			setFocus(model, metatagfields.NoFieldKey, 0)
 
 			returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-			assert.Equal(t, action.FileMetatagsSaveAction{
+			assert.Equal(t, action.MetatagsSaveAction{
 				TrackPath: testTrackPath,
 				Changes:   test.wantChanges,
 			}, returnedAction)
@@ -407,16 +414,16 @@ func TestSaveWritesTheTrackTotalWhenTheNumberIsMissing(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{trackTotalProperty: {"13"}})
+	model.Open(testTrackPath, audio.Metatags{metatagfields.TrackTotalProperty: {"13"}})
 	startEditing(t, model)
-	setInputValue(model, trackTotalFieldKey, "14")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TrackTotalFieldKey, "14")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{trackTotalProperty: {"14"}},
+		Changes:   map[string][]string{metatagfields.TrackTotalProperty: {"14"}},
 	}, returnedAction)
 }
 
@@ -434,8 +441,8 @@ func TestSaveFixesAnEmbeddedTrackTotal(t *testing.T) {
 			number: "2",
 			total:  "30",
 			wantChanges: map[string][]string{
-				trackNumberProperty: {"2"},
-				trackTotalProperty:  {"30"},
+				metatagfields.TrackNumberProperty: {"2"},
+				metatagfields.TrackTotalProperty:  {"30"},
 			},
 		},
 		{
@@ -443,8 +450,8 @@ func TestSaveFixesAnEmbeddedTrackTotal(t *testing.T) {
 			number: "1",
 			total:  "12",
 			wantChanges: map[string][]string{
-				trackNumberProperty: {"1"},
-				trackTotalProperty:  {"12"},
+				metatagfields.TrackNumberProperty: {"1"},
+				metatagfields.TrackTotalProperty:  {"12"},
 			},
 		},
 		{
@@ -452,8 +459,8 @@ func TestSaveFixesAnEmbeddedTrackTotal(t *testing.T) {
 			number: "2",
 			total:  "12",
 			wantChanges: map[string][]string{
-				trackNumberProperty: {"2"},
-				trackTotalProperty:  {"12"},
+				metatagfields.TrackNumberProperty: {"2"},
+				metatagfields.TrackTotalProperty:  {"12"},
 			},
 		},
 		{
@@ -461,8 +468,8 @@ func TestSaveFixesAnEmbeddedTrackTotal(t *testing.T) {
 			number: "1",
 			total:  "",
 			wantChanges: map[string][]string{
-				trackNumberProperty: {"1"},
-				trackTotalProperty:  nil,
+				metatagfields.TrackNumberProperty: {"1"},
+				metatagfields.TrackTotalProperty:  nil,
 			},
 		},
 		{
@@ -470,8 +477,8 @@ func TestSaveFixesAnEmbeddedTrackTotal(t *testing.T) {
 			number: "",
 			total:  "30",
 			wantChanges: map[string][]string{
-				trackNumberProperty: nil,
-				trackTotalProperty:  {"30"},
+				metatagfields.TrackNumberProperty: nil,
+				metatagfields.TrackTotalProperty:  {"30"},
 			},
 		},
 		{
@@ -479,8 +486,8 @@ func TestSaveFixesAnEmbeddedTrackTotal(t *testing.T) {
 			number: "",
 			total:  "",
 			wantChanges: map[string][]string{
-				trackNumberProperty: nil,
-				trackTotalProperty:  nil,
+				metatagfields.TrackNumberProperty: nil,
+				metatagfields.TrackTotalProperty:  nil,
 			},
 		},
 	}
@@ -490,16 +497,16 @@ func TestSaveFixesAnEmbeddedTrackTotal(t *testing.T) {
 			t.Parallel()
 
 			model := newTestModel(t)
-			model.Open(testTrackPath, audio.FileMetatags{"TRACKNUMBER": {"1/30"}})
+			model.Open(testTrackPath, audio.Metatags{"TRACKNUMBER": {"1/30"}})
 			startEditing(t, model)
 
-			setInputValue(model, trackNumberFieldKey, test.number)
-			setInputValue(model, trackTotalFieldKey, test.total)
-			setFocus(model, noEditFieldKey, 0)
+			setInputValue(model, metatagfields.TrackNumberFieldKey, test.number)
+			setInputValue(model, metatagfields.TrackTotalFieldKey, test.total)
+			setFocus(model, metatagfields.NoFieldKey, 0)
 
 			returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-			assert.Equal(t, action.FileMetatagsSaveAction{
+			assert.Equal(t, action.MetatagsSaveAction{
 				TrackPath: testTrackPath,
 				Changes:   test.wantChanges,
 			}, returnedAction)
@@ -511,19 +518,19 @@ func TestSaveFixesAnEmbeddedTrackTotalWhenAnotherFieldChanges(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{"TRACKNUMBER": {"1/30"}})
+	model.Open(testTrackPath, audio.Metatags{"TRACKNUMBER": {"1/30"}})
 	startEditing(t, model)
-	setInputValue(model, titleFieldKey, "Edited")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TitleFieldKey, "Edited")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
 		Changes: map[string][]string{
-			titleProperty:       {"Edited"},
-			trackNumberProperty: {"1"},
-			trackTotalProperty:  {"30"},
+			metatagfields.TitleProperty:       {"Edited"},
+			metatagfields.TrackNumberProperty: {"1"},
+			metatagfields.TrackTotalProperty:  {"30"},
 		},
 	}, returnedAction)
 }
@@ -532,9 +539,9 @@ func TestSaveWithoutChangesLeavesAnEmbeddedTrackTotalAlone(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{"TRACKNUMBER": {"1/30"}})
+	model.Open(testTrackPath, audio.Metatags{"TRACKNUMBER": {"1/30"}})
 	startEditing(t, model)
-	setFocus(model, noEditFieldKey, 0)
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
@@ -547,14 +554,14 @@ func TestTheTrackNumberInputTakesDigitsOnly(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setFocus(model, trackNumberFieldKey, 0)
+	setFocus(model, metatagfields.TrackNumberFieldKey, 0)
 
 	model.HandleMessage(tea.KeyPressMsg{Code: 'a', Text: "a"})
 	model.HandleMessage(tea.KeyPressMsg{Code: '/', Text: "/"})
-	assert.Equal(t, "1", model.editInputs[trackNumberFieldKey].input.Value())
+	assert.Equal(t, "1", model.editInputs[metatagfields.TrackNumberFieldKey].input.Value())
 
 	model.HandleMessage(tea.KeyPressMsg{Code: '2', Text: "2"})
-	assert.Equal(t, "12", model.editInputs[trackNumberFieldKey].input.Value())
+	assert.Equal(t, "12", model.editInputs[metatagfields.TrackNumberFieldKey].input.Value())
 }
 
 func TestTheDateInputInsertsSeparatorsWhileTyping(t *testing.T) {
@@ -562,20 +569,25 @@ func TestTheDateInputInsertsSeparatorsWhileTyping(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setFocus(model, dateFieldKey, 0)
-	setInputValue(model, dateFieldKey, "")
+	setFocus(model, metatagfields.DateFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "")
 
 	typeDigits(model, "1992")
-	assert.Equal(t, "1992", model.editInputs[dateFieldKey].input.Value())
+	assert.Equal(t, "1992", model.editInputs[metatagfields.DateFieldKey].input.Value())
 
 	model.HandleMessage(tea.KeyPressMsg{Code: '-', Text: "-"})
-	assert.Equal(t, "1992", model.editInputs[dateFieldKey].input.Value(), "the separators are inserted automatically")
+	assert.Equal(
+		t,
+		"1992",
+		model.editInputs[metatagfields.DateFieldKey].input.Value(),
+		"the separators are inserted automatically",
+	)
 
 	typeDigits(model, "02")
-	assert.Equal(t, "1992-02", model.editInputs[dateFieldKey].input.Value())
+	assert.Equal(t, "1992-02", model.editInputs[metatagfields.DateFieldKey].input.Value())
 
 	typeDigits(model, "12")
-	assert.Equal(t, "1992-02-12", model.editInputs[dateFieldKey].input.Value())
+	assert.Equal(t, "1992-02-12", model.editInputs[metatagfields.DateFieldKey].input.Value())
 }
 
 func TestTheInputKeepsTheWholeValueVisibleAfterGrowth(t *testing.T) {
@@ -583,14 +595,14 @@ func TestTheInputKeepsTheWholeValueVisibleAfterGrowth(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setFocus(model, titleFieldKey, 0)
+	setFocus(model, metatagfields.TitleFieldKey, 0)
 
 	model.HandleMessage(tea.KeyPressMsg{Code: 'Z', Text: "Z"})
 
 	assert.Contains(
 		t,
-		testutil.StripANSI(model.editInputs[titleFieldKey].input.View()),
-		model.editInputs[titleFieldKey].input.Value(),
+		testutil.StripANSI(model.editInputs[metatagfields.TitleFieldKey].input.View()),
+		model.editInputs[metatagfields.TitleFieldKey].input.Value(),
 	)
 }
 
@@ -599,21 +611,21 @@ func TestTheDateInputKeepsTheWholeValueVisibleWhenASeparatorAppears(t *testing.T
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setFocus(model, dateFieldKey, 0)
-	setInputValue(model, dateFieldKey, "")
+	setFocus(model, metatagfields.DateFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "")
 	model.syncInputWidth()
 
 	typeDigits(model, "19920")
 
-	assert.Equal(t, "1992-0", model.editInputs[dateFieldKey].input.Value())
-	assert.Contains(t, testutil.StripANSI(model.editInputs[dateFieldKey].input.View()), "1992-0")
+	assert.Equal(t, "1992-0", model.editInputs[metatagfields.DateFieldKey].input.Value())
+	assert.Contains(t, testutil.StripANSI(model.editInputs[metatagfields.DateFieldKey].input.View()), "1992-0")
 }
 
 func TestEditModeKeepsANonCanonicalSeedUntilTheFieldIsEdited(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{
+	model.Open(testTrackPath, audio.Metatags{
 		"TITLE": {"Timed date"},
 		"DATE":  {"1992-02-12T00:00:00"},
 	})
@@ -622,28 +634,28 @@ func TestEditModeKeepsANonCanonicalSeedUntilTheFieldIsEdited(t *testing.T) {
 	assert.Equal(
 		t,
 		"1992-02-12T00:00:00",
-		model.editInputs[dateFieldKey].input.Value(),
+		model.editInputs[metatagfields.DateFieldKey].input.Value(),
 		"opening edit mode must not rewrite the seed",
 	)
 
-	setFocus(model, dateFieldKey, 0)
+	setFocus(model, metatagfields.DateFieldKey, 0)
 	model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyLeft})
 	model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyRight})
 	assert.Equal(
 		t,
 		"1992-02-12T00:00:00",
-		model.editInputs[dateFieldKey].input.Value(),
+		model.editInputs[metatagfields.DateFieldKey].input.Value(),
 		"moving the cursor must not rewrite the seed",
 	)
 
-	setInputValue(model, titleFieldKey, "Edited")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TitleFieldKey, "Edited")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{titleProperty: {"Edited"}},
+		Changes:   map[string][]string{metatagfields.TitleProperty: {"Edited"}},
 	}, returnedAction)
 }
 
@@ -652,12 +664,12 @@ func TestPastingIntoAMaskedInputDropsTheInvalidCharacters(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setFocus(model, trackNumberFieldKey, 0)
-	setInputValue(model, trackNumberFieldKey, "")
+	setFocus(model, metatagfields.TrackNumberFieldKey, 0)
+	setInputValue(model, metatagfields.TrackNumberFieldKey, "")
 
 	model.HandleMessage(tea.PasteMsg{Content: "12a3"})
 
-	assert.Equal(t, "123", model.editInputs[trackNumberFieldKey].input.Value())
+	assert.Equal(t, "123", model.editInputs[metatagfields.TrackNumberFieldKey].input.Value())
 }
 
 func TestSaveRejectsAnInvalidDateAndKeepsEditing(t *testing.T) {
@@ -665,15 +677,15 @@ func TestSaveRejectsAnInvalidDateAndKeepsEditing(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, dateFieldKey, "1992-13-01")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "1992-13-01")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assertValidationFailedAction(t, returnedAction, []string{dateValidationText})
+	assertValidationFailedAction(t, returnedAction, []string{metatagfields.DateValidationText})
 	assert.True(t, model.IsEditing(), "a rejected save must keep the draft")
-	assert.Equal(t, "1992-13-01", model.editInputs[dateFieldKey].input.Value())
-	assert.Equal(t, dateFieldKey, model.focusedField, "the first invalid field takes the focus")
+	assert.Equal(t, "1992-13-01", model.editInputs[metatagfields.DateFieldKey].input.Value())
+	assert.Equal(t, metatagfields.DateFieldKey, model.focusedField, "the first invalid field takes the focus")
 }
 
 func TestSaveRejectsATrackNumberWithNonDigits(t *testing.T) {
@@ -681,8 +693,8 @@ func TestSaveRejectsATrackNumberWithNonDigits(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, trackNumberFieldKey, "1a")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TrackNumberFieldKey, "1a")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
@@ -694,18 +706,18 @@ func TestSaveUpgradesAYearToADate(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audioFileMetatagsWithYearOnly())
+	model.Open(testTrackPath, audioMetatagsWithYearOnly())
 	startEditing(t, model)
-	setInputValue(model, dateFieldKey, "1992-02-12")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "1992-02-12")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
 		Changes: map[string][]string{
-			dateProperty: {"1992-02-12"},
-			yearProperty: nil,
+			metatagfields.DateProperty: {"1992-02-12"},
+			metatagfields.YearProperty: nil,
 		},
 	}, returnedAction)
 }
@@ -715,16 +727,16 @@ func TestSaveDowngradesADateToAYear(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, dateFieldKey, "1992")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "1992")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
 		Changes: map[string][]string{
-			yearProperty: {"1992"},
-			dateProperty: nil,
+			metatagfields.YearProperty: {"1992"},
+			metatagfields.DateProperty: nil,
 		},
 	}, returnedAction)
 }
@@ -733,22 +745,22 @@ func TestSaveClearsTheDateAndTheYear(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{
+	model.Open(testTrackPath, audio.Metatags{
 		"TITLE": {"Both dates"},
 		"DATE":  {"1992-02-12"},
 		"YEAR":  {"1992"},
 	})
 	startEditing(t, model)
-	setInputValue(model, dateFieldKey, "")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
 		Changes: map[string][]string{
-			dateProperty: nil,
-			yearProperty: nil,
+			metatagfields.DateProperty: nil,
+			metatagfields.YearProperty: nil,
 		},
 	}, returnedAction)
 }
@@ -758,16 +770,16 @@ func TestSaveReportsEveryInvalidField(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, trackNumberFieldKey, "1a")
-	setInputValue(model, dateFieldKey, "1992-13")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TrackNumberFieldKey, "1a")
+	setInputValue(model, metatagfields.DateFieldKey, "1992-13")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	assertValidationFailedAction(
 		t,
 		returnedAction,
-		[]string{"the track number only takes digits x_x", dateValidationText},
+		[]string{"the track number only takes digits x_x", metatagfields.DateValidationText},
 	)
 }
 
@@ -775,19 +787,19 @@ func TestSaveDoesNotBlockOnInvalidValuesTheUserDidNotChange(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audio.FileMetatags{
+	model.Open(testTrackPath, audio.Metatags{
 		"TITLE": {"Broken date"},
 		"DATE":  {"not-a-date"},
 	})
 	startEditing(t, model)
-	setInputValue(model, titleFieldKey, "Edited")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.TitleFieldKey, "Edited")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{titleProperty: {"Edited"}},
+		Changes:   map[string][]string{metatagfields.TitleProperty: {"Edited"}},
 	}, returnedAction)
 }
 
@@ -796,14 +808,14 @@ func TestSaveWritesADateWithDashes(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setInputValue(model, dateFieldKey, "19920305")
-	setFocus(model, noEditFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "19920305")
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
-	assert.Equal(t, action.FileMetatagsSaveAction{
+	assert.Equal(t, action.MetatagsSaveAction{
 		TrackPath: testTrackPath,
-		Changes:   map[string][]string{dateProperty: {"1992-03-05"}},
+		Changes:   map[string][]string{metatagfields.DateProperty: {"1992-03-05"}},
 	}, returnedAction)
 }
 
@@ -812,10 +824,10 @@ func TestSaveIgnoresADateRetypedWithTheSameDigits(t *testing.T) {
 
 	model := openTestModel(t)
 	startEditing(t, model)
-	setFocus(model, dateFieldKey, 0)
-	setInputValue(model, dateFieldKey, "")
+	setFocus(model, metatagfields.DateFieldKey, 0)
+	setInputValue(model, metatagfields.DateFieldKey, "")
 	typeDigits(model, "19920212")
-	setFocus(model, noEditFieldKey, 0)
+	setFocus(model, metatagfields.NoFieldKey, 0)
 
 	returnedAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
 
@@ -827,14 +839,14 @@ func TestDateSeedsFromTheYearProperty(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
-	model.Open(testTrackPath, audioFileMetatagsWithYearOnly())
+	model.Open(testTrackPath, audioMetatagsWithYearOnly())
 
 	startEditing(t, model)
 
 	require.Len(t, model.editInputs, 10)
 	require.Len(t, model.editOrder, 10)
-	assert.Equal(t, dateProperty, model.editInputs[dateFieldKey].field.property)
-	assert.Equal(t, "1992", model.editInputs[dateFieldKey].field.value)
+	assert.Equal(t, metatagfields.DateProperty, model.editInputs[metatagfields.DateFieldKey].field.Property)
+	assert.Equal(t, "1992", model.editInputs[metatagfields.DateFieldKey].field.Value)
 }
 
 func TestRenderEditMode(t *testing.T) {

@@ -2,26 +2,34 @@ package metatags
 
 import (
 	tea "charm.land/bubbletea/v2"
+
+	"wired/internal/core/metatagfields"
 )
 
 // visibleButtons returns the card's button row, in render order.
 func (model *Model) visibleButtons() []button {
-	if model.mode == editingMode {
+	switch model.mode {
+	case editingMode:
 		return []button{
 			{label: saveButtonLabel, action: saveMetatagsAction},
 			{label: cancelButtonLabel, action: cancelMetatagsAction},
 		}
-	}
-
-	return []button{
-		{label: editButtonLabel, action: editMetatagsAction},
-		{label: musicBrainzButtonLabel, action: musicBrainzMetatagsAction},
+	default:
+		return []button{
+			{label: editButtonLabel, action: editMetatagsAction},
+			{label: musicBrainzButtonLabel, action: musicBrainzMetatagsAction},
+		}
 	}
 }
 
 // clampedCursorPosition returns the stored cursor clamped into the button row.
 func (model *Model) clampedCursorPosition() int {
-	return min(max(model.cursorPosition, 0), len(model.visibleButtons())-1)
+	visibleButtons := model.visibleButtons()
+	if len(visibleButtons) == 0 {
+		return 0
+	}
+
+	return min(max(model.cursorPosition, 0), len(visibleButtons)-1)
 }
 
 // currentButton returns the button under the cursor.
@@ -29,9 +37,9 @@ func (model *Model) currentButton() button {
 	return model.visibleButtons()[model.clampedCursorPosition()]
 }
 
-// focusedButtonPosition returns the button under the cursor, or -1 when an edit input holds the focus.
+// focusedButtonPosition returns the button under the cursor, or -1 when a field holds the focus.
 func (model *Model) focusedButtonPosition() int {
-	if model.mode == editingMode && model.focusedField != noEditFieldKey {
+	if model.mode == editingMode && model.focusedField != metatagfields.NoFieldKey {
 		return -1
 	}
 
@@ -45,7 +53,7 @@ func (model *Model) moveDisplayFocus(delta int) {
 }
 
 // editFieldPosition returns key's position in editOrder, or -1 when absent.
-func (model *Model) editFieldPosition(key editFieldKey) int {
+func (model *Model) editFieldPosition(key metatagfields.FieldKey) int {
 	for position, orderedKey := range model.editOrder {
 		if orderedKey == key {
 			return position
@@ -61,14 +69,14 @@ func (model *Model) moveEditFocus(delta int) tea.Cmd {
 	buttonCount := len(model.visibleButtons())
 
 	// The inputs own the focus first.
-	if model.focusedField != noEditFieldKey {
+	if model.focusedField != metatagfields.NoFieldKey {
 		nextPosition := model.editFieldPosition(model.focusedField) + delta
 		if nextPosition >= 0 && nextPosition < fieldCount {
 			model.focusedField = model.editOrder[nextPosition]
 			return model.syncInputFocus()
 		}
 
-		model.focusedField = noEditFieldKey
+		model.focusedField = metatagfields.NoFieldKey
 		if delta > 0 {
 			model.cursorPosition = 0
 		} else {

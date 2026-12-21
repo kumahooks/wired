@@ -99,7 +99,7 @@ func TestDefaults(t *testing.T) {
 	assertKeybinds("actions.library_stats", defaults.Keybinds.Actions.LibraryStats)
 	assertKeybinds("actions.lastfm", defaults.Keybinds.Actions.Lastfm)
 	assertKeybinds("actions.toggle_mute", defaults.Keybinds.Actions.ToggleMute)
-	assertKeybinds("actions.file_metatags", defaults.Keybinds.Actions.FileMetatags)
+	assertKeybinds("actions.metatags", defaults.Keybinds.Actions.Metatags)
 }
 
 func TestDefaultsTOMLRoundTrip(t *testing.T) {

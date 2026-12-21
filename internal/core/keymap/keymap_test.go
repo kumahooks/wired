@@ -111,11 +111,11 @@ func TestNewHappyPath(t *testing.T) {
 			wantKeys: bindings.Actions.ReloadConfig,
 		},
 		{
-			name:     "actions file metatags",
-			binding:  func() string { return keyMap.Actions.FileMetatags.Help().Key },
-			keys:     func() []string { return keyMap.Actions.FileMetatags.Keys() },
-			wantKey:  bindings.Actions.FileMetatags[0],
-			wantKeys: bindings.Actions.FileMetatags,
+			name:     "actions metatags",
+			binding:  func() string { return keyMap.Actions.Metatags.Help().Key },
+			keys:     func() []string { return keyMap.Actions.Metatags.Keys() },
+			wantKey:  bindings.Actions.Metatags[0],
+			wantKeys: bindings.Actions.Metatags,
 		},
 	}
 
@@ -266,12 +266,12 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 			wantError: "[keymap:New] reload_config must have at least one binding",
 		},
 		{
-			name: "empty actions.file_metatags fails",
+			name: "empty actions.metatags fails",
 			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
-				bindings.Actions.FileMetatags = []string{}
+				bindings.Actions.Metatags = []string{}
 				return bindings
 			},
-			wantError: "[keymap:New] file_metatags must have at least one binding",
+			wantError: "[keymap:New] metatags must have at least one binding",
 		},
 	}
 

@@ -171,7 +171,7 @@ func TestViewContentLastfmOverlayComposition(t *testing.T) {
 	testutil.AssertSnapshot(t, "view_composition_lastfm_overlay", model.viewContent())
 }
 
-func TestViewContentFileMetatagsOverlayComposition(t *testing.T) {
+func TestViewContentMetatagsOverlayComposition(t *testing.T) {
 	t.Parallel()
 
 	model := newTestUI(t)
@@ -181,15 +181,15 @@ func TestViewContentFileMetatagsOverlayComposition(t *testing.T) {
 	model.setState(uiLibrary)
 	model.metatagsModel.Open(
 		"/music/aphex twin/selected ambient works 85-92/01 xtal.flac",
-		audio.FileMetatags{
+		audio.Metatags{
 			"ALBUM":  {"Selected Ambient Works 85-92"},
 			"ARTIST": {"Aphex Twin"},
 			"TITLE":  {"Xtal"},
 		},
 	)
-	model.openOverlay = overlayFileMetatags
+	model.openOverlay = overlayMetatags
 
-	testutil.AssertSnapshot(t, "view_composition_file_metatags_overlay", model.viewContent())
+	testutil.AssertSnapshot(t, "view_composition_metatags_overlay", model.viewContent())
 }
 
 func TestViewContentOnboardingOverlayComposition(t *testing.T) {

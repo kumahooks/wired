@@ -13,6 +13,7 @@ import (
 	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
+	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/testutil"
 	"wired/internal/core/vault"
@@ -40,6 +41,7 @@ func newTestUI(t *testing.T) *UIModel {
 		audioLibrary,
 		&audio.Player{},
 		scrobble.New(),
+		musicbrainzapi.New(),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},
@@ -67,6 +69,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 		audioLibrary,
 		&audio.Player{},
 		scrobble.New(),
+		musicbrainzapi.New(),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},
@@ -93,6 +96,7 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 		audio.NewLibrary(),
 		&audio.Player{},
 		scrobble.New(),
+		musicbrainzapi.New(),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},
@@ -159,6 +163,7 @@ func TestBindingsForState(t *testing.T) {
 				audio.NewLibrary(),
 				&audio.Player{},
 				scrobble.New(),
+				musicbrainzapi.New(),
 				vault.New(),
 				newTestAppStateStore(t),
 				func(tea.Msg) {},
@@ -191,6 +196,7 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 		audio.NewLibrary(),
 		&audio.Player{},
 		scrobble.New(),
+		musicbrainzapi.New(),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},

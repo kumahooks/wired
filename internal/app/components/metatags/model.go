@@ -9,13 +9,14 @@ import (
 	"wired/internal/app/action"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
+	"wired/internal/core/metatagfields"
 	"wired/internal/core/theme"
 )
 
 // New returns a Model with the default theme.
 func New(defaultKeyMap keymap.KeyMap) *Model {
 	return &Model{
-		focusedField: noEditFieldKey,
+		focusedField: metatagfields.NoFieldKey,
 		keyMap:       defaultKeyMap,
 		style:        newStyle(theme.Default()),
 	}
@@ -37,9 +38,9 @@ func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 }
 
 // Open swaps the track the card shows, resets it to display mode, and resets the button cursor.
-func (model *Model) Open(trackPath string, metatags audio.FileMetatags) {
+func (model *Model) Open(trackPath string, metatags audio.Metatags) {
 	model.metatags = metatags
-	model.trackRows, model.releaseRows = displayRows(metatags)
+	model.trackRows, model.releaseRows = metatagfields.DisplayRows(metatags)
 	model.trackPath = trackPath
 	model.cancelEditing()
 }
@@ -52,6 +53,11 @@ func (model *Model) IsEditing() bool {
 // TrackPath returns the file the card is showing.
 func (model *Model) TrackPath() string {
 	return model.trackPath
+}
+
+// Metatags returns a copy of the properties the card is showing.
+func (model *Model) Metatags() audio.Metatags {
+	return model.metatags.Clone()
 }
 
 // HandleMessage handles keyboard navigation, button selection, and the edit inputs.
@@ -86,7 +92,7 @@ func (model *Model) handleDisplayKeyPress(keyPress tea.KeyPressMsg) action.Actio
 		case editMetatagsAction:
 			return action.ActionCommand{Command: model.beginEditing()}
 		case musicBrainzMetatagsAction:
-			return action.FileMetatagsMusicBrainzAction{}
+			return action.MusicBrainzMetatagsAction{}
 		}
 	}
 
@@ -104,20 +110,20 @@ func (model *Model) handleEditKeyPress(keyPress tea.KeyPressMsg) action.Action {
 		model.cancelEditing()
 		return action.NoAction{}
 	case key.Matches(keyPress, model.keyMap.Select):
-		if model.focusedField == noEditFieldKey {
+		if model.focusedField == metatagfields.NoFieldKey {
 			return model.activateButton(model.currentButton())
 		}
 
 		return model.updateFocusedInput(keyPress)
 	case key.Matches(keyPress, model.keyMap.MoveLeft):
-		if model.focusedField == noEditFieldKey {
+		if model.focusedField == metatagfields.NoFieldKey {
 			model.moveDisplayFocus(-1)
 			return action.NoAction{}
 		}
 
 		return model.updateFocusedInput(keyPress)
 	case key.Matches(keyPress, model.keyMap.MoveRight):
-		if model.focusedField == noEditFieldKey {
+		if model.focusedField == metatagfields.NoFieldKey {
 			model.moveDisplayFocus(1)
 			return action.NoAction{}
 		}

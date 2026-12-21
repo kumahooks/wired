@@ -55,24 +55,27 @@ type OpenLibraryStatsAction struct{}
 // OpenLastfmAction opens the last.fm overlay.
 type OpenLastfmAction struct{}
 
-// OpenFileMetatagsAction requests the metatags card for the track under the active view's cursor.
-type OpenFileMetatagsAction struct{}
+// OpenMetatagsAction requests the metatags card for the track under the active view's cursor.
+type OpenMetatagsAction struct{}
 
-// FileMetatagsSaveAction carries the edited property values to write to the card's track.
-type FileMetatagsSaveAction struct {
+// MetatagsSaveAction carries the edited property values to write to the card's track.
+type MetatagsSaveAction struct {
 	TrackPath string
 	Changes   map[string][]string
 }
 
-// FileMetatagsValidationFailedAction carries the reasons an edited metatags draft was not saved and the command that
-// moves focus to the first invalid field.
-type FileMetatagsValidationFailedAction struct {
+// MetatagsValidationFailedAction carries the reasons an edited metatags draft was not saved and the command that moves
+// focus to the first invalid field.
+type MetatagsValidationFailedAction struct {
 	Messages []string
 	Command  tea.Cmd
 }
 
-// FileMetatagsMusicBrainzAction requests a MusicBrainz lookup for the track the card is showing.
-type FileMetatagsMusicBrainzAction struct{}
+// MusicBrainzMetatagsAction requests a MusicBrainz lookup for the track the card is showing.
+type MusicBrainzMetatagsAction struct{}
+
+// MusicBrainzMetatagsCancelAction stops the MusicBrainz lookup flow and returns to the metatags card.
+type MusicBrainzMetatagsCancelAction struct{}
 
 // EnqueueAction requests the library's selection under the cursor to be appended to the playlist queue.
 type EnqueueAction struct {

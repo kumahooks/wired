@@ -7,6 +7,7 @@ import (
 	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
+	"wired/internal/core/musicbrainzapi"
 )
 
 // configLoadOrigin tags which surface triggered a config load, deciding the feedback strategy in handleConfigLoadedMessage.
@@ -226,19 +227,38 @@ type playbackLoadPausedResultMessage struct {
 	err        error
 }
 
-// fileMetatagsLoadedMessage is produced by fileMetatagsLoadCommand once a track's metatags have been read.
-type fileMetatagsLoadedMessage struct {
+// metatagsLoadedMessage is produced by metatagsLoadCommand once a track's metatags have been read.
+type metatagsLoadedMessage struct {
 	state      uiState
 	trackPath  string
-	metatags   audio.FileMetatags
+	metatags   audio.Metatags
 	err        error
 	generation uint64
 }
 
-// fileMetatagsSavedMessage is produced by fileMetatagsSaveCommand once a track's edited metatags have been written and re-read.
-type fileMetatagsSavedMessage struct {
+// metatagsSavedMessage is produced by metatagsSaveCommand once a track's edited metatags have been written and read again.
+type metatagsSavedMessage struct {
 	trackPath string
-	metatags  audio.FileMetatags
+	metatags  audio.Metatags
 	audioFile *audio.AudioFile
 	err       error
+}
+
+// musicBrainzMetatagsStartMessage is produced on demand by the user. It carries the cancel func that the cancel path shares,
+// the generation tagging this lookup, the track path and metatags the overlay opens with, and the result channel a waiter
+// command blocks on.
+type musicBrainzMetatagsStartMessage struct {
+	result       <-chan musicBrainzMetatagsResultMessage
+	lookupCancel context.CancelFunc
+	generation   uint64
+	trackPath    string
+	metatags     audio.Metatags
+}
+
+// musicBrainzMetatagsResultMessage is produced when the MusicBrainz lookup settles, carrying the resolved metadata.
+type musicBrainzMetatagsResultMessage struct {
+	generation uint64
+	trackPath  string
+	metadata   musicbrainzapi.TrackMetadata
+	err        error
 }

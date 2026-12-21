@@ -1,4 +1,4 @@
-package metatags
+package metatagfields
 
 import (
 	"testing"
@@ -14,7 +14,7 @@ func TestDateValidationMessage(t *testing.T) {
 	}
 
 	for _, value := range []string{"1992-13", "1992-02-30", "1992-2-1", "1992-02/12", "1992/02/12", "12-02-1992", "1992-", "19920212"} {
-		assert.Equal(t, dateValidationText, dateValidationMessage(value), value)
+		assert.Equal(t, DateValidationText, dateValidationMessage(value), value)
 	}
 }
 
