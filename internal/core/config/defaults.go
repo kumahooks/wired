@@ -9,6 +9,7 @@ func Defaults() Config {
 		NerdFont:                  true,
 		LibrariesPaths:            []string{},
 		UnsafeSecretVaultFallback: false,
+		MusicBrainzMaxAttempts:    5,
 		Theme: ThemeConfig{
 			Surface:                "#0d0d0d",
 			SurfaceAlt:             "#111111",

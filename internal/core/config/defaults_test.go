@@ -54,6 +54,7 @@ func TestDefaults(t *testing.T) {
 	assert.True(t, defaults.NerdFont)
 	assert.Empty(t, defaults.LibrariesPaths)
 	assert.False(t, defaults.UnsafeSecretVaultFallback)
+	assert.Equal(t, 5, defaults.MusicBrainzMaxAttempts)
 
 	themeValue := reflect.ValueOf(defaults.Theme)
 	themeType := themeValue.Type()

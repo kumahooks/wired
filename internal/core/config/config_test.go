@@ -224,6 +224,15 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "theme.surface must be a #RRGGBB hex color",
 		},
 		{
+			name: "zero musicbrainz_max_attempts fails",
+			config: func() Config {
+				config := Defaults()
+				config.MusicBrainzMaxAttempts = 0
+				return config
+			}(),
+			wantError: "musicbrainz_max_attempts must be at least 1",
+		},
+		{
 			name: "malformed accent_error fails",
 			config: func() Config {
 				config := Defaults()

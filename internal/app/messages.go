@@ -245,9 +245,10 @@ type metatagsSavedMessage struct {
 }
 
 // musicBrainzMetatagsStartMessage is produced on demand by the user. It carries the cancel func that the cancel path shares,
-// the generation tagging this lookup, the track path and metatags the overlay opens with, and the result channel a waiter
-// command blocks on.
+// the generation tagging this lookup, the track path and metatags the overlay opens with, the lookup progress reporter,
+// and the result channel a waiter command blocks on.
 type musicBrainzMetatagsStartMessage struct {
+	progress     *musicbrainzapi.LookupProgress
 	result       <-chan musicBrainzMetatagsResultMessage
 	lookupCancel context.CancelFunc
 	generation   uint64

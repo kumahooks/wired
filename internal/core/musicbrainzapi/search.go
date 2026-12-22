@@ -54,9 +54,39 @@ type searchCandidate struct {
 	releaseID   string
 }
 
-// Lookup resolves the metatags of a track. It returns resolved metadata when the MusicBrainz ID tag is present or the
-// top search match is unambiguous. It returns ErrAmbiguous when more than one plausible match exists.
-func (client *Client) Lookup(ctx context.Context, metatags audio.Metatags) (TrackMetadata, error) {
+// Lookup resolves the metatags of a track, retrying transient failures up to maxAttempts times.
+func (client *Client) Lookup(
+	ctx context.Context,
+	metatags audio.Metatags,
+	maxAttempts int,
+	progress *LookupProgress,
+) (TrackMetadata, error) {
+	var lastErr error
+	for attempt := range maxAttempts {
+		if attempt > 0 {
+			if err := waitForRetry(ctx, client.retryBackoff); err != nil {
+				return TrackMetadata{}, err
+			}
+		}
+
+		progress.SetAttempt(attempt + 1)
+
+		metadata, err := client.lookupOnce(ctx, metatags)
+		if err == nil {
+			return metadata, nil
+		}
+		if !isRetryableLookupError(err) {
+			return TrackMetadata{}, err
+		}
+
+		lastErr = err
+	}
+
+	return TrackMetadata{}, lastErr
+}
+
+// lookupOnce resolves the metatags of a track without retrying.
+func (client *Client) lookupOnce(ctx context.Context, metatags audio.Metatags) (TrackMetadata, error) {
 	recordingID := firstTagValue(metatags, musicBrainzTrackID)
 	if recordingID != "" {
 		metadata, err := client.resolveRecording(ctx, metatags, recordingID, preferredReleaseID(metatags))
@@ -84,6 +114,19 @@ func (client *Client) Lookup(ctx context.Context, metatags audio.Metatags) (Trac
 
 	topCandidate := candidates[0]
 	return client.resolveRecording(ctx, metatags, topCandidate.recordingID, topCandidate.releaseID)
+}
+
+// isRetryableLookupError reports whether a lookup failure is retriable.
+func isRetryableLookupError(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	if errors.Is(err, ErrNoMatch) || errors.Is(err, ErrAmbiguous) {
+		return false
+	}
+
+	var retryable *retryableError
+	return errors.Is(err, ErrUnavailable) || errors.As(err, &retryable)
 }
 
 // searchRecordings queries the recording search endpoint and returns the matches sorted by descending score.

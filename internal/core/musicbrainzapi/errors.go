@@ -37,3 +37,18 @@ func (unavailableError *UnavailableError) Error() string {
 func (unavailableError *UnavailableError) Unwrap() error {
 	return ErrUnavailable
 }
+
+// retryableError marks a transient transport or decode failure that a lookup may retry.
+type retryableError struct {
+	err error
+}
+
+// Error returns the wrapped failure's message.
+func (retryableError *retryableError) Error() string {
+	return retryableError.err.Error()
+}
+
+// Unwrap returns the wrapped failure so callers can inspect it.
+func (retryableError *retryableError) Unwrap() error {
+	return retryableError.err
+}

@@ -1,6 +1,7 @@
 package musicbrainz
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -36,11 +37,11 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 
 // renderLoadingCard draws a small frame holding the MusicBrainz lookup status.
 func (model *Model) renderLoadingCard(windowWidth int, windowHeight int) string {
-	statusLine := model.style.muted.Render(loadingText) + " " + model.spinner.View()
-	contentWidth := min(lipgloss.Width(statusLine), max(windowWidth-frameOverhead, 0))
+	statusLine := model.style.muted.Render(fmt.Sprintf("%s (%d/%d)", loadingText, model.attempt, model.totalAttempts))
+	content := lipgloss.JoinVertical(lipgloss.Center, statusLine, model.spinner.View())
+	contentWidth := min(lipgloss.Width(content), max(windowWidth-frameOverhead, 0))
 	contentHeight := max(windowHeight-frameVerticalOverhead, 0)
 
-	content := statusLine
 	if !measure.Fits(content, contentWidth, contentHeight) {
 		content = model.renderSmallWindow(contentWidth)
 	}

@@ -15,6 +15,8 @@ import (
 const (
 	configDirPermission  = 0o755
 	configFilePermission = 0o644
+
+	maxMusicBrainzAttempts = 30
 )
 
 // ThemeConfig holds the color palette as #RRGGBB hex strings, read directly from TOML.
@@ -87,6 +89,7 @@ type Config struct {
 	NerdFont                  bool           `toml:"nerd_font"`
 	LibrariesPaths            []string       `toml:"libraries_paths"`
 	UnsafeSecretVaultFallback bool           `toml:"unsafe_secret_vault_fallback"`
+	MusicBrainzMaxAttempts    int            `toml:"musicbrainz_max_attempts"`
 	Theme                     ThemeConfig    `toml:"theme"`
 	Keybinds                  KeybindMapping `toml:"keybinds"`
 }
@@ -173,6 +176,26 @@ func (config *Config) validateConfigValues() error {
 	}
 
 	nonEmptyString("title", config.Title)
+
+	if config.MusicBrainzMaxAttempts < 1 {
+		errs = append(
+			errs,
+			fmt.Errorf(
+				"[config:validateConfigValues] musicbrainz_max_attempts must be at least 1, got %d",
+				config.MusicBrainzMaxAttempts,
+			),
+		)
+	}
+	if config.MusicBrainzMaxAttempts > maxMusicBrainzAttempts {
+		errs = append(
+			errs,
+			fmt.Errorf(
+				"[config:validateConfigValues] musicbrainz_max_attempts must be at most %d, got %d",
+				maxMusicBrainzAttempts,
+				config.MusicBrainzMaxAttempts,
+			),
+		)
+	}
 
 	nonEmptyArray("keybinds.move_left", config.Keybinds.MoveLeft)
 	nonEmptyArray("keybinds.move_right", config.Keybinds.MoveRight)

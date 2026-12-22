@@ -48,6 +48,8 @@ func (model *Model) UpdateSpinner(message spinner.TickMsg) tea.Cmd {
 		return nil
 	}
 
+	model.syncLookupProgress()
+
 	updatedSpinner, command := model.spinner.Update(message)
 	model.spinner = updatedSpinner
 
@@ -55,10 +57,12 @@ func (model *Model) UpdateSpinner(message spinner.TickMsg) tea.Cmd {
 }
 
 // Open initializes the MusicBrainz view for a track and puts it in loading mode.
-func (model *Model) Open(trackPath string, metatags audio.Metatags) {
+func (model *Model) Open(trackPath string, metatags audio.Metatags, progress *musicbrainzapi.LookupProgress) {
 	model.trackPath = trackPath
 	model.metatags = metatags.Clone()
+	model.lookupProgress = progress
 	model.beginLookup()
+	model.syncLookupProgress()
 }
 
 // OpenReview computes the diff between the base metatags and the MusicBrainz metadata and enters review mode.
@@ -80,6 +84,9 @@ func (model *Model) OpenReview(metadata musicbrainzapi.TrackMetadata) int {
 func (model *Model) Reset() {
 	model.trackPath = ""
 	model.metatags = nil
+	model.lookupProgress = nil
+	model.attempt = 0
+	model.totalAttempts = 0
 	model.mode = inactiveMode
 	model.diffs = nil
 	model.cursorPosition = 0
@@ -114,6 +121,16 @@ func (model *Model) beginLookup() {
 	model.diffs = nil
 	model.cursorPosition = 0
 	model.focusedField = metatagfields.NoFieldKey
+}
+
+// syncLookupProgress copies the running lookup's attempt progress into the render state.
+func (model *Model) syncLookupProgress() {
+	if model.lookupProgress == nil {
+		return
+	}
+
+	model.attempt = max(model.lookupProgress.Attempt(), 1)
+	model.totalAttempts = model.lookupProgress.Total()
 }
 
 // handleLoadingKeyPress lets escape abort the running lookup.

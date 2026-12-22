@@ -6,6 +6,7 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
 	"wired/internal/core/metatagfields"
+	"wired/internal/core/musicbrainzapi"
 )
 
 // viewMode decides whether the card renders a lookup or diff review.
@@ -56,6 +57,10 @@ type Model struct {
 
 	// keyMap is used to properly map actions.
 	keyMap keymap.KeyMap
+
+	lookupProgress *musicbrainzapi.LookupProgress // reports the running lookup's attempt progress.
+	attempt        int                            // the 1-based attempt currently running.
+	totalAttempts  int                            // the maximum number of attempts for the running lookup.
 
 	// spinner animates the MusicBrainz lookup status while a lookup is ongoing.
 	spinner spinner.Model

@@ -198,15 +198,17 @@ func musicBrainzMetatagsStartCommand(
 	trackPath string,
 	musicBrainzClient *musicbrainzapi.Client,
 	metatags audio.Metatags,
+	maxAttempts int,
 ) tea.Cmd {
 	return func() tea.Msg {
 		lookupContext, lookupCancel := context.WithCancel(orchestratorContext)
+		progress := musicbrainzapi.NewLookupProgress(maxAttempts)
 
 		resultChannel := make(chan musicBrainzMetatagsResultMessage, 1)
 		go func() {
 			defer lookupCancel()
 
-			metadata, err := musicBrainzClient.Lookup(lookupContext, metatags)
+			metadata, err := musicBrainzClient.Lookup(lookupContext, metatags, maxAttempts, progress)
 
 			resultChannel <- musicBrainzMetatagsResultMessage{
 				generation: generation,
@@ -217,6 +219,7 @@ func musicBrainzMetatagsStartCommand(
 		}()
 
 		return musicBrainzMetatagsStartMessage{
+			progress:     progress,
 			result:       resultChannel,
 			lookupCancel: lookupCancel,
 			generation:   generation,

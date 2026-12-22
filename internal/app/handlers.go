@@ -588,6 +588,7 @@ func (model *UIModel) handleMusicBrainzMetatagsAction() tea.Cmd {
 		model.metatagsModel.TrackPath(),
 		model.musicBrainzClient,
 		model.metatagsModel.Metatags(),
+		model.config.MusicBrainzMaxAttempts,
 	)
 }
 
@@ -607,7 +608,7 @@ func (model *UIModel) handleMusicBrainzMetatagsStartMessage(message musicBrainzM
 	}
 
 	model.musicBrainzMetatagsCancel = message.lookupCancel
-	model.musicBrainzModel.Open(message.trackPath, message.metatags)
+	model.musicBrainzModel.Open(message.trackPath, message.metatags, message.progress)
 	model.setOpenOverlay(overlayMusicBrainz)
 
 	return tea.Batch(

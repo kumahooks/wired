@@ -59,34 +59,22 @@ func (client *Client) get(requestContext context.Context, path string, params ur
 	query.Set("fmt", "json")
 	requestURL.RawQuery = query.Encode()
 
-	for attempt := 0; ; attempt++ {
-		if err = client.reserveRequestSlot(requestContext); err != nil {
-			return nil, err
-		}
-
-		request, requestErr := http.NewRequestWithContext(
-			requestContext,
-			http.MethodGet,
-			requestURL.String(),
-			nil,
-		)
-		if requestErr != nil {
-			return nil, requestErr
-		}
-		request.Header.Set("User-Agent", userAgent)
-
-		responseBody, isRetryable, requestErr := client.doRequest(request)
-		if requestErr == nil {
-			return responseBody, nil
-		}
-		if !isRetryable || attempt >= maxRequestRetries {
-			return nil, requestErr
-		}
-
-		if retryErr := waitForRetry(requestContext, client.retryBackoff); retryErr != nil {
-			return nil, retryErr
-		}
+	if err = client.reserveRequestSlot(requestContext); err != nil {
+		return nil, err
 	}
+
+	request, err := http.NewRequestWithContext(
+		requestContext,
+		http.MethodGet,
+		requestURL.String(),
+		nil,
+	)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("User-Agent", userAgent)
+
+	return client.doRequest(request)
 }
 
 // reserveRequestSlot waits until the rate limit allows another request and records its reserved slot.
@@ -135,37 +123,36 @@ func waitForRetry(requestContext context.Context, backoff time.Duration) error {
 	}
 }
 
-// doRequest sends the given request and returns the raw response body, bounded by maxResponseBytes, and whether the
-// response is a retryable unavailable status.
-func (client *Client) doRequest(request *http.Request) ([]byte, bool, error) {
+// doRequest sends the given request and returns the raw response body, bounded by maxResponseBytes.
+func (client *Client) doRequest(request *http.Request) ([]byte, error) {
 	response, err := client.httpClient.Do(request)
 	if err != nil {
-		return nil, false, err
+		return nil, &retryableError{err: err}
 	}
 	defer response.Body.Close()
 
 	if response.StatusCode == http.StatusNotFound {
-		return nil, false, ErrNoMatch
+		return nil, ErrNoMatch
 	}
 	if response.StatusCode == http.StatusServiceUnavailable || response.StatusCode == http.StatusTooManyRequests {
 		responseBody, err := io.ReadAll(io.LimitReader(response.Body, maxErrorResponseBytes))
 		if err != nil {
-			return nil, true, err
+			return nil, &retryableError{err: err}
 		}
 
 		bodyText := sanitizeResponseBody(responseBody)
-		return nil, true, &UnavailableError{Status: response.Status, Body: bodyText}
+		return nil, &UnavailableError{Status: response.Status, Body: bodyText}
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, false, fmt.Errorf("musicbrainz request failed with status %s", response.Status)
+		return nil, fmt.Errorf("musicbrainz request failed with status %s", response.Status)
 	}
 
 	responseBody, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes))
 	if err != nil {
-		return nil, false, err
+		return nil, &retryableError{err: err}
 	}
 
-	return responseBody, false, nil
+	return responseBody, nil
 }
 
 // sanitizeResponseBody folds a bounded error body into a single line without control characters.
@@ -184,7 +171,7 @@ func sanitizeResponseBody(responseBody []byte) string {
 // decodeResponse unmarshals a MusicBrainz JSON body into the given target.
 func decodeResponse(responseBody []byte, target any) error {
 	if err := json.Unmarshal(responseBody, target); err != nil {
-		return err
+		return &retryableError{err: err}
 	}
 
 	return nil
