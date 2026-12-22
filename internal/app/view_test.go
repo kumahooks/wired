@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"wired/internal/core/audio"
+	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/testutil"
 )
 
@@ -190,6 +191,39 @@ func TestViewContentMetatagsOverlayComposition(t *testing.T) {
 	model.openOverlay = overlayMetatags
 
 	testutil.AssertSnapshot(t, "view_composition_metatags_overlay", model.viewContent())
+}
+
+func TestViewContentMusicBrainzOverlayComposition(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	updatedModel, _ := model.Update(tea.WindowSizeMsg{Width: 79, Height: 40})
+	model = updatedModel.(*UIModel)
+	model.footerModel.SetAppName(model.config.Title)
+	model.setState(uiLibrary)
+
+	trackPath := "/music/aphex twin/selected ambient works 85-92/01 xtal.flac"
+	metatags := audio.Metatags{
+		"TITLE":  {"Xtal"},
+		"ALBUM":  {"Old Album"},
+		"ARTIST": {"Aphex Twin"},
+	}
+	model.metatagsModel.Open(trackPath, metatags)
+	model.musicBrainzModel.Open(trackPath, metatags, musicbrainzapi.NewLookupProgress(3))
+	model.musicBrainzModel.OpenReview(musicbrainzapi.TrackMetadata{
+		Title:       "Xtal",
+		Album:       "Selected Ambient Works 85-92",
+		Artist:      "Aphex Twin",
+		AlbumArtist: "Aphex Twin",
+		TrackNumber: "1",
+		TrackTotal:  "13",
+		Date:        "1992-02-12",
+		Label:       "Apollo",
+		Genres:      []string{"ambient"},
+	})
+	model.openOverlay = overlayMusicBrainz
+
+	testutil.AssertSnapshot(t, "view_composition_musicbrainz_overlay", model.viewContent())
 }
 
 func TestViewContentOnboardingOverlayComposition(t *testing.T) {

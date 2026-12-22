@@ -96,6 +96,46 @@ func TestOpenStartsInDisplayMode(t *testing.T) {
 	assert.Equal(t, editButtonLabel, model.currentButton().label)
 }
 
+func TestDisplayExposesEditAndMusicBrainzButtons(t *testing.T) {
+	t.Parallel()
+
+	model := openTestModel(t)
+
+	require.Len(t, model.visibleButtons(), 2)
+	assert.Equal(t, editButtonLabel, model.visibleButtons()[0].label)
+	assert.Equal(t, musicBrainzButtonLabel, model.visibleButtons()[1].label)
+
+	rendered := testutil.StripANSI(model.Render(80, 40))
+	assert.Contains(t, rendered, editButtonLabel)
+	assert.Contains(t, rendered, musicBrainzButtonLabel)
+}
+
+func TestDisplayFocusWrapsBetweenButtons(t *testing.T) {
+	t.Parallel()
+
+	model := openTestModel(t)
+
+	model.HandleMessage(tea.KeyPressMsg{Code: 'l', Text: "l"})
+	assert.Equal(t, musicBrainzMetatagsAction, model.currentButton().action)
+
+	model.HandleMessage(tea.KeyPressMsg{Code: 'l', Text: "l"})
+	assert.Equal(t, editMetatagsAction, model.currentButton().action)
+
+	model.HandleMessage(tea.KeyPressMsg{Code: 'h', Text: "h"})
+	assert.Equal(t, musicBrainzMetatagsAction, model.currentButton().action)
+}
+
+func TestSelectingMusicBrainzButtonEmitsAction(t *testing.T) {
+	t.Parallel()
+
+	model := openTestModel(t)
+	model.HandleMessage(tea.KeyPressMsg{Code: 'l', Text: "l"})
+
+	gotAction := model.HandleMessage(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+	assert.Equal(t, action.MusicBrainzMetatagsAction{}, gotAction)
+}
+
 func TestSelectEditStartsEditingTheFirstField(t *testing.T) {
 	t.Parallel()
 

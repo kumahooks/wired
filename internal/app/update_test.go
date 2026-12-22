@@ -27,6 +27,7 @@ import (
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
+	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/terminal"
 	"wired/internal/core/testutil"
@@ -152,6 +153,61 @@ func seedMetatagsSelection(t *testing.T, model *UIModel) string {
 func openMetatagsCard(model *UIModel, trackPath string, metatags audio.Metatags) {
 	model.metatagsModel.Open(trackPath, metatags)
 	model.setOpenOverlay(overlayMetatags)
+}
+
+// musicBrainzTestMetatags returns the base tags used by the MusicBrainz handler tests.
+func musicBrainzTestMetatags() audio.Metatags {
+	return audio.Metatags{
+		"TITLE":  {"Old Title"},
+		"ALBUM":  {"Old Album"},
+		"ARTIST": {"Aphex Twin"},
+	}
+}
+
+// musicBrainzTestMetadata returns MusicBrainz metadata that changes the test base tags.
+func musicBrainzTestMetadata() musicbrainzapi.TrackMetadata {
+	return musicbrainzapi.TrackMetadata{
+		Title:       "Xtal",
+		Album:       "Selected Ambient Works 85-92",
+		Artist:      "Aphex Twin",
+		AlbumArtist: "Aphex Twin",
+		Artists:     []string{"Aphex Twin"},
+		TrackNumber: "1",
+		TrackTotal:  "13",
+		Date:        "1992",
+		Label:       "Apollo",
+		Genres:      []string{"ambient"},
+	}
+}
+
+// openMusicBrainzLoadingOverlay opens the MusicBrainz component in loading mode with a tracked cancel func.
+func openMusicBrainzLoadingOverlay(model *UIModel, trackPath string, metatags audio.Metatags) *int {
+	cancelCalls := new(int)
+	model.metatagsModel.Open(trackPath, metatags)
+	model.setOpenOverlay(overlayMetatags)
+	model.musicBrainzMetatagsGeneration = 1
+	model.musicBrainzMetatagsCancel = func() { *cancelCalls++ }
+	model.musicBrainzModel.Open(trackPath, metatags, musicbrainzapi.NewLookupProgress(3))
+	model.setOpenOverlay(overlayMusicBrainz)
+
+	return cancelCalls
+}
+
+// openMusicBrainzReviewOverlay opens the MusicBrainz component directly in review mode.
+func openMusicBrainzReviewOverlay(
+	t *testing.T,
+	model *UIModel,
+	trackPath string,
+	metatags audio.Metatags,
+	metadata musicbrainzapi.TrackMetadata,
+) {
+	t.Helper()
+
+	model.metatagsModel.Open(trackPath, metatags)
+	model.setOpenOverlay(overlayMetatags)
+	model.musicBrainzModel.Open(trackPath, metatags, musicbrainzapi.NewLookupProgress(3))
+	require.Positive(t, model.musicBrainzModel.OpenReview(metadata), "the test metadata must produce a diff")
+	model.setOpenOverlay(overlayMusicBrainz)
 }
 
 // copyAudioTestTrack copies a core audio testdata track into a temporary directory so write tests never mutate the fixture.
@@ -2059,6 +2115,513 @@ func TestMetatagsSaveCanceledContextIsSilent(t *testing.T) {
 		"could not save the metatags",
 		"a canceled save must not notify",
 	)
+}
+
+func TestHandleMusicBrainzMetatagsActionRequiresMetatagsOverlay(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	model.musicBrainzMetatagsCancel = func() { t.Error("the previous lookup must not be canceled outside the metatags overlay") }
+	model.musicBrainzMetatagsGeneration = 4
+
+	command := model.handleMusicBrainzMetatagsAction()
+
+	assert.Nil(t, command)
+	assert.Equal(t, uint64(4), model.musicBrainzMetatagsGeneration)
+	require.NotNil(t, model.musicBrainzMetatagsCancel)
+}
+
+func TestHandleMusicBrainzMetatagsActionInvalidatesPreviousLookup(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := seedMetatagsSelection(t, model)
+	openMetatagsCard(model, trackPath, musicBrainzTestMetatags())
+
+	cancelCalls := 0
+	model.musicBrainzMetatagsCancel = func() { cancelCalls++ }
+	model.musicBrainzMetatagsGeneration = 2
+
+	command := model.handleMusicBrainzMetatagsAction()
+
+	require.NotNil(t, command)
+	assert.Equal(t, 1, cancelCalls)
+	assert.Nil(t, model.musicBrainzMetatagsCancel)
+	assert.Equal(t, uint64(3), model.musicBrainzMetatagsGeneration)
+}
+
+func TestMusicBrainzMetatagsStartCommandCarriesProgressAndResult(t *testing.T) {
+	t.Parallel()
+
+	requestContext, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	metatags := musicBrainzTestMetatags()
+	startCommand := musicBrainzMetatagsStartCommand(
+		requestContext,
+		3,
+		"/music/track.flac",
+		musicbrainzapi.New(),
+		metatags,
+		4,
+	)
+
+	message := executeCmd(t, startCommand)
+	startMessage, ok := message.(musicBrainzMetatagsStartMessage)
+	require.True(t, ok, "cmd produced %T, want musicBrainzMetatagsStartMessage", message)
+
+	assert.Equal(t, uint64(3), startMessage.generation)
+	assert.Equal(t, "/music/track.flac", startMessage.trackPath)
+	assert.Equal(t, metatags, startMessage.metatags)
+	require.NotNil(t, startMessage.lookupCancel)
+	require.NotNil(t, startMessage.progress)
+	assert.Equal(t, 4, startMessage.progress.Total())
+	assert.NotNil(t, startMessage.result)
+
+	resultMessage := executeCmd(t, waitForMusicBrainzMetatagsResultCommand(startMessage.result))
+	result, ok := resultMessage.(musicBrainzMetatagsResultMessage)
+	require.True(t, ok, "waiter produced %T, want musicBrainzMetatagsResultMessage", resultMessage)
+	assert.Equal(t, uint64(3), result.generation)
+	assert.Equal(t, "/music/track.flac", result.trackPath)
+	assert.ErrorIs(t, result.err, context.Canceled)
+}
+
+func TestHandleMusicBrainzMetatagsStartMessageOpensLoadingOverlay(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	metatags := musicBrainzTestMetatags()
+	openMetatagsCard(model, trackPath, metatags)
+	model.musicBrainzMetatagsGeneration = 2
+
+	progress := musicbrainzapi.NewLookupProgress(5)
+	progress.SetAttempt(2)
+	resultChannel := make(chan musicBrainzMetatagsResultMessage, 1)
+	cancelCalls := 0
+
+	command := model.handleMusicBrainzMetatagsStartMessage(musicBrainzMetatagsStartMessage{
+		progress:     progress,
+		result:       resultChannel,
+		lookupCancel: func() { cancelCalls++ },
+		generation:   2,
+		trackPath:    trackPath,
+		metatags:     metatags,
+	})
+
+	require.NotNil(t, command)
+	assert.Zero(t, cancelCalls)
+	assert.Equal(t, overlayMusicBrainz, model.openOverlay)
+	assert.NotNil(t, model.musicBrainzMetatagsCancel)
+	assert.Equal(t, trackPath, model.musicBrainzModel.TrackPath())
+
+	rendered := testutil.StripANSI(model.musicBrainzModel.Render(80, 24))
+	assert.Contains(t, rendered, "querying MusicBrainz... (2/5)")
+}
+
+func TestHandleMusicBrainzMetatagsStartMessageDropsStaleStarts(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		prepare func(model *UIModel, trackPath string)
+		message func(trackPath string, cancel func()) musicBrainzMetatagsStartMessage
+	}{
+		{
+			name:    "wrong generation",
+			prepare: func(model *UIModel, _ string) { model.musicBrainzMetatagsGeneration = 2 },
+			message: func(trackPath string, cancel func()) musicBrainzMetatagsStartMessage {
+				return musicBrainzMetatagsStartMessage{
+					result:       make(chan musicBrainzMetatagsResultMessage, 1),
+					lookupCancel: cancel,
+					generation:   1,
+					trackPath:    trackPath,
+				}
+			},
+		},
+		{
+			name: "overlay is not metatags",
+			prepare: func(model *UIModel, _ string) {
+				model.musicBrainzMetatagsGeneration = 1
+				model.setOpenOverlay(overlayLibraryStats)
+			},
+			message: func(trackPath string, cancel func()) musicBrainzMetatagsStartMessage {
+				return musicBrainzMetatagsStartMessage{
+					result:       make(chan musicBrainzMetatagsResultMessage, 1),
+					lookupCancel: cancel,
+					generation:   1,
+					trackPath:    trackPath,
+				}
+			},
+		},
+		{
+			name:    "track path changed",
+			prepare: func(model *UIModel, _ string) { model.musicBrainzMetatagsGeneration = 1 },
+			message: func(_ string, cancel func()) musicBrainzMetatagsStartMessage {
+				return musicBrainzMetatagsStartMessage{
+					result:       make(chan musicBrainzMetatagsResultMessage, 1),
+					lookupCancel: cancel,
+					generation:   1,
+					trackPath:    "/music/other.flac",
+				}
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			trackPath := "/music/test track.flac"
+			openMetatagsCard(model, trackPath, musicBrainzTestMetatags())
+			test.prepare(model, trackPath)
+
+			cancelCalls := 0
+			command := model.handleMusicBrainzMetatagsStartMessage(test.message(trackPath, func() { cancelCalls++ }))
+
+			assert.Nil(t, command)
+			assert.Equal(t, 1, cancelCalls)
+			assert.Nil(t, model.musicBrainzMetatagsCancel)
+			assert.NotEqual(t, overlayMusicBrainz, model.openOverlay)
+			assert.Empty(t, model.musicBrainzModel.TrackPath())
+		})
+	}
+}
+
+func TestHandleMusicBrainzMetatagsResultMessageDropsStaleOrMismatched(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		prepare func(model *UIModel, trackPath string)
+		message func(trackPath string) musicBrainzMetatagsResultMessage
+	}{
+		{
+			name: "wrong generation",
+			prepare: func(model *UIModel, _ string) {
+				model.musicBrainzMetatagsGeneration = 2
+			},
+			message: func(trackPath string) musicBrainzMetatagsResultMessage {
+				return musicBrainzMetatagsResultMessage{
+					generation: 1,
+					trackPath:  trackPath,
+					metadata:   musicBrainzTestMetadata(),
+				}
+			},
+		},
+		{
+			name: "overlay is not musicbrainz",
+			prepare: func(model *UIModel, _ string) {
+				model.openOverlay = overlayMetatags
+			},
+			message: func(trackPath string) musicBrainzMetatagsResultMessage {
+				return musicBrainzMetatagsResultMessage{
+					generation: 1,
+					trackPath:  trackPath,
+					metadata:   musicBrainzTestMetadata(),
+				}
+			},
+		},
+		{
+			name:    "track path mismatch",
+			prepare: func(*UIModel, string) {},
+			message: func(string) musicBrainzMetatagsResultMessage {
+				return musicBrainzMetatagsResultMessage{
+					generation: 1,
+					trackPath:  "/music/other.flac",
+					metadata:   musicBrainzTestMetadata(),
+				}
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			trackPath := "/music/test track.flac"
+			cancelCalls := openMusicBrainzLoadingOverlay(model, trackPath, musicBrainzTestMetatags())
+			test.prepare(model, trackPath)
+
+			model.handleMusicBrainzMetatagsResultMessage(test.message(trackPath))
+
+			assert.Zero(t, *cancelCalls, "a dropped result must not cancel the active lookup")
+			assert.NotNil(t, model.musicBrainzMetatagsCancel)
+			assert.Equal(t, trackPath, model.musicBrainzModel.TrackPath())
+			renderedNotifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+			assert.Empty(t, renderedNotifications)
+		})
+	}
+}
+
+func TestHandleMusicBrainzMetatagsResultMessageShowsReview(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	cancelCalls := openMusicBrainzLoadingOverlay(model, trackPath, musicBrainzTestMetatags())
+
+	model.handleMusicBrainzMetatagsResultMessage(musicBrainzMetatagsResultMessage{
+		generation: 1,
+		trackPath:  trackPath,
+		metadata:   musicBrainzTestMetadata(),
+	})
+
+	assert.Equal(t, 1, *cancelCalls)
+	assert.Nil(t, model.musicBrainzMetatagsCancel)
+	assert.Equal(t, overlayMusicBrainz, model.openOverlay)
+
+	rendered := testutil.StripANSI(model.musicBrainzModel.Render(80, 40))
+	assert.Contains(t, rendered, "Old Title")
+	assert.Contains(t, rendered, "Xtal")
+	assert.Contains(t, rendered, "Selected Ambient Works 85-92")
+	assert.Contains(t, rendered, "apply")
+	assert.Contains(t, rendered, "cancel")
+}
+
+func TestHandleMusicBrainzMetatagsResultWithoutChangesReturnsToMetatags(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	metatags := musicBrainzTestMetatags()
+	cancelCalls := openMusicBrainzLoadingOverlay(model, trackPath, metatags)
+
+	model.handleMusicBrainzMetatagsResultMessage(musicBrainzMetatagsResultMessage{
+		generation: 1,
+		trackPath:  trackPath,
+		metadata: musicbrainzapi.TrackMetadata{
+			Title:  "Old Title",
+			Album:  "Old Album",
+			Artist: "Aphex Twin",
+		},
+	})
+
+	assert.Equal(t, 1, *cancelCalls)
+	assert.Nil(t, model.musicBrainzMetatagsCancel)
+	assert.Equal(t, overlayMetatags, model.openOverlay)
+	assert.Empty(t, model.musicBrainzModel.TrackPath())
+	notifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+	assert.Contains(t, notifications, "MusicBrainz proposed no metatag changes")
+}
+
+func TestHandleMusicBrainzMetatagsResultMessageErrors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		err             error
+		wantSubstring   string
+		wantNoNotifySub string
+	}{
+		{
+			name:            "canceled context is silent",
+			err:             context.Canceled,
+			wantNoNotifySub: "MusicBrainz",
+		},
+		{
+			name:          "ambiguous match notifies",
+			err:           musicbrainzapi.ErrAmbiguous,
+			wantSubstring: "candidate",
+		},
+		{
+			name:          "no match notifies",
+			err:           musicbrainzapi.ErrNoMatch,
+			wantSubstring: "no MusicBrainz match found",
+		},
+		{
+			name:          "unavailable notifies",
+			err:           musicbrainzapi.ErrUnavailable,
+			wantSubstring: "MusicBrainz is throttling",
+		},
+		{
+			name:          "unavailable error type notifies",
+			err:           &musicbrainzapi.UnavailableError{Status: "503 Service Unavailable"},
+			wantSubstring: "MusicBrainz is throttling",
+		},
+		{
+			name:          "generic error notifies",
+			err:           errors.New("boom"),
+			wantSubstring: "could not query MusicBrainz x_x: boom",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			model := newTestUI(t)
+			trackPath := "/music/test track.flac"
+			cancelCalls := openMusicBrainzLoadingOverlay(model, trackPath, musicBrainzTestMetatags())
+
+			model.handleMusicBrainzMetatagsResultMessage(musicBrainzMetatagsResultMessage{
+				generation: 1,
+				trackPath:  trackPath,
+				err:        test.err,
+			})
+
+			assert.Equal(t, 1, *cancelCalls)
+			assert.Nil(t, model.musicBrainzMetatagsCancel)
+			assert.Equal(t, overlayMetatags, model.openOverlay)
+			assert.Empty(t, model.musicBrainzModel.TrackPath())
+
+			notifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+			if test.wantSubstring != "" {
+				assert.Contains(t, notifications, test.wantSubstring)
+			}
+			if test.wantNoNotifySub != "" {
+				assert.NotContains(t, notifications, test.wantNoNotifySub)
+			}
+		})
+	}
+}
+
+func TestHandleMusicBrainzMetatagsCancelAction(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	cancelCalls := openMusicBrainzLoadingOverlay(model, trackPath, musicBrainzTestMetatags())
+
+	command := model.handleMusicBrainzMetatagsCancelAction()
+
+	assert.Nil(t, command)
+	assert.Equal(t, 1, *cancelCalls)
+	assert.Nil(t, model.musicBrainzMetatagsCancel)
+	assert.Equal(t, uint64(2), model.musicBrainzMetatagsGeneration)
+	assert.Equal(t, overlayMetatags, model.openOverlay)
+	assert.Empty(t, model.musicBrainzModel.TrackPath())
+}
+
+func TestMusicBrainzEscapeReturnsToMetatags(t *testing.T) {
+	t.Parallel()
+
+	t.Run("loading mode cancels lookup", func(t *testing.T) {
+		t.Parallel()
+
+		model := newTestUI(t)
+		model.setState(uiLibrary)
+		trackPath := "/music/test track.flac"
+		cancelCalls := openMusicBrainzLoadingOverlay(model, trackPath, musicBrainzTestMetatags())
+
+		model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+		assert.Equal(t, 1, *cancelCalls)
+		assert.Equal(t, overlayMetatags, model.openOverlay)
+		assert.Empty(t, model.musicBrainzModel.TrackPath())
+	})
+
+	t.Run("review mode returns to metatags", func(t *testing.T) {
+		t.Parallel()
+
+		model := newTestUI(t)
+		model.setState(uiLibrary)
+		trackPath := "/music/test track.flac"
+		openMusicBrainzReviewOverlay(t, model, trackPath, musicBrainzTestMetatags(), musicBrainzTestMetadata())
+
+		model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+		assert.Equal(t, overlayMetatags, model.openOverlay)
+		assert.Empty(t, model.musicBrainzModel.TrackPath())
+	})
+}
+
+func TestMusicBrainzOverlayConsumesKeys(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	openMusicBrainzReviewOverlay(t, model, trackPath, musicBrainzTestMetatags(), musicBrainzTestMetadata())
+	model.setState(uiLibrary)
+
+	model.Update(tea.KeyPressMsg{Code: '2', Text: "2"})
+	model.Update(tea.KeyPressMsg{Code: ' ', Text: " "})
+
+	assert.Equal(t, uiLibrary, model.state)
+	assert.False(t, model.whichkeyModel.IsVisible())
+	assert.Equal(t, overlayMusicBrainz, model.openOverlay)
+}
+
+func TestCloseMetatagsInvalidatesPendingLookup(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	trackPath := "/music/test track.flac"
+	openMetatagsCard(model, trackPath, musicBrainzTestMetatags())
+	model.musicBrainzMetatagsGeneration = 1
+	cancelCalls := 0
+	model.musicBrainzMetatagsCancel = func() { cancelCalls++ }
+
+	model.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+
+	assert.Equal(t, 1, cancelCalls)
+	assert.Equal(t, uint64(2), model.musicBrainzMetatagsGeneration)
+	assert.Equal(t, overlayNone, model.openOverlay)
+
+	staleCancelCalls := 0
+	model.handleMusicBrainzMetatagsStartMessage(musicBrainzMetatagsStartMessage{
+		result:       make(chan musicBrainzMetatagsResultMessage, 1),
+		lookupCancel: func() { staleCancelCalls++ },
+		generation:   1,
+		trackPath:    trackPath,
+		metatags:     musicBrainzTestMetatags(),
+	})
+
+	assert.Equal(t, 1, staleCancelCalls)
+	assert.Equal(t, overlayNone, model.openOverlay)
+}
+
+func TestQuitCancelsMusicBrainzLookup(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	cancelCalls := openMusicBrainzLoadingOverlay(model, trackPath, musicBrainzTestMetatags())
+
+	_, command := model.Update(tea.KeyPressMsg{Mod: tea.ModCtrl, Code: 'd'})
+
+	require.True(t, isTeaQuit(command))
+	assert.Equal(t, 1, *cancelCalls)
+	assert.Nil(t, model.musicBrainzMetatagsCancel)
+}
+
+func TestMetatagsSavedIgnoresMismatchedMusicBrainzTrack(t *testing.T) {
+	isolateConfigHome(t)
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	openMusicBrainzReviewOverlay(t, model, trackPath, musicBrainzTestMetatags(), musicBrainzTestMetadata())
+
+	model.handleMetatagsSavedMessage(metatagsSavedMessage{
+		trackPath: "/music/other.flac",
+		metatags:  audio.Metatags{"TITLE": {"Other"}},
+		audioFile: &audio.AudioFile{Path: "/music/other.flac", Title: "Other"},
+	})
+
+	assert.Equal(t, overlayMusicBrainz, model.openOverlay)
+	assert.Equal(t, trackPath, model.musicBrainzModel.TrackPath())
+	assert.Equal(t, trackPath, model.metatagsModel.TrackPath())
+}
+
+func TestUpdateRoutesSpinnerTickToMusicBrainz(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/test track.flac"
+	openMusicBrainzLoadingOverlay(model, trackPath, musicBrainzTestMetatags())
+
+	tick := executeCmd(t, model.musicBrainzModel.StartSpinnerTick())
+	_, command := model.Update(tick)
+	assert.NotNil(t, command, "a spinner tick while loading must re-arm the spinner")
+
+	openMusicBrainzReviewOverlay(t, model, trackPath, musicBrainzTestMetatags(), musicBrainzTestMetadata())
+	tick = executeCmd(t, model.musicBrainzModel.StartSpinnerTick())
+	_, command = model.Update(tick)
+	assert.Nil(t, command, "a spinner tick outside loading mode must not be answered")
 }
 
 func TestSetOpenOverlayFogsCover(t *testing.T) {

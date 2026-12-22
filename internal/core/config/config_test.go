@@ -233,6 +233,15 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "musicbrainz_max_attempts must be at least 1",
 		},
 		{
+			name: "excessive musicbrainz_max_attempts fails",
+			config: func() Config {
+				config := Defaults()
+				config.MusicBrainzMaxAttempts = maxMusicBrainzAttempts + 1
+				return config
+			}(),
+			wantError: "musicbrainz_max_attempts must be at most 30",
+		},
+		{
 			name: "malformed accent_error fails",
 			config: func() Config {
 				config := Defaults()
@@ -348,6 +357,7 @@ func TestSave(t *testing.T) {
 	config := Defaults()
 	config.ShowOnboarding = false
 	config.LibrariesPaths = []string{"/tmp/library"}
+	config.MusicBrainzMaxAttempts = 7
 
 	require.NoError(t, config.Save())
 
