@@ -2,15 +2,12 @@ package metatags
 
 // Layout constants for the metatags view.
 const (
-	metatagsCardWidth    = 68 // the fixed content width of the overlay card before the frame adds frameOverhead.
-	labelColumnWidth     = 12 // the fixed width reserved for the row labels.
-	borderWidth          = 2  // the columns a card's left and right borders take.
-	buttonRowLeftPadding = 1  // columns of whitespace kept at the left of the action buttons.
-
-	// editLabelGap is the blank column between an edit row's label and its input.
-	editLabelGap = " "
-	// editInputWidth represents the columns an edit input fills beside its label.
-	editInputWidth = metatagsCardWidth - borderWidth - labelColumnWidth - len(editLabelGap)
+	metatagsCardWidth     = 68 // the base content width of the overlay card before content expands it.
+	maxMetatagsCardWidth  = 78 // the widest content width the overlay card may expand to.
+	labelColumnWidth      = 12 // the fixed width reserved for the row labels.
+	fieldValueLeftPadding = 3  // the columns of whitespace kept between a field key and its value.
+	borderWidth           = 2  // the columns a card's left and right borders take.
+	buttonRowLeftPadding  = 1  // columns of whitespace kept at the left of the action buttons.
 )
 
 // Decorative constants for the metatags view.

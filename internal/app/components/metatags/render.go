@@ -15,11 +15,11 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 	windowWidth = max(windowWidth, 0)
 	windowHeight = max(windowHeight, 0)
 
-	contentWidth := min(metatagsCardWidth, max(windowWidth-frameOverhead, 0))
+	contentWidth := min(model.naturalContentWidth(), max(windowWidth-frameOverhead, 0))
 	contentHeight := max(windowHeight-frameVerticalOverhead, 0)
 
 	content := model.renderSmallWindow(contentWidth)
-	if contentWidth == metatagsCardWidth {
+	if contentWidth >= metatagsCardWidth {
 		fullContent := model.renderContent(contentWidth)
 		if measure.Fits(fullContent, contentWidth, contentHeight) {
 			content = fullContent
@@ -28,6 +28,35 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 
 	card := model.style.frame.Width(contentWidth + frameOverhead).Render(content)
 	return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(card)
+}
+
+// naturalContentWidth returns the width the card needs, between the base and max card widths.
+func (model *Model) naturalContentWidth() int {
+	naturalWidth := max(metatagsCardWidth, lipgloss.Width(model.renderHeader()))
+	naturalWidth = max(naturalWidth, lipgloss.Width(model.renderButtonsRow())+buttonRowLeftPadding)
+
+	rowChromeWidth := borderWidth + labelColumnWidth + fieldValueLeftPadding
+	if model.mode == editingMode {
+		for _, key := range model.editOrder {
+			editInput := model.editInputs[key]
+
+			valueWidth := max(lipgloss.Width(editInput.input.Value()), lipgloss.Width(emptyValueText))
+			naturalWidth = max(naturalWidth, rowChromeWidth+valueWidth+1)
+		}
+	} else {
+		for _, rows := range [][]metatagfields.Row{model.trackRows, model.releaseRows} {
+			for _, row := range rows {
+				value := row.Value
+				if value == "" {
+					value = emptyValueText
+				}
+
+				naturalWidth = max(naturalWidth, rowChromeWidth+lipgloss.Width(value))
+			}
+		}
+	}
+
+	return min(naturalWidth, maxMetatagsCardWidth)
 }
 
 // renderContent composes the centered header, the two cards, and the left-aligned button row.
@@ -73,7 +102,7 @@ func (model *Model) renderCard(title string, rows []metatagfields.Row, labelWidt
 	lines = append(lines, model.style.cardTitle.Render(title))
 
 	for _, row := range rows {
-		lines = append(lines, model.renderRowLines(row, labelWidth, innerWidth)...)
+		lines = append(lines, model.renderRow(row, labelWidth, innerWidth))
 	}
 
 	return model.style.card.Width(contentWidth).Render(strings.Join(lines, "\n"))
@@ -90,14 +119,14 @@ func (model *Model) renderEditCard(title string, card metatagfields.Card, conten
 			continue
 		}
 
-		lines = append(lines, model.renderEditRow(key))
+		lines = append(lines, model.renderEditRow(key, contentWidth))
 	}
 
 	return model.style.card.Width(contentWidth).Render(strings.Join(lines, "\n"))
 }
 
 // renderEditRow draws a "{label} {input}" right-aligned row.
-func (model *Model) renderEditRow(key metatagfields.FieldKey) string {
+func (model *Model) renderEditRow(key metatagfields.FieldKey, contentWidth int) string {
 	labelStyle := model.style.rowLabel
 	if key == model.focusedField {
 		labelStyle = model.style.rowLabelFocused
@@ -105,47 +134,35 @@ func (model *Model) renderEditRow(key metatagfields.FieldKey) string {
 
 	editInput := model.editInputs[key]
 	label := labelStyle.Width(labelColumnWidth).Render(editInput.field.Label)
-	input := lipgloss.NewStyle().Width(editInputWidth).Align(lipgloss.Right).Render(editInput.input.View())
+	input := lipgloss.NewStyle().
+		Width(editInputWidth(contentWidth)).
+		Align(lipgloss.Right).
+		Render(editInput.input.View())
 
-	return lipgloss.JoinHorizontal(lipgloss.Top, label, editLabelGap, input)
+	return lipgloss.JoinHorizontal(lipgloss.Top, label, strings.Repeat(" ", fieldValueLeftPadding), input)
 }
 
-// renderRowLines draws a "{label} {value}" row. A value that fits is right-aligned.
-func (model *Model) renderRowLines(row metatagfields.Row, labelWidth int, innerWidth int) []string {
-	valueWidth := max(innerWidth-labelWidth, 1)
-	valueLines := model.valueLines(row.Value, valueWidth)
-	lines := make([]string, 0, len(valueLines))
+// renderRow draws a "{label} {value}" row. The value is right-aligned and truncated to the available width.
+func (model *Model) renderRow(row metatagfields.Row, labelWidth int, innerWidth int) string {
+	valueWidth := max(innerWidth-labelWidth-fieldValueLeftPadding, 1)
+	label := model.style.rowLabel.Width(labelWidth).Render(row.Label)
 
-	for index, valueLine := range valueLines {
-		label := strings.Repeat(" ", labelWidth)
-		if index == 0 {
-			label = model.style.rowLabel.Width(labelWidth).Render(row.Label)
-		}
-
-		lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, label, valueLine))
-	}
-
-	return lines
+	return lipgloss.JoinHorizontal(
+		lipgloss.Top,
+		label,
+		strings.Repeat(" ", fieldValueLeftPadding),
+		model.renderValue(row.Value, valueWidth),
+	)
 }
 
-// valueLines draws a row's values. A single-line value is right-aligned to the card's inner border.
-func (model *Model) valueLines(value string, width int) []string {
+// renderValue draws a value, or the placeholder for an empty one, truncated to the given width and right-aligned.
+func (model *Model) renderValue(value string, width int) string {
 	if value == "" {
-		return []string{model.style.empty.Width(width).Align(lipgloss.Right).Render(emptyValueText)}
+		return model.style.empty.Width(width).Align(lipgloss.Right).Render(emptyValueText)
 	}
 
-	if lipgloss.Width(value) <= width {
-		return []string{model.style.rowValue.Width(width).Align(lipgloss.Right).Render(value)}
-	}
-
-	wrappedLines := strings.Split(ansi.Wordwrap(value, width, " "), "\n")
-	lines := make([]string, 0, len(wrappedLines))
-	for _, wrappedLine := range wrappedLines {
-		line := ansi.Truncate(strings.TrimRight(wrappedLine, " "), width, "...")
-		lines = append(lines, model.style.rowValue.Width(width).Render(line))
-	}
-
-	return lines
+	line := ansi.Truncate(value, width, "...")
+	return model.style.rowValue.Width(width).Align(lipgloss.Right).Render(line)
 }
 
 // renderButtonsRow draws the action buttons.

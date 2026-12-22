@@ -42,6 +42,7 @@ Completely unorganized and without a deep thought behind.
 		- [X] Retry
 		- [ ] Tests
 		- [ ] Automatically requesting tags upon playing a song
+		- [ ] Should research possibility of hosting a mirror of MusicBrainz at meryl.moe?
 - [ ] Code: improve comments, as some of them are starting to repeat stuff we should now expect as "pattern". See handlers.go and messages.go
 - [ ] Librarystats dump to a file.
 - [ ] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).

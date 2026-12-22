@@ -50,7 +50,7 @@ func (model *Model) moveButtonFocus(delta int) {
 	model.cursorPosition = (model.clampedCursorPosition() + delta + buttonCount) % buttonCount
 }
 
-// moveReviewFocus shifts the focus by delta over the diff fields and the buttons, wrapping around.
+// moveReviewFocus shifts the diff-field focus by delta, wrapping through the button row.
 func (model *Model) moveReviewFocus(delta int) {
 	fieldCount := len(model.diffs)
 	buttonCount := len(model.visibleButtons())
@@ -73,13 +73,6 @@ func (model *Model) moveReviewFocus(delta int) {
 			model.cursorPosition = buttonCount - 1
 		}
 
-		return
-	}
-
-	// The button row hands the focus back to the diff fields.
-	nextButton := model.cursorPosition + delta
-	if nextButton >= 0 && nextButton < buttonCount {
-		model.cursorPosition = nextButton
 		return
 	}
 

@@ -55,7 +55,7 @@ func (model *Model) naturalContentWidth() int {
 	naturalWidth := max(baseCardWidth, lipgloss.Width(model.renderHeader()))
 	naturalWidth = max(naturalWidth, lipgloss.Width(model.renderButtonsRow())+buttonRowLeftPadding)
 
-	rowChromeWidth := borderWidth + labelColumnWidth + reviewDiffOverheadWidth()
+	rowChromeWidth := borderWidth + labelColumnWidth + fieldValueLeftPadding + reviewDiffOverheadWidth()
 	for _, diff := range model.diffs {
 		valueWidth := max(lipgloss.Width(reviewOldValue(diff)), lipgloss.Width(diff.newValue))
 		naturalWidth = max(naturalWidth, rowChromeWidth+valueWidth)
@@ -115,7 +115,7 @@ func (model *Model) renderHeader() string {
 
 // reviewValueWidth returns the shared width of every diff value, clamped to the space left of the marker.
 func (model *Model) reviewValueWidth(innerWidth int) int {
-	columnWidth := max(innerWidth-labelColumnWidth, 1)
+	columnWidth := max(innerWidth-labelColumnWidth-fieldValueLeftPadding, 1)
 	availableValueWidth := max(columnWidth-reviewDiffOverheadWidth(), 0)
 
 	longestValueWidth := 0
@@ -159,7 +159,7 @@ func (model *Model) renderReviewCard(title string, card metatagfields.Card, cont
 
 // renderReviewDiffLines draws the removed and added lines of one changed field.
 func (model *Model) renderReviewDiffLines(diff diffField, innerWidth int, valueWidth int) []string {
-	columnWidth := max(innerWidth-labelColumnWidth, 1)
+	columnWidth := max(innerWidth-labelColumnWidth-fieldValueLeftPadding, 1)
 
 	labelStyle := model.style.rowLabel
 	if diff.key == model.focusedField {
@@ -191,11 +191,12 @@ func (model *Model) renderReviewDiffLines(diff diffField, innerWidth int, valueW
 		lipgloss.JoinHorizontal(
 			lipgloss.Top,
 			labelStyle.Width(labelColumnWidth).Render(diff.label),
+			strings.Repeat(" ", fieldValueLeftPadding),
 			oldLine,
 		),
 		lipgloss.JoinHorizontal(
 			lipgloss.Top,
-			strings.Repeat(" ", labelColumnWidth),
+			strings.Repeat(" ", labelColumnWidth+fieldValueLeftPadding),
 			newLine,
 		),
 	}

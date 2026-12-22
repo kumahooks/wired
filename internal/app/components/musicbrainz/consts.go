@@ -2,12 +2,13 @@ package musicbrainz
 
 // Layout constants for the MusicBrainz view.
 const (
-	baseCardWidth        = 87  // the base content width of the MusicBrainz card before content expands it.
-	maxCardWidth         = 102 // the widest content width the MusicBrainz card may expand to.
-	minCardContentWidth  = 48  // the narrowest content width before falling back to the tiny window message.
-	labelColumnWidth     = 12  // the fixed width reserved for the row labels.
-	borderWidth          = 2   // the columns a card's left and right borders take.
-	buttonRowLeftPadding = 1   // columns of whitespace kept at the left of the action buttons.
+	baseCardWidth         = 87  // the base content width of the MusicBrainz card before content expands it.
+	maxCardWidth          = 102 // the widest content width the MusicBrainz card may expand to.
+	minCardContentWidth   = 48  // the narrowest content width before falling back to the tiny window message.
+	labelColumnWidth      = 12  // the fixed width reserved for the row labels.
+	fieldValueLeftPadding = 3   // the columns of whitespace kept between a field key and its value.
+	borderWidth           = 2   // the columns a card's left and right borders take.
+	buttonRowLeftPadding  = 1   // columns of whitespace kept at the left of the action buttons.
 )
 
 // Decorative constants for the MusicBrainz view.

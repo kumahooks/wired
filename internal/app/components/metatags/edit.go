@@ -22,7 +22,6 @@ func (model *Model) beginEditing() tea.Cmd {
 		input.Prompt = ""
 		input.Placeholder = emptyValueText
 		input.CharLimit = field.Mask.CharLimit()
-		input.SetWidth(editDisplayWidth(field.Value))
 		input.SetStyles(model.style.textInput)
 		input.SetValue(field.Value)
 		input.Blur()
@@ -31,6 +30,13 @@ func (model *Model) beginEditing() tea.Cmd {
 	}
 
 	model.mode = editingMode
+	inputWidth := editInputWidth(model.naturalContentWidth())
+	for _, key := range editOrder {
+		editInput := model.editInputs[key]
+		editInput.input.SetWidth(editDisplayWidth(editInput.input.Value(), inputWidth))
+		model.editInputs[key] = editInput
+	}
+
 	model.cursorPosition = 0
 	model.focusedField = editOrder[0]
 
@@ -150,7 +156,7 @@ func (model *Model) updateFocusedInput(message tea.Msg) action.Action {
 func (model *Model) syncInputWidth() {
 	editInput := model.editInputs[model.focusedField]
 
-	width := editDisplayWidth(editInput.input.Value())
+	width := editDisplayWidth(editInput.input.Value(), editInputWidth(model.naturalContentWidth()))
 	if editInput.input.Width() == width {
 		return
 	}
@@ -160,11 +166,6 @@ func (model *Model) syncInputWidth() {
 	editInput.input.SetCursor(position)
 
 	model.editInputs[model.focusedField] = editInput
-}
-
-// editDisplayWidth returns the width the input takes to right-align its value, leaving one cell for the cursor.
-func editDisplayWidth(value string) int {
-	return min(max(lipgloss.Width(value), lipgloss.Width(emptyValueText)), editInputWidth-1)
 }
 
 // formatFocusedInput rewrites the focused input into its mask's display form and keeps the cursor on its digit.
@@ -183,4 +184,14 @@ func (model *Model) formatFocusedInput() {
 	editInput.input.SetCursor(metatagfields.PositionAfterDigits(formattedValue, digitOffset))
 
 	model.editInputs[model.focusedField] = editInput
+}
+
+// editDisplayWidth returns the width the input takes to right-align its value, leaving one cell for the cursor.
+func editDisplayWidth(value string, maxWidth int) int {
+	return min(max(lipgloss.Width(value), lipgloss.Width(emptyValueText)), maxWidth-1)
+}
+
+// editInputWidth returns the columns an edit input fills beside its label.
+func editInputWidth(contentWidth int) int {
+	return max(contentWidth-borderWidth-labelColumnWidth-fieldValueLeftPadding, 1)
 }

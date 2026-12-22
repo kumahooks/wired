@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -604,6 +605,19 @@ func TestTheInputKeepsTheWholeValueVisibleAfterGrowth(t *testing.T) {
 		testutil.StripANSI(model.editInputs[metatagfields.TitleFieldKey].input.View()),
 		model.editInputs[metatagfields.TitleFieldKey].input.Value(),
 	)
+}
+
+func TestTheInputKeepsALongValueVisibleWhenItIsTheWidestContent(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+	longValue := strings.Repeat("a", 60)
+	model.Open(testTrackPath, audio.Metatags{"TITLE": {longValue}})
+	startEditing(t, model)
+
+	titleInput := model.editInputs[metatagfields.TitleFieldKey].input
+	assert.Contains(t, testutil.StripANSI(titleInput.View()), longValue)
+	assert.Equal(t, maxMetatagsCardWidth+frameOverhead, lipgloss.Width(model.Render(120, 40)))
 }
 
 func TestTheDateInputKeepsTheWholeValueVisibleWhenASeparatorAppears(t *testing.T) {

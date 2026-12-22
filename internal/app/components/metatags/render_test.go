@@ -255,7 +255,21 @@ func TestRenderButtonsAreLeftAligned(t *testing.T) {
 	)
 }
 
-func TestRenderWrapsLongValuesWithoutDroppingThem(t *testing.T) {
+func TestRenderExpandsWidthForLongValues(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+	longValue := strings.Repeat("a", 60)
+	model.Open(testTrackPath, audio.Metatags{"TITLE": {longValue}})
+
+	rendered := testutil.StripANSI(model.Render(120, 40))
+
+	assert.Contains(t, rendered, longValue, "the full value must render:\n%s", rendered)
+	assert.NotContains(t, rendered, "...", "the value must not truncate:\n%s", rendered)
+	assert.Equal(t, 60+borderWidth+labelColumnWidth+fieldValueLeftPadding+frameOverhead, lipgloss.Width(rendered))
+}
+
+func TestRenderTruncatesLongValuesAtMaxWidth(t *testing.T) {
 	t.Parallel()
 
 	model := newTestModel(t)
@@ -271,13 +285,14 @@ func TestRenderWrapsLongValuesWithoutDroppingThem(t *testing.T) {
 		},
 	})
 
-	testutil.AssertSnapshot(t, "render_wrapped_value", model.Render(80, 40))
+	testutil.AssertSnapshot(t, "render_truncated_value", model.Render(120, 40))
 
-	rendered := testutil.StripANSI(model.Render(80, 40))
+	rendered := model.Render(120, 40)
+	stripped := testutil.StripANSI(rendered)
 
-	assert.Contains(t, rendered, "Dream Pop", "render output:\n%s", rendered)
-	assert.Contains(t, rendered, "Asian Rock", "the last value must render:\n%s", rendered)
-	assert.NotContains(t, rendered, "...", "values must wrap, not truncate:\n%s", rendered)
+	assert.Equal(t, maxMetatagsCardWidth+frameOverhead, lipgloss.Width(rendered))
+	assert.Contains(t, stripped, "...", "the overflowing value must truncate:\n%s", stripped)
+	assert.NotContains(t, stripped, "Asian Rock", "the trailing overflow must not render:\n%s", stripped)
 }
 
 func TestRenderTinyWindowShowsSizeMessage(t *testing.T) {
