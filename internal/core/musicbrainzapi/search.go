@@ -3,6 +3,7 @@ package musicbrainzapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"sort"
 	"strconv"
@@ -61,6 +62,10 @@ func (client *Client) Lookup(
 	maxAttempts int,
 	progress *LookupProgress,
 ) (TrackMetadata, error) {
+	if maxAttempts < 1 {
+		return TrackMetadata{}, fmt.Errorf("[musicbrainzapi:Lookup] maxAttempts must be at least 1, got %d", maxAttempts)
+	}
+
 	var lastErr error
 	for attempt := range maxAttempts {
 		if attempt > 0 {
@@ -69,7 +74,9 @@ func (client *Client) Lookup(
 			}
 		}
 
-		progress.SetAttempt(attempt + 1)
+		if progress != nil {
+			progress.SetAttempt(attempt + 1)
+		}
 
 		metadata, err := client.lookupOnce(ctx, metatags)
 		if err == nil {
@@ -205,7 +212,7 @@ func candidateRelease(releases []releaseStub, preferredReleaseID string, album s
 	}
 
 	for _, release := range releases {
-		if album != "" && strings.EqualFold(strings.TrimSpace(release.Title), album) {
+		if strings.TrimSpace(album) != "" && strings.EqualFold(strings.TrimSpace(release.Title), strings.TrimSpace(album)) {
 			return release.ID
 		}
 	}

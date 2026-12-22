@@ -166,9 +166,9 @@ func chooseReleaseID(releases []releaseStub, preferredReleaseID string, album st
 		}
 	}
 
-	if album != "" {
+	if strings.TrimSpace(album) != "" {
 		for _, release := range releases {
-			if strings.EqualFold(strings.TrimSpace(release.Title), album) {
+			if strings.EqualFold(strings.TrimSpace(release.Title), strings.TrimSpace(album)) {
 				return release.ID
 			}
 		}
