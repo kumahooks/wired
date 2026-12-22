@@ -20,7 +20,7 @@ func (model *Model) Render(windowWidth int, windowHeight int) string {
 		return model.renderLoadingCard(windowWidth, windowHeight)
 	}
 
-	contentWidth := min(cardWidth, max(windowWidth-frameOverhead, 0))
+	contentWidth := min(model.naturalContentWidth(), max(windowWidth-frameOverhead, 0))
 	contentHeight := max(windowHeight-frameVerticalOverhead, 0)
 
 	content := model.renderSmallWindow(contentWidth)
@@ -48,6 +48,20 @@ func (model *Model) renderLoadingCard(windowWidth int, windowHeight int) string 
 
 	card := model.style.frame.Width(contentWidth + frameOverhead).Render(content)
 	return lipgloss.NewStyle().MaxWidth(windowWidth).MaxHeight(windowHeight).Render(card)
+}
+
+// naturalContentWidth returns the width the review card needs, between the base and max card widths.
+func (model *Model) naturalContentWidth() int {
+	naturalWidth := max(baseCardWidth, lipgloss.Width(model.renderHeader()))
+	naturalWidth = max(naturalWidth, lipgloss.Width(model.renderButtonsRow())+buttonRowLeftPadding)
+
+	rowChromeWidth := borderWidth + labelColumnWidth + reviewDiffOverheadWidth()
+	for _, diff := range model.diffs {
+		valueWidth := max(lipgloss.Width(reviewOldValue(diff)), lipgloss.Width(diff.newValue))
+		naturalWidth = max(naturalWidth, rowChromeWidth+valueWidth)
+	}
+
+	return min(naturalWidth, maxCardWidth)
 }
 
 // renderSmallWindow draws the fallback message for a window that cannot fit the cards.
@@ -102,9 +116,7 @@ func (model *Model) renderHeader() string {
 // reviewValueWidth returns the shared width of every diff value, clamped to the space left of the marker.
 func (model *Model) reviewValueWidth(innerWidth int) int {
 	columnWidth := max(innerWidth-labelColumnWidth, 1)
-	prefixWidth := max(lipgloss.Width(diffRemovedPrefix), lipgloss.Width(diffAddedPrefix))
-	markerWidth := max(lipgloss.Width(" "+diffAcceptedMarker), lipgloss.Width(" "+diffRejectedMarker))
-	availableValueWidth := max(columnWidth-prefixWidth-markerWidth, 0)
+	availableValueWidth := max(columnWidth-reviewDiffOverheadWidth(), 0)
 
 	longestValueWidth := 0
 	for _, diff := range model.diffs {
@@ -113,6 +125,14 @@ func (model *Model) reviewValueWidth(innerWidth int) int {
 	}
 
 	return min(longestValueWidth, availableValueWidth)
+}
+
+// reviewDiffOverheadWidth returns the prefix and acceptance marker columns around a diff value.
+func reviewDiffOverheadWidth() int {
+	prefixWidth := max(lipgloss.Width(diffRemovedPrefix), lipgloss.Width(diffAddedPrefix))
+	markerWidth := max(lipgloss.Width(" "+diffAcceptedMarker), lipgloss.Width(" "+diffRejectedMarker))
+
+	return prefixWidth + markerWidth
 }
 
 // renderReviewCard wraps the changed rows of one card in a bordered box. It returns an empty string when the card has no changed rows.

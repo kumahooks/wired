@@ -39,7 +39,7 @@ Completely unorganized and without a deep thought behind.
 	- [X] Manual edit of the track metatag.
 	- [ ] Validation on playing a song using musicbrainz. Gives the user an option to overwrite the metatag.
 		- [X] API Implementation
-		- [ ] Retry
+		- [X] Retry
 		- [ ] Tests
 		- [ ] Automatically requesting tags upon playing a song
 - [ ] Code: improve comments, as some of them are starting to repeat stuff we should now expect as "pattern". See handlers.go and messages.go
