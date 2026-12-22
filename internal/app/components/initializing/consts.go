@@ -2,10 +2,12 @@ package initializing
 
 // Layout constants for the init card.
 const (
-	logAreaWidth       = 59
-	maxVisibleLogLines = 5
-	buttonSpacing      = " "
-	hintSeparator      = " · "
+	logAreaWidth             = 72
+	logAreaHorizontalPadding = 1
+	logAreaContentWidth      = logAreaWidth - 2*logAreaHorizontalPadding
+	maxVisibleLogLines       = 5
+	buttonSpacing            = " "
+	hintSeparator            = " · "
 
 	minWindowWidth  = logAreaWidth + 4
 	minWindowHeight = maxVisibleLogLines + 8

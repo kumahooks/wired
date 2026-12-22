@@ -40,7 +40,7 @@ Completely unorganized and without a deep thought behind.
 	- [ ] Validation on playing a song using musicbrainz. Gives the user an option to overwrite the metatag.
 		- [X] API Implementation
 		- [X] Retry
-		- [ ] Tests
+		- [X] Tests
 		- [ ] Automatically requesting tags upon playing a song
 		- [ ] Batch MusicBrainz edit by Album (find every album track tags by MusicBrainz API and user accepts one by one)
 		- [ ] Should research possibility of hosting a mirror of MusicBrainz at meryl.moe?

@@ -21,12 +21,12 @@ import (
 	"wired/internal/app/action"
 	"wired/internal/app/components/dialog"
 	"wired/internal/app/components/footer"
-	"wired/internal/app/components/initializing"
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/playlist"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
+	"wired/internal/core/logging"
 	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/terminal"
@@ -91,10 +91,10 @@ func plantAudioFiles(t *testing.T, dir string, count int) {
 	}
 }
 
-// initLogContains reports whether any log line in the initialization model contains substring.
+// initLogContains reports whether any logger's log contains substring.
 func initLogContains(model *UIModel, substring string) bool {
-	for _, text := range model.initializationModel.LogLines() {
-		if strings.Contains(text, substring) {
+	for _, entry := range model.logger.Logs() {
+		if strings.Contains(entry.Message, substring) {
 			return true
 		}
 	}
@@ -102,13 +102,15 @@ func initLogContains(model *UIModel, substring string) bool {
 	return false
 }
 
-func initLastLog(model *UIModel) (string, initializing.LogType) {
-	texts := model.initializationModel.LogLines()
-	if len(texts) == 0 {
-		return "", initializing.LogNormal
+func initLastLog(model *UIModel) (string, logging.Level) {
+	entries := model.logger.Logs()
+	if len(entries) == 0 {
+		return "", logging.LevelInfo
 	}
 
-	return texts[len(texts)-1], model.initializationModel.LastLogType()
+	lastEntry := entries[len(entries)-1]
+
+	return lastEntry.Message, lastEntry.Level
 }
 
 func assertCmdDoesNotChainLibraryCache(t *testing.T, command tea.Cmd) {
@@ -249,7 +251,7 @@ func TestConfigLoadedInitOriginError(t *testing.T) {
 	assert.True(t, initLogContains(model, loadError.Error()), "log missing error %q", loadError.Error())
 
 	text, logType := initLastLog(model)
-	assert.Equal(t, initializing.LogError, logType, "last log type = %v, want LogError (text: %q)", logType, text)
+	assert.Equal(t, logging.LevelWarning, logType, "last log type = %v, want LevelWarning (text: %q)", logType, text)
 }
 
 func TestConfigDirectoryOpenResultMessageError(t *testing.T) {
@@ -264,7 +266,7 @@ func TestConfigDirectoryOpenResultMessageError(t *testing.T) {
 	assert.True(t, initLogContains(model, openError.Error()), "log missing error %q", openError.Error())
 
 	text, logType := initLastLog(model)
-	assert.Equal(t, initializing.LogError, logType, "last log type = %v, want LogError (text: %q)", logType, text)
+	assert.Equal(t, logging.LevelWarning, logType, "last log type = %v, want LevelWarning (text: %q)", logType, text)
 }
 
 func TestConfigDirectoryOpenResultMessageSuccessStaysSilent(t *testing.T) {
@@ -273,13 +275,13 @@ func TestConfigDirectoryOpenResultMessageSuccessStaysSilent(t *testing.T) {
 	model := newTestUI(t)
 	model.setState(uiInitializing)
 
-	logCountBefore := len(model.initializationModel.LogLines())
+	logCountBefore := len(model.logger.Logs())
 	model.Update(configDirectoryOpenResultMessage{})
 
 	assert.Equal(
 		t,
 		logCountBefore,
-		len(model.initializationModel.LogLines()),
+		len(model.logger.Logs()),
 		"successful open should append no log line",
 	)
 }
@@ -301,9 +303,9 @@ func TestConfigLoadedInitOriginDefaults(t *testing.T) {
 
 	assert.True(t, initLogContains(model, "no config file found, loading one using defaults"))
 
-	for _, text := range model.initializationModel.LogLines() {
-		if strings.Contains(text, "[keymap:New]") || strings.Contains(text, "falling back") {
-			t.Errorf("unexpected keymap error log on defaults: %q", text)
+	for _, entry := range model.logger.Logs() {
+		if strings.Contains(entry.Message, "[keymap:New]") || strings.Contains(entry.Message, "falling back") {
+			t.Errorf("unexpected keymap error log on defaults: %q", entry.Message)
 		}
 	}
 
@@ -430,7 +432,7 @@ func TestConfigLoadedInitOriginNoLibrariesErrorsOut(t *testing.T) {
 	assert.True(t, model.initializationModel.IsConfigError(), "expected modeConfigError when no library paths")
 
 	text, logType := initLastLog(model)
-	assert.Equal(t, initializing.LogError, logType, "last log type = %v, want LogError (text: %q)", logType, text)
+	assert.Equal(t, logging.LevelWarning, logType, "last log type = %v, want LevelWarning (text: %q)", logType, text)
 }
 
 func TestConfigLoadedInitOriginLibrariesEmitsCacheLoad(t *testing.T) {
@@ -577,9 +579,10 @@ func TestHandleUserConfigLoadedHappyPath(t *testing.T) {
 	assert.Equal(t, wantKeyMap, model.keyMap)
 	assert.NotEqual(t, initialKeyMap, model.keyMap, "model.keyMap unchanged after loading custom keybinds")
 
-	// Feedback is push notifications only: no init log, no config error state.
 	assert.True(t, model.notificationModel.HasActiveNotifications(), "expected success notification for user reload")
-	assert.False(t, initLogContains(model, "config loaded successfully"), "user reload must not log to init screen")
+	assert.True(t, initLogContains(model, "config loaded successfully"), "user reload must log config progress")
+	assert.True(t, initLogContains(model, "theme loaded successfully"), "user reload must log theme progress")
+	assert.True(t, initLogContains(model, "keybindings loaded successfully"), "user reload must log keymap progress")
 	assert.False(t, model.initializationModel.IsConfigError(), "user reload must not set config error")
 	assert.Equal(t, uiBootstrapping, model.state, "user reload must not change state")
 }
@@ -603,6 +606,9 @@ func TestHandleUserConfigLoadedErrorKeepsPreviousState(t *testing.T) {
 	assertCmdDoesNotChainLibraryCache(t, command)
 
 	assert.True(t, model.notificationModel.HasActiveNotifications(), "expected error notification for user reload")
+	assert.True(t, initLogContains(model, loadError.Error()), "user reload must log the load error")
+	text, logLevel := initLastLog(model)
+	assert.Equal(t, logging.LevelWarning, logLevel, "last log level = %v, want LevelWarning (text: %q)", logLevel, text)
 	assert.False(t, model.initializationModel.IsConfigError(), "user reload error must not set config error")
 	assert.Equal(t, previousConfig, *model.config, "config must stay unchanged on load error")
 	assert.Equal(t, initialKeyMap, model.keyMap, "keymap must stay unchanged on load error")
@@ -628,9 +634,15 @@ func TestHandleUserConfigLoadedKeymapFailureKeepsPreviousKeymap(t *testing.T) {
 	// The failure notification queues an expiry cmd, so assert it is not a cache load and check the kept keymap.
 	assertCmdDoesNotChainLibraryCache(t, command)
 
-	// Previous keymap is kept so the session stays usable, error is reported via notification only.
+	// Previous keymap is kept so the session stays usable, error is logged and reported via notifications.
 	assert.Equal(t, initialKeyMap, model.keyMap, "keymap must stay unchanged on keymap failure")
 	assert.True(t, model.notificationModel.HasActiveNotifications(), "expected keymap failure notification")
+	assert.True(t, initLogContains(model, "[keymap:New]"), "user reload keymap failure must log the parse error")
+	assert.True(
+		t,
+		initLogContains(model, "keeping previous keybindings"),
+		"user reload keymap failure must log fallback",
+	)
 	assert.False(t, model.initializationModel.IsConfigError(), "user reload keymap failure must not set config error")
 
 	// The theme from the new config was already applied before the keymap failure.
@@ -654,7 +666,8 @@ func TestHandleUserConfigLoadedInvalidPathsNotifies(t *testing.T) {
 		origin:              configLoadOriginUser,
 	})
 
-	// The warning notification queues an expiry cmd, so only assert the user-visible feedback.
+	// The warning notification queues an expiry cmd, so assert both the log and the user-visible feedback.
+	assert.True(t, initLogContains(model, "invalid path found"), "invalid paths must be logged")
 	assert.True(
 		t,
 		model.notificationModel.HasActiveNotifications(),
@@ -847,7 +860,7 @@ func TestHandleDiscoverFilesResultMessageStaleGeneration(t *testing.T) {
 	sentinelCanceled := false
 	model.libraryDiscoveryCancel = func() { sentinelCanceled = true }
 
-	initialLogCount := len(model.initializationModel.LogLines())
+	initialLogCount := len(model.logger.Logs())
 
 	_, command := model.Update(discoverFilesResultMessage{
 		library:    nil,
@@ -864,7 +877,7 @@ func TestHandleDiscoverFilesResultMessageStaleGeneration(t *testing.T) {
 		"discoveryCancel = nil, want unchanged sentinel on stale generation",
 	)
 
-	assert.Len(t, model.initializationModel.LogLines(), initialLogCount, "logCount changed on stale")
+	assert.Len(t, model.logger.Logs(), initialLogCount, "logCount changed on stale")
 }
 
 func TestHandleDiscoverFilesResultMessageCurrentGeneration(t *testing.T) {
@@ -912,7 +925,7 @@ func TestHandleDiscoverFilesResultMessageError(t *testing.T) {
 	})
 
 	assert.Nil(t, command, "returned cmd should be nil on error result")
-	assert.Empty(t, model.initializationModel.LogLines(), "discovery errors should not log")
+	assert.Empty(t, model.logger.Logs(), "discovery errors should not log")
 }
 
 func TestHandleWindowResize(t *testing.T) {
@@ -3060,7 +3073,7 @@ func TestHandleMetatagParseResultMessageError(t *testing.T) {
 	model.libraryStatsModel.StartDiscovery()
 	model.libraryDiscoveryCancel = func() {}
 
-	initialLogCount := len(model.initializationModel.LogLines())
+	initialLogCount := len(model.logger.Logs())
 
 	command := model.handleMetatagParseResultMessage(metatagParseResultMessage{
 		err:        context.Canceled,
@@ -3068,7 +3081,7 @@ func TestHandleMetatagParseResultMessageError(t *testing.T) {
 	})
 
 	assert.Nil(t, command)
-	assert.Len(t, model.initializationModel.LogLines(), initialLogCount, "cancellation should not log an error")
+	assert.Len(t, model.logger.Logs(), initialLogCount, "cancellation should not log an error")
 }
 
 func TestHandleDiscoverFilesResultMessageKeepsParseActiveUntilDone(t *testing.T) {
@@ -3128,7 +3141,7 @@ func TestHandleDiscoverFilesResultMessageDoesNotLogErrors(t *testing.T) {
 	})
 
 	assert.Nil(t, command)
-	assert.Empty(t, model.initializationModel.LogLines(), "cancellation should not log an error")
+	assert.Empty(t, model.logger.Logs(), "cancellation should not log an error")
 }
 
 // seedLibraryTrack inserts a track into the test model's library, keyed by path.

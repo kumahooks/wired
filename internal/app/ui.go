@@ -25,6 +25,7 @@ import (
 	"wired/internal/core/config"
 	"wired/internal/core/cover"
 	"wired/internal/core/keymap"
+	"wired/internal/core/logging"
 	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/terminal"
@@ -61,6 +62,9 @@ type UIModel struct {
 
 	// orchestratorContext is the application's context, used to propagate cancel everywhere else.
 	orchestratorContext context.Context
+
+	// logger is the shared centralized log service.
+	logger *logging.Logger
 
 	// library-related.
 	library                    *audio.Library     // a pointer to the orchestrator's owned library data structure.
@@ -127,6 +131,7 @@ type UIModel struct {
 // the idle UI. To avoid locking the user out of actions, default configs, keymaps, and styles are loaded at first.
 func New(
 	orchestratorCtx context.Context,
+	logger *logging.Logger,
 	defaultKeyMap keymap.KeyMap,
 	config *config.Config,
 	audioLibrary *audio.Library,
@@ -143,6 +148,7 @@ func New(
 		theme:               theme.Default(),
 		config:              config,
 		orchestratorContext: orchestratorCtx,
+		logger:              logger,
 		library:             audioLibrary,
 		player:              player,
 		scrobbleClient:      scrobbleClient,
@@ -151,7 +157,7 @@ func New(
 		appStateStore:       appStateStore,
 		coverManager:        cover.NewManager(),
 
-		initializationModel: initializing.New(defaultKeyMap),
+		initializationModel: initializing.New(defaultKeyMap, logger),
 		libraryModel:        library.New(defaultKeyMap),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		lastfmModel:         lastfm.New(defaultKeyMap, scrobbleClient),

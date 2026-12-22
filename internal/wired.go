@@ -15,6 +15,7 @@ import (
 	"wired/internal/core/broker"
 	"wired/internal/core/config"
 	"wired/internal/core/keymap"
+	"wired/internal/core/logging"
 	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/vault"
@@ -35,6 +36,9 @@ type WiredOrchestrator struct {
 
 	// uiModel is the tea's UI, which has it's own lifecycle methods (Init, Update, View) following bubbletea Elm architecture.
 	uiModel *ui.UIModel
+
+	// logger is the centralized in-memory log service shared with the UI and services.
+	logger *logging.Logger
 
 	// config is the loaded application's config, either the defaults or the users. the initialization pipeline updates
 	// this to the user's if it's a valid config schema. this is shared with uiModel so UI components can change config.
@@ -72,6 +76,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	if err != nil {
 		return nil, fmt.Errorf("[wired:New] build default keymap: %w", err)
 	}
+	orchestrator.logger = logging.New()
 	orchestrator.config = &configDefaults
 	orchestrator.library = audio.NewLibrary()
 	orchestrator.player = audio.StartPlayer(orchestrator.cancelContext)
@@ -93,6 +98,7 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	// UI's model is created as per bubbletea pattern. It includes a reference to every UI component in the application.
 	uiModel, err := ui.New(
 		orchestrator.cancelContext,
+		orchestrator.logger,
 		defaultKeyMap,
 		orchestrator.config,
 		orchestrator.library,

@@ -4,17 +4,17 @@
                                                                                 
                                                                                 
                                                                                 
-                            wire(d) is starting...                              
+                             wire(d) is starting...                             
                                                                                 
-           [1] config parse failed                                              
-           [2] keybinds.select must have at least one binding                   
-           [3] theme.track must be a #RRGGBB hex color                          
+     (TIMESTAMP) [WARNING] - config parse failed                       
+     (TIMESTAMP) [WARNING] - keybinds.select must have at least o…     
+     (TIMESTAMP) [WARNING] - theme.track must be a #RRGGBB hex co…     
                                                                                 
                                                                                 
                                                                                 
                    reload config     open config     proceed                    
                                                                                 
-                h/l to move · enter to select · ctrl+d to quit                  
+                 h/l to move · enter to select · ctrl+d to quit                 
                                                                                 
                                                                                 
                                                                                 

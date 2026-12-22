@@ -2,6 +2,7 @@ package initializing
 
 import (
 	"wired/internal/core/keymap"
+	"wired/internal/core/logging"
 )
 
 // actionButton maps a button to the action it produces on select.
@@ -30,31 +31,16 @@ const (
 	modeConfigError
 )
 
-// LogType marks a log line as normal or an error so it can be colored differently in the log area.
-type LogType int
-
-const (
-	LogNormal LogType = iota
-	LogWarning
-	LogError
-)
-
-// logLine is a single entry in the startup log buffer.
-type logLine struct {
-	text    string
-	logType LogType
-}
-
 // Model holds the init view state and data.
 type Model struct {
-	// log lines is a textarea showing a log of all the actions so far, including errors.
-	// TODO: In the future I plan to have a log service in order to save the app's logs to a file. I like the idea of this
-	// pulling the logs from this service then.
-	logLines []logLine
-	logCount int
+	// logger is the shared log service this view reads from.
+	logger *logging.Logger
 
-	// scrollOffset is how many log lines the viewport is scrolled up from the tail.
-	scrollOffset int
+	// followTail keeps the viewport pinned to the newest logs as new ones arrive.
+	followTail bool
+
+	// logAnchor is the sequence number of the oldest visible log when followTail is false.
+	logAnchor uint64
 
 	// pendingTopKey arms the scroll-to-top sequence (default is "gg").
 	pendingTopKey bool

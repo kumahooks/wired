@@ -1,15 +1,14 @@
 package initializing
 
 import (
-	"strconv"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"wired/internal/app/action"
 	"wired/internal/core/keymap"
+	"wired/internal/core/logging"
 	"wired/internal/core/testutil"
 )
 
@@ -19,15 +18,26 @@ func defaultKeyMap(t *testing.T) keymap.KeyMap {
 	return testutil.DefaultKeyMap(t)
 }
 
+func newTestModel(t *testing.T) (*Model, *logging.Logger) {
+	t.Helper()
+
+	logger := logging.New()
+
+	return New(defaultKeyMap(t), logger), logger
+}
+
 func TestNewSeedsDefaults(t *testing.T) {
 	t.Parallel()
 
 	keyMap := defaultKeyMap(t)
-	model := New(keyMap)
+	logger := logging.New()
+	model := New(keyMap, logger)
 
 	assert.Equal(t, modeLoading, model.mode)
 	assert.Equal(t, 0, model.cursorPosition)
 	assert.Equal(t, keyMap, model.keyMap)
+	assert.Same(t, logger, model.logger)
+	assert.True(t, model.followTail)
 
 	wantStyle := newStyle(testutil.DefaultTheme())
 	assert.Equal(t, wantStyle, model.style)
@@ -36,7 +46,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 func TestApplyThemeRebuildsStyle(t *testing.T) {
 	t.Parallel()
 
-	model := New(defaultKeyMap(t))
+	model, _ := newTestModel(t)
 
 	customTheme := testutil.CustomTheme()
 
@@ -44,82 +54,6 @@ func TestApplyThemeRebuildsStyle(t *testing.T) {
 
 	wantStyle := newStyle(customTheme)
 	assert.Equal(t, wantStyle, model.style)
-}
-
-func TestAppendLog(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		line    string
-		logType LogType
-	}{
-		{name: "normal line", line: "config loaded successfully", logType: LogNormal},
-		{name: "error line", line: "theme.surface must be a hex color", logType: LogError},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			model := New(defaultKeyMap(t))
-			model.AppendLog(test.line, test.logType)
-
-			assert.Equal(t, 1, model.logCount)
-			require.Len(t, model.logLines, 1)
-
-			wantText := "[1] " + test.line
-			assert.Equal(t, wantText, model.logLines[0].text)
-			assert.Equal(t, test.logType, model.logLines[0].logType)
-		})
-	}
-}
-
-func TestAppendLogAccumulatesInOrder(t *testing.T) {
-	t.Parallel()
-
-	model := New(defaultKeyMap(t))
-
-	lines := []struct {
-		text    string
-		logType LogType
-	}{
-		{"first", LogNormal},
-		{"second", LogError},
-		{"third", LogNormal},
-	}
-
-	for _, line := range lines {
-		model.AppendLog(line.text, line.logType)
-	}
-
-	assert.Equal(t, len(lines), model.logCount)
-	require.Len(t, model.logLines, len(lines))
-
-	for index, line := range lines {
-		wantText := "[" + strconv.Itoa(index+1) + "] " + line.text
-		assert.Equal(t, wantText, model.logLines[index].text)
-		assert.Equal(t, line.logType, model.logLines[index].logType)
-	}
-}
-
-func TestAppendLogAnchorsScrollOffset(t *testing.T) {
-	t.Parallel()
-
-	model := New(defaultKeyMap(t))
-	for range maxVisibleLogLines + 2 {
-		model.AppendLog("line", LogNormal)
-	}
-
-	model.moveLogScroll(2)
-	wantScrollOffset := 2
-	assert.Equal(t, wantScrollOffset, model.scrollOffset)
-
-	model.AppendLog("late line", LogNormal)
-
-	// The offset grows with the buffer so the visible window stays anchored on the same lines.
-	wantScrollOffset = 3
-	assert.Equal(t, wantScrollOffset, model.scrollOffset)
 }
 
 func TestVisibleButtons(t *testing.T) {
@@ -130,7 +64,11 @@ func TestVisibleButtons(t *testing.T) {
 		mode      initMode
 		wantOrder []actionButton
 	}{
-		{name: "loading shows proceed and open config", mode: modeLoading, wantOrder: []actionButton{proceedAction, openConfigDirectoryAction}},
+		{
+			name:      "loading shows proceed and open config",
+			mode:      modeLoading,
+			wantOrder: []actionButton{proceedAction, openConfigDirectoryAction},
+		},
 		{
 			name:      "config error shows reload, open config, and proceed",
 			mode:      modeConfigError,
@@ -142,7 +80,7 @@ func TestVisibleButtons(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			model := New(defaultKeyMap(t))
+			model, _ := newTestModel(t)
 			model.mode = test.mode
 
 			visibleButtons := model.visibleButtons()
@@ -159,7 +97,7 @@ func TestVisibleButtons(t *testing.T) {
 func TestSetConfigError(t *testing.T) {
 	t.Parallel()
 
-	model := New(defaultKeyMap(t))
+	model, _ := newTestModel(t)
 	model.SetConfigError()
 
 	assert.Equal(t, modeConfigError, model.Mode())
@@ -266,7 +204,7 @@ func TestHandleMessage(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			model := New(defaultKeyMap(t))
+			model, _ := newTestModel(t)
 			model.mode = test.setupMode
 			model.cursorPosition = test.setupCursor
 

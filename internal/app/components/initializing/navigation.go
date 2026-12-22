@@ -35,35 +35,58 @@ func (model *Model) moveCursor(delta int) {
 
 // moveLogScroll shifts the log viewport by delta lines, clamping between the oldest line and the tail.
 func (model *Model) moveLogScroll(delta int) {
-	maxOffset := model.maxLogScrollOffset()
+	oldest, newestTop := model.logBounds()
+	currentTop := model.currentLogTop(oldest, newestTop)
 
-	nextOffset := model.scrollOffset + delta
-	if nextOffset < 0 {
-		nextOffset = 0
-	}
-	if nextOffset > maxOffset {
-		nextOffset = maxOffset
-	}
-
-	model.scrollOffset = nextOffset
+	offset := min(max(int(currentTop-oldest)-delta, 0), int(newestTop-oldest))
+	model.setLogTop(oldest+uint64(offset), newestTop)
 }
 
 // moveLogScrollToHead jumps the log viewport to the oldest log lines.
 func (model *Model) moveLogScrollToHead() {
-	model.scrollOffset = model.maxLogScrollOffset()
+	oldest, newestTop := model.logBounds()
+	model.setLogTop(oldest, newestTop)
 }
 
-// moveLogScrollToTail jumps the log viewport back to the newest log lines.
+// moveLogScrollToTail jumps the log viewport back to the newest log lines and pins it to the tail.
 func (model *Model) moveLogScrollToTail() {
-	model.scrollOffset = 0
+	model.followTail = true
+	model.logAnchor = 0
 }
 
-// maxLogScrollOffset returns the largest valid scroll offset, which is zero when the buffer fits the viewport.
-func (model *Model) maxLogScrollOffset() int {
-	maxOffset := len(model.logLines) - maxVisibleLogLines
-	if maxOffset < 0 {
-		maxOffset = 0
+// logBounds returns the sequence number of the oldest log and the sequence number of the top log when the viewport is at the tail.
+func (model *Model) logBounds() (oldest uint64, newestTop uint64) {
+	oldest, next := model.logger.Bounds()
+	if next-oldest <= uint64(maxVisibleLogLines) {
+		return oldest, oldest
 	}
 
-	return maxOffset
+	return oldest, next - uint64(maxVisibleLogLines)
+}
+
+// currentLogTop returns the sequence number of the oldest log currently shown by the viewport.
+func (model *Model) currentLogTop(oldest uint64, newestTop uint64) uint64 {
+	if model.followTail {
+		return newestTop
+	}
+	if model.logAnchor < oldest {
+		return oldest
+	}
+	if model.logAnchor > newestTop {
+		return newestTop
+	}
+
+	return model.logAnchor
+}
+
+// setLogTop moves the viewport to top, returning to follow-tail mode when top is at the tail.
+func (model *Model) setLogTop(top uint64, newestTop uint64) {
+	if top >= newestTop {
+		model.followTail = true
+		model.logAnchor = 0
+		return
+	}
+
+	model.followTail = false
+	model.logAnchor = top
 }

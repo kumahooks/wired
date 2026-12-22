@@ -32,7 +32,7 @@ func terminalSizeQueryCommand() tea.Cmd {
 }
 
 // configLoadCommand returns a tea.Cmd that loads config from disk into a fresh *Config. The origin tag travels with the
-// result so the handler can pick the right feedback surface (initialization logs vs push notifications).
+// result so the handler can decide whether the startup pipeline continues and whether to push notifications.
 func configLoadCommand(origin configLoadOrigin) tea.Cmd {
 	return func() tea.Msg {
 		loadedConfig, isConfigDefaults, invalidLibraryPaths, err := config.Load()

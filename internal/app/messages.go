@@ -10,7 +10,8 @@ import (
 	"wired/internal/core/musicbrainzapi"
 )
 
-// configLoadOrigin tags which surface triggered a config load, deciding the feedback strategy in handleConfigLoadedMessage.
+// configLoadOrigin tags which lifecycle triggered a config load, deciding whether the startup pipeline continues and
+// whether user-facing notifications are pushed.
 type configLoadOrigin int
 
 const (

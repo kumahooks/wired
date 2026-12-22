@@ -7,8 +7,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/action"
-	"wired/internal/app/components/initializing"
 	"wired/internal/core/audio"
+	"wired/internal/core/logging"
 )
 
 func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
@@ -380,12 +380,12 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		}
 		model.isConfigLoading = true
 
-		model.initializationModel.AppendLog("reloading config...", initializing.LogNormal)
+		model.logger.Append(logging.LevelInfo, "reloading config...")
 		return configLoadCommand(configLoadOriginInit)
 	case action.OpenConfigDirectoryAction:
 		return openConfigDirectoryCommand()
 	case action.ProceedFromInitAction:
-		model.initializationModel.AppendLog("proceeding without libraries", initializing.LogNormal)
+		model.logger.Append(logging.LevelInfo, "proceeding without libraries")
 		model.cancelCurrentLibraryDiscovery()
 		model.setState(uiPlaylist)
 		model.openOnboardingIfPending()

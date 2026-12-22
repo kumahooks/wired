@@ -1,24 +1,25 @@
-// Package initializing implements a view responsible for sending feedbacks to the user regarding the initialization pipeline.
+// Package initializing implements a view that displays the initialization pipeline's progress from the shared log service.
 // If everything goes well in the initialization, the user does not see this screen and is taken instantly to the playlist.
 package initializing
 
 import (
-	"fmt"
-
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/action"
 	"wired/internal/core/keymap"
+	"wired/internal/core/logging"
 	"wired/internal/core/theme"
 )
 
 // New returns a Model with the default mode, keymap, and theme.
-func New(defaultKeyMap keymap.KeyMap) *Model {
+func New(defaultKeyMap keymap.KeyMap, logger *logging.Logger) *Model {
 	return &Model{
-		mode:   modeLoading,
-		keyMap: defaultKeyMap,
-		style:  newStyle(theme.Default()),
+		mode:       modeLoading,
+		keyMap:     defaultKeyMap,
+		logger:     logger,
+		followTail: true,
+		style:      newStyle(theme.Default()),
 	}
 }
 
@@ -30,19 +31,6 @@ func (model *Model) ApplyTheme(resolvedTheme theme.Theme) {
 // ApplyKeyMap stores the keymap used for button navigation and the hint line.
 func (model *Model) ApplyKeyMap(resolvedKeyMap keymap.KeyMap) {
 	model.keyMap = resolvedKeyMap
-}
-
-// AppendLog adds a line to the log buffer shown in the view.
-func (model *Model) AppendLog(line string, logType LogType) {
-	model.logCount++
-	model.logLines = append(model.logLines, logLine{
-		text:    fmt.Sprintf("[%d] %s", model.logCount, line),
-		logType: logType,
-	})
-
-	if model.scrollOffset > 0 {
-		model.scrollOffset++
-	}
 }
 
 // HandleMessage handles keyboard navigation and actions for the button row.
@@ -112,23 +100,4 @@ func (model *Model) Mode() initMode {
 // IsConfigError reports whether the screen is in modeConfigError.
 func (model *Model) IsConfigError() bool {
 	return model.mode == modeConfigError
-}
-
-// LogLines returns the texts of all log lines currently stored in the model.
-func (model *Model) LogLines() []string {
-	texts := make([]string, len(model.logLines))
-	for index, entry := range model.logLines {
-		texts[index] = entry.text
-	}
-
-	return texts
-}
-
-// LastLogType returns the LogType of the most recently appended log line.
-func (model *Model) LastLogType() LogType {
-	if len(model.logLines) == 0 {
-		return LogNormal
-	}
-
-	return model.logLines[len(model.logLines)-1].logType
 }

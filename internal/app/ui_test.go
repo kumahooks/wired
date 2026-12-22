@@ -13,6 +13,7 @@ import (
 	"wired/internal/core/appstate"
 	"wired/internal/core/audio"
 	"wired/internal/core/config"
+	"wired/internal/core/logging"
 	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/testutil"
@@ -36,6 +37,7 @@ func newTestUI(t *testing.T) *UIModel {
 
 	model, err := New(
 		context.Background(),
+		logging.New(),
 		testutil.DefaultKeyMap(t),
 		&configValue,
 		audioLibrary,
@@ -64,6 +66,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 
 	model, err := New(
 		context.Background(),
+		logging.New(),
 		keyMap,
 		&configValue,
 		audioLibrary,
@@ -91,6 +94,7 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 	configValue := config.Defaults()
 	model, err := New(
 		context.Background(),
+		logging.New(),
 		testutil.DefaultKeyMap(t),
 		&configValue,
 		audio.NewLibrary(),
@@ -158,6 +162,7 @@ func TestBindingsForState(t *testing.T) {
 			configValue := config.Defaults()
 			model, err := New(
 				context.Background(),
+				logging.New(),
 				testutil.DefaultKeyMap(t),
 				&configValue,
 				audio.NewLibrary(),
@@ -191,6 +196,7 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 	configValue := config.Defaults()
 	model, err := New(
 		context.Background(),
+		logging.New(),
 		testutil.DefaultKeyMap(t),
 		&configValue,
 		audio.NewLibrary(),

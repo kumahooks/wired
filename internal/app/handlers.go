@@ -10,49 +10,35 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"wired/internal/app/components/footer"
-	"wired/internal/app/components/initializing"
 	"wired/internal/app/components/library"
 	"wired/internal/core/audio"
 	"wired/internal/core/keymap"
+	"wired/internal/core/logging"
 	"wired/internal/core/musicbrainzapi"
 	"wired/internal/core/scrobble"
 	"wired/internal/core/theme"
 )
 
-// handleConfigLoadedMessage processes a configLoadedMessage. Feedback and failure branch on the origin: initialization
-// logs into its screen buffer and chains the library cache load, while user actions push notifications only.
+// handleConfigLoadedMessage processes a configLoadedMessage. Every config-load step is recorded as logs, while warnings
+// and success being additionally pushed as notifications for user-initiated reloads.
 func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea.Cmd {
 	model.configPersistable = message.err == nil
 
-	// feedback branches a notification log on the type of `message.origin`.
-	var feedback func(string, initializing.LogType)
-
-	if message.origin == configLoadOriginInit {
-		feedback = func(text string, level initializing.LogType) {
-			model.initializationModel.AppendLog(text, level)
-		}
-	} else {
-		feedback = func(text string, level initializing.LogType) {
-			switch level {
-			case initializing.LogError, initializing.LogWarning:
-				model.PushNotification(text)
-			}
-		}
-	}
-
 	if message.err != nil {
-		feedback(message.err.Error(), initializing.LogError)
+		model.logger.Append(logging.LevelWarning, message.err.Error())
 
 		if message.origin == configLoadOriginInit {
 			model.showInitializationScreen()
 			model.initializationModel.SetConfigError()
+		} else {
+			model.PushNotification(message.err.Error())
 		}
 
 		return nil
 	}
 
 	if message.isConfigDefaults {
-		feedback("no config file found, loading one using defaults~", initializing.LogNormal)
+		model.logger.Append(logging.LevelInfo, "no config file found, loading one using defaults~")
 	}
 
 	// Publish the loaded config through the shared pointer so the orchestrator and the UI see the same values.
@@ -60,23 +46,23 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	model.applyIconModeToComponents()
 	model.libraryStatsModel.SetLibraryPaths(model.config.LibrariesPaths)
 	model.footerModel.SetAppName(model.config.Title)
-	feedback("config loaded successfully~", initializing.LogNormal)
+	model.logger.Append(logging.LevelInfo, "config loaded successfully~")
 
 	// Load and apply the config's loaded theme.
-	feedback("loading themes...", initializing.LogNormal)
+	model.logger.Append(logging.LevelInfo, "loading themes...")
 	model.theme = theme.New(model.config.Theme)
 	model.applyThemeToComponents()
-	feedback("theme loaded successfully~", initializing.LogNormal)
+	model.logger.Append(logging.LevelInfo, "theme loaded successfully~")
 
 	// Parse and apply the config's loaded keybinds.
-	feedback("resolving keybindings...", initializing.LogNormal)
+	model.logger.Append(logging.LevelInfo, "resolving keybindings...")
 	resolvedKeyMap, keymapErr := keymap.New(model.config.Keybinds)
 	if keymapErr != nil {
-		return model.handleConfigLoadedKeymapError(message.origin, feedback, keymapErr)
+		return model.handleConfigLoadedKeymapError(message.origin, keymapErr)
 	}
 	model.keyMap = resolvedKeyMap
 	model.applyKeyMapToComponents()
-	feedback("keybindings loaded successfully~", initializing.LogNormal)
+	model.logger.Append(logging.LevelInfo, "keybindings loaded successfully~")
 
 	// If the user has any invalid path in its config, report it.
 	if len(message.invalidLibraryPaths) > 0 {
@@ -85,14 +71,16 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 			pluralSuffix = "s"
 		}
 
-		feedback(
-			fmt.Sprintf(
-				"invalid path%s found (╥﹏╥): %s",
-				pluralSuffix,
-				strings.Join(message.invalidLibraryPaths, ", "),
-			),
-			initializing.LogWarning,
+		warning := fmt.Sprintf(
+			"invalid path%s found (╥﹏╥): %s",
+			pluralSuffix,
+			strings.Join(message.invalidLibraryPaths, ", "),
 		)
+		model.logger.Append(logging.LevelWarning, warning)
+
+		if message.origin == configLoadOriginUser {
+			model.PushNotification(warning)
+		}
 	}
 
 	// The initialization pipeline continues into the library cache load, and the secret store probe.
@@ -109,25 +97,24 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	return nil
 }
 
-// handleConfigLoadedKeymapError handles keymap.New failing during a config load. Initialization logs the failure and
-// marks a config error for the user to fix. In an error scenarioo, the previously resolved keymap is kept in both cases.
-func (model *UIModel) handleConfigLoadedKeymapError(
-	origin configLoadOrigin,
-	feedback func(string, initializing.LogType),
-	keymapErr error,
-) tea.Cmd {
+// handleConfigLoadedKeymapError handles keymap.New failing during a config load. The failure is always logged.
+func (model *UIModel) handleConfigLoadedKeymapError(origin configLoadOrigin, keymapErr error) tea.Cmd {
 	if origin == configLoadOriginInit {
 		model.showInitializationScreen()
 
-		feedback(keymapErr.Error(), initializing.LogError)
-		feedback("keybindings failed to load, fallbacking to previous bindings x_x", initializing.LogError)
+		model.logger.Append(logging.LevelWarning, keymapErr.Error())
+		model.logger.Append(logging.LevelWarning, "keybindings failed to load, fallbacking to previous bindings x_x")
 
 		model.initializationModel.SetConfigError()
 		return nil
 	}
 
-	feedback(fmt.Sprintf("keybindings failed to load: %s", keymapErr.Error()), initializing.LogError)
-	feedback("keeping previous keybindings x_x", initializing.LogError)
+	failedMessage := fmt.Sprintf("keybindings failed to load: %s", keymapErr.Error())
+	keptMessage := "keeping previous keybindings x_x"
+	model.logger.Append(logging.LevelWarning, failedMessage)
+	model.logger.Append(logging.LevelWarning, keptMessage)
+	model.PushNotification(failedMessage)
+	model.PushNotification(keptMessage)
 
 	return nil
 }
@@ -158,12 +145,9 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 
 	// without any cache, show to the user warnings/errors if any, and let them proceed if willing.
 	if len(model.config.LibrariesPaths) > 0 {
-		model.initializationModel.AppendLog(
-			"no songs found, you might want to discover them later~",
-			initializing.LogWarning,
-		)
+		model.logger.Append(logging.LevelWarning, "no songs found, you might want to discover them later~")
 	} else {
-		model.initializationModel.AppendLog("no library paths found ;_;", initializing.LogError)
+		model.logger.Append(logging.LevelWarning, "no library paths found ;_;")
 		model.initializationModel.SetConfigError()
 	}
 
@@ -186,7 +170,7 @@ func (model *UIModel) handleConfigSaveResultMessage(message configSaveResultMess
 // handleConfigDirectoryOpenResultMessage reports a failed file manager launch on the initialization log.
 func (model *UIModel) handleConfigDirectoryOpenResultMessage(message configDirectoryOpenResultMessage) tea.Cmd {
 	if message.err != nil {
-		model.initializationModel.AppendLog(message.err.Error(), initializing.LogError)
+		model.logger.Append(logging.LevelWarning, message.err.Error())
 	}
 
 	return nil
@@ -903,7 +887,7 @@ func (model *UIModel) announceNowPlaying(filePath string) tea.Cmd {
 }
 
 // scrobbleStartCommand arms the tracker on a newly started play and returns the displaced play's scrobble command.
-func (model *UIModel) scrobbleStartCommand(filePath string, playedSeconds time.Duration) tea.Cmd {
+func (model *UIModel) scrobbleStartCommand(filePath string, played time.Duration) tea.Cmd {
 	if !model.scrobbleClient.IsAuthenticated() {
 		model.scrobbleTracker.Reset()
 		return nil
@@ -912,19 +896,19 @@ func (model *UIModel) scrobbleStartCommand(filePath string, playedSeconds time.D
 	return model.scrobbleCommandFor(model.scrobbleTracker.Start(
 		filePath,
 		model.scrobbleTrackFor(filePath),
-		playedSeconds,
+		played,
 		time.Now(),
 	))
 }
 
 // scrobbleStopCommand consumes the timed play on its listened time, for a track the user stopped before it ended.
-func (model *UIModel) scrobbleStopCommand(playedSeconds time.Duration) tea.Cmd {
+func (model *UIModel) scrobbleStopCommand(played time.Duration) tea.Cmd {
 	if !model.scrobbleClient.IsAuthenticated() {
 		model.scrobbleTracker.Reset()
 		return nil
 	}
 
-	return model.scrobbleCommandFor(model.scrobbleTracker.Stop(playedSeconds))
+	return model.scrobbleCommandFor(model.scrobbleTracker.Stop(played))
 }
 
 // scrobbleEndCommand consumes the timed play on its own full duration, for a track that reached its natural end.
@@ -1200,9 +1184,9 @@ func (model *UIModel) notifyInvalidLastfmSession(err error) {
 // handleVaultProbeResultMessage reacts to the secret store probe settling.
 func (model *UIModel) handleVaultProbeResultMessage(message vaultProbeResultMessage) tea.Cmd {
 	if message.err != nil {
-		model.initializationModel.AppendLog(
+		model.logger.Append(
+			logging.LevelWarning,
 			fmt.Sprintf("secret storage is unavailable, the last.fm session will not be saved: %s", message.err),
-			initializing.LogWarning,
 		)
 
 		return nil
