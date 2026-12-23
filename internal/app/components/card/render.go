@@ -76,7 +76,8 @@ func (model *Model) renderRows(width int, innerHeight int) string {
 		}
 
 		// the indent pads outside the styled segment so the focused-row highlight does not stretch over the gutter.
-		renderedRow := model.style.row(rowState, row.VisualStyle).Render(model.renderRowBody(row, width, columnWidths))
+		rowStyle := model.style.row(rowState, row.VisualStyle).Width(rowWidthFor(row, width))
+		renderedRow := rowStyle.Render(model.renderRowBody(row, width, columnWidths))
 		if row.Indent > 0 {
 			renderedRow = strings.Repeat(" ", row.Indent*rowIndentWidth) + renderedRow
 		}

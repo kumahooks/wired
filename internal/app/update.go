@@ -391,12 +391,14 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		}
 		model.isConfigLoading = true
 
-		model.logger.Append(logging.LevelInfo, "", "reloading config...")
+		model.logger.Append(logging.LevelInfo, "ReloadConfig", "reloading config...")
+
 		return configLoadCommand(configLoadOriginInit)
 	case action.OpenConfigDirectoryAction:
 		return openConfigDirectoryCommand()
 	case action.ProceedFromInitAction:
-		model.logger.Append(logging.LevelInfo, "", "proceeding without libraries")
+		model.logger.Append(logging.LevelInfo, "ProoceedFromInit", "proceeding without libraries")
+
 		model.cancelCurrentLibraryDiscovery()
 		model.setState(uiPlaylist)
 		model.openOnboardingIfPending()
