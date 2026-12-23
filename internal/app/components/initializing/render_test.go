@@ -36,9 +36,9 @@ func TestRenderWithNormalAndErrorLogs(t *testing.T) {
 	t.Parallel()
 
 	model, logger := newTestModel(t)
-	logger.Append(logging.LevelInfo, "", "config loaded successfully")
-	logger.Append(logging.LevelWarning, "", "theme.surface must be a hex color")
-	logger.Append(logging.LevelInfo, "", "library discovery starting")
+	logger.Append(logging.LevelInfo, "config loaded successfully")
+	logger.Append(logging.LevelWarning, "theme.surface must be a hex color")
+	logger.Append(logging.LevelInfo, "library discovery starting")
 	model.SetConfigError()
 
 	testutil.AssertSnapshot(t, "render_logs_normal_and_error", renderForSnapshot(model, 80, 24))
@@ -48,9 +48,9 @@ func TestRenderAllErrorLogs(t *testing.T) {
 	t.Parallel()
 
 	model, logger := newTestModel(t)
-	logger.Append(logging.LevelWarning, "", "config parse failed")
-	logger.Append(logging.LevelWarning, "", "keybinds.select must have at least one binding")
-	logger.Append(logging.LevelWarning, "", "theme.track must be a #RRGGBB hex color")
+	logger.Append(logging.LevelWarning, "config parse failed")
+	logger.Append(logging.LevelWarning, "keybinds.select must have at least one binding")
+	logger.Append(logging.LevelWarning, "theme.track must be a #RRGGBB hex color")
 	model.SetConfigError()
 
 	testutil.AssertSnapshot(t, "render_all_errors", renderForSnapshot(model, 80, 24))
@@ -60,7 +60,7 @@ func TestRenderTooSmallWindow(t *testing.T) {
 	t.Parallel()
 
 	model, logger := newTestModel(t)
-	logger.Append(logging.LevelInfo, "", "config loaded successfully")
+	logger.Append(logging.LevelInfo, "config loaded successfully")
 
 	rendered := testutil.StripANSI(model.Render(minWindowWidth-1, 24))
 	assert.Contains(t, rendered, smallWindowText, "render output:\n%s", rendered)
@@ -108,7 +108,6 @@ func TestRenderLogAreaKeepsFixedHeight(t *testing.T) {
 	for index := range maxVisibleLogLines {
 		logger.Append(
 			logging.LevelInfo,
-			"",
 			fmt.Sprintf("entry-%d %s", index, strings.Repeat("x", logAreaContentWidth*2)),
 		)
 	}

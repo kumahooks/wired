@@ -23,7 +23,7 @@ func newTestModel(t *testing.T) (*Model, *logging.Logger) {
 // appendTestLogs appends count info logs with deterministic messages.
 func appendTestLogs(logger *logging.Logger, count int) {
 	for index := range count {
-		logger.Append(logging.LevelInfo, "", fmt.Sprintf("entry-%d", index))
+		logger.Append(logging.LevelInfo, fmt.Sprintf("entry-%d", index))
 	}
 }
 
@@ -89,7 +89,7 @@ func TestRefreshFollowsTailWhileOnNewestRow(t *testing.T) {
 	appendTestLogs(logger, 2)
 	model.Open()
 
-	logger.Append(logging.LevelWarning, "", "late entry")
+	logger.Append(logging.LevelWarning, "late entry")
 	model.Refresh()
 
 	assert.Len(t, model.rows, 3)
@@ -116,7 +116,7 @@ func TestRefreshKeepsSelectionAfterRingEviction(t *testing.T) {
 
 	model, logger := newTestModel(t)
 	for index := 0; ; index++ {
-		logger.Append(logging.LevelInfo, "", fmt.Sprintf("entry-%d", index))
+		logger.Append(logging.LevelInfo, fmt.Sprintf("entry-%d", index))
 		oldest, _ := logger.Bounds()
 		if oldest > 0 {
 			break
@@ -127,7 +127,7 @@ func TestRefreshKeepsSelectionAfterRingEviction(t *testing.T) {
 	selectedKey := model.cursorKey
 	selectedText := model.rows[model.cursor].Text
 
-	logger.Append(logging.LevelInfo, "", "late entry")
+	logger.Append(logging.LevelInfo, "late entry")
 	model.Refresh()
 
 	assert.Equal(t, selectedKey, model.cursorKey, "selection must survive oldest entry eviction")
@@ -143,7 +143,7 @@ func TestRefreshKeepsSelectionWhenNotFollowingTail(t *testing.T) {
 	model.moveCursorVertically(-1)
 	selectedKey := model.cursorKey
 
-	logger.Append(logging.LevelWarning, "", "late entry")
+	logger.Append(logging.LevelWarning, "late entry")
 	model.Refresh()
 
 	assert.Equal(t, selectedKey, model.cursorKey, "a scrolled cursor must stay on its selected log")

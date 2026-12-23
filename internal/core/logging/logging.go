@@ -22,7 +22,6 @@ type Log struct {
 	Sequence  uint64
 	Timestamp time.Time
 	Level     Level
-	Origin    string
 	Message   string
 }
 
@@ -41,8 +40,7 @@ func New() *Logger {
 }
 
 // Append records a log entry stamped with the current local time, evicting the oldest entry when the ring is full.
-// The origin is optional and may be empty.
-func (logger *Logger) Append(level Level, origin string, message string) {
+func (logger *Logger) Append(level Level, message string) {
 	logger.mutex.Lock()
 	defer logger.mutex.Unlock()
 
@@ -50,7 +48,6 @@ func (logger *Logger) Append(level Level, origin string, message string) {
 		Sequence:  logger.next,
 		Timestamp: time.Now(),
 		Level:     level,
-		Origin:    origin,
 		Message:   message,
 	}
 

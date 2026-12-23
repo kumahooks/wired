@@ -14,8 +14,8 @@ func TestAppendStoresEntriesInOrder(t *testing.T) {
 
 	logger := New()
 	before := time.Now()
-	logger.Append(LevelInfo, "", "first")
-	logger.Append(LevelWarning, "config:Load", "second")
+	logger.Append(LevelInfo, "first")
+	logger.Append(LevelWarning, "second")
 	after := time.Now()
 
 	entries := logger.Logs()
@@ -23,14 +23,12 @@ func TestAppendStoresEntriesInOrder(t *testing.T) {
 
 	assert.Equal(t, uint64(0), entries[0].Sequence)
 	assert.Equal(t, LevelInfo, entries[0].Level)
-	assert.Equal(t, "", entries[0].Origin)
 	assert.Equal(t, "first", entries[0].Message)
 	assert.False(t, entries[0].Timestamp.Before(before))
 	assert.False(t, entries[0].Timestamp.After(after))
 
 	assert.Equal(t, uint64(1), entries[1].Sequence)
 	assert.Equal(t, LevelWarning, entries[1].Level)
-	assert.Equal(t, "config:Load", entries[1].Origin)
 	assert.Equal(t, "second", entries[1].Message)
 
 	oldest, next := logger.Bounds()
@@ -43,7 +41,7 @@ func TestAppendEvictsOldestEntriesWhenFull(t *testing.T) {
 
 	logger := New()
 	for index := range maxLogs + 3 {
-		logger.Append(LevelInfo, "", fmt.Sprintf("entry-%d", index))
+		logger.Append(LevelInfo, fmt.Sprintf("entry-%d", index))
 	}
 
 	entries := logger.Logs()
@@ -63,7 +61,7 @@ func TestEntriesFromClampsStartAndLimit(t *testing.T) {
 
 	logger := New()
 	for index := range maxLogs + 3 {
-		logger.Append(LevelInfo, "", fmt.Sprintf("entry-%d", index))
+		logger.Append(LevelInfo, fmt.Sprintf("entry-%d", index))
 	}
 
 	entries := logger.LogsFrom(0, 2)
@@ -90,7 +88,7 @@ func TestTailReturnsNewestEntries(t *testing.T) {
 
 	logger := New()
 	for index := range maxLogs + 3 {
-		logger.Append(LevelInfo, "", fmt.Sprintf("entry-%d", index))
+		logger.Append(LevelInfo, fmt.Sprintf("entry-%d", index))
 	}
 
 	entries := logger.Tail(3)
@@ -106,7 +104,7 @@ func TestEntriesReturnsCopy(t *testing.T) {
 	t.Parallel()
 
 	logger := New()
-	logger.Append(LevelInfo, "", "original")
+	logger.Append(LevelInfo, "original")
 
 	entries := logger.Logs()
 	require.Len(t, entries, 1)
@@ -124,7 +122,7 @@ func TestLoggerConcurrentAccess(t *testing.T) {
 	go func() {
 		defer close(done)
 		for index := range maxLogs {
-			logger.Append(LevelInfo, "", fmt.Sprintf("entry-%d", index))
+			logger.Append(LevelInfo, fmt.Sprintf("entry-%d", index))
 		}
 	}()
 

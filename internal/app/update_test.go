@@ -1012,7 +1012,7 @@ func TestHandleKeyPressMsgViewLogsQuickJump(t *testing.T) {
 
 	model := newTestUI(t)
 	model.setState(uiLibrary)
-	model.logger.Append(logging.LevelInfo, "", "hello log")
+	model.logger.Append(logging.LevelInfo, "hello log")
 
 	_, command := model.Update(tea.KeyPressMsg{Code: '0', Text: "0"})
 
@@ -1026,8 +1026,8 @@ func TestHandleKeyPressMsgLogsNavigation(t *testing.T) {
 
 	model := newTestUI(t)
 	model.setState(uiLogs)
-	model.logger.Append(logging.LevelInfo, "", "first")
-	model.logger.Append(logging.LevelInfo, "", "second")
+	model.logger.Append(logging.LevelInfo, "first")
+	model.logger.Append(logging.LevelInfo, "second")
 	model.logsModel.Open()
 
 	tailFocusedRender := model.logsModel.Render(80, 24)

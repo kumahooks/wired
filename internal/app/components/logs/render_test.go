@@ -32,9 +32,9 @@ func TestRenderPopulatedLogs(t *testing.T) {
 	t.Parallel()
 
 	model, logger := newTestModel(t)
-	logger.Append(logging.LevelInfo, "", "config loaded successfully")
-	logger.Append(logging.LevelWarning, "config:Validate", "theme.surface must be a hex color")
-	logger.Append(logging.LevelDebug, "", "library cache loaded")
+	logger.Append(logging.LevelInfo, "config loaded successfully")
+	logger.Append(logging.LevelWarning, "theme.surface must be a hex color")
+	logger.Append(logging.LevelDebug, "library cache loaded")
 	model.Open()
 
 	testutil.AssertSnapshot(t, "render_populated_logs", renderForSnapshot(model, 80, 24))
@@ -44,7 +44,7 @@ func TestRenderTinyWindowShowsMessage(t *testing.T) {
 	t.Parallel()
 
 	model, logger := newTestModel(t)
-	logger.Append(logging.LevelInfo, "", "config loaded successfully")
+	logger.Append(logging.LevelInfo, "config loaded successfully")
 	model.Open()
 
 	rendered := testutil.StripANSI(model.Render(40, 6))
