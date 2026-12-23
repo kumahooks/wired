@@ -78,6 +78,7 @@ type KeybindMapping struct {
 
 	ViewLibrary  []string `toml:"view_library"`
 	ViewPlaylist []string `toml:"view_playlist"`
+	ViewLogs     []string `toml:"view_logs"`
 
 	OpenActions []string       `toml:"open_actions"`
 	Actions     ActionsMapping `toml:"actions"`
@@ -232,6 +233,7 @@ func (config *Config) validateConfigValues() error {
 
 	nonEmptyArray("keybinds.view_library", config.Keybinds.ViewLibrary)
 	nonEmptyArray("keybinds.view_playlist", config.Keybinds.ViewPlaylist)
+	nonEmptyArray("keybinds.view_logs", config.Keybinds.ViewLogs)
 
 	nonEmptyArray("keybinds.open_actions", config.Keybinds.OpenActions)
 

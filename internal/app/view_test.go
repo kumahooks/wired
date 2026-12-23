@@ -116,6 +116,27 @@ func TestViewContentPlaylistRendersFooter(t *testing.T) {
 	)
 }
 
+func TestViewContentLogsRendersFooter(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.footerModel.SetAppName(model.config.Title)
+	model.setState(uiLogs)
+
+	rendered := testutil.StripANSI(model.viewContent())
+	lines := strings.Split(strings.TrimRight(rendered, "\n"), "\n")
+
+	footerLine := lines[len(lines)-1]
+	assert.Len(t, []rune(footerLine), model.windowWidth, "footer line is not full width:\n%s", rendered)
+	assert.Contains(t, footerLine, "50%", "footer line missing the volume item:\n%s", rendered)
+	assert.True(
+		t,
+		strings.HasSuffix(footerLine, " wire_d   "),
+		"footer line missing the app name item:\n%s",
+		rendered,
+	)
+}
+
 func TestViewContentInitializingHasNoFooter(t *testing.T) {
 	t.Parallel()
 

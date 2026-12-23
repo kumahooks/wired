@@ -1,7 +1,6 @@
 package initializing
 
 import (
-	"fmt"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -70,7 +69,7 @@ func (model *Model) visibleLogRows(entries []logging.Log) []string {
 
 // renderLog styles one log according to its level.
 func (model *Model) renderLog(log logging.Log) string {
-	line := ansi.Truncate(formatLog(log), logAreaContentWidth, "…")
+	line := ansi.Truncate(logging.FormatLine(log), logAreaContentWidth, "…")
 
 	switch log.Level {
 	case logging.LevelDebug:
@@ -80,15 +79,6 @@ func (model *Model) renderLog(log logging.Log) string {
 	default:
 		return model.style.logInfo.Render(line)
 	}
-}
-
-// formatLog renders a log with the shared log prefix.
-func formatLog(log logging.Log) string {
-	message := strings.ReplaceAll(log.Message, "\r\n", " ")
-	message = strings.ReplaceAll(message, "\n", " ")
-	message = strings.ReplaceAll(message, "\r", " ")
-
-	return fmt.Sprintf("(%s) [%s] - %s", log.Timestamp.Format("02/01 15:04:05.000"), log.Level, message)
 }
 
 // renderButtonRow renders the buttons visible in the current mode horizontally with spacing between them.

@@ -104,6 +104,13 @@ func TestNewHappyPath(t *testing.T) {
 			wantKeys: bindings.PlayPause,
 		},
 		{
+			name:     "view logs",
+			binding:  func() string { return keyMap.ViewLogs.Help().Key },
+			keys:     func() []string { return keyMap.ViewLogs.Keys() },
+			wantKey:  bindings.ViewLogs[0],
+			wantKeys: bindings.ViewLogs,
+		},
+		{
 			name:     "actions reload config",
 			binding:  func() string { return keyMap.Actions.ReloadConfig.Help().Key },
 			keys:     func() []string { return keyMap.Actions.ReloadConfig.Keys() },
@@ -240,6 +247,14 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 				return bindings
 			},
 			wantError: "[keymap:New] view_playlist must have at least one binding",
+		},
+		{
+			name: "empty view_logs fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.ViewLogs = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] view_logs must have at least one binding",
 		},
 		{
 			name: "empty actions.library_stats fails",

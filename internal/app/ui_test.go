@@ -153,6 +153,11 @@ func TestBindingsForState(t *testing.T) {
 			state:            uiPlaylist,
 			wantReloadConfig: true,
 		},
+		{
+			name:             "logs has reload config",
+			state:            uiLogs,
+			wantReloadConfig: true,
+		},
 	}
 
 	for _, test := range tests {

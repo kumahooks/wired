@@ -1007,6 +1007,53 @@ func TestHandleKeyPressMsgForwardsToComponentProceed(t *testing.T) {
 	assert.True(t, initLogContains(model, "proceeding without libraries"))
 }
 
+func TestHandleKeyPressMsgViewLogsQuickJump(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	model.logger.Append(logging.LevelInfo, "", "hello log")
+
+	_, command := model.Update(tea.KeyPressMsg{Code: '0', Text: "0"})
+
+	assert.Nil(t, command, "returned cmd = non-nil, want nil for the logs quick jump")
+	assert.Equal(t, uiLogs, model.state)
+	assert.Contains(t, testutil.StripANSI(model.logsModel.Render(80, 24)), "hello log")
+}
+
+func TestHandleKeyPressMsgLogsNavigation(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLogs)
+	model.logger.Append(logging.LevelInfo, "", "first")
+	model.logger.Append(logging.LevelInfo, "", "second")
+	model.logsModel.Open()
+
+	tailFocusedRender := model.logsModel.Render(80, 24)
+
+	model.Update(tea.KeyPressMsg{Code: 'k', Text: "k"})
+	previousFocusedRender := model.logsModel.Render(80, 24)
+
+	assert.NotEqual(
+		t,
+		tailFocusedRender,
+		previousFocusedRender,
+		"k must move the focused highlight to the previous log",
+	)
+	rendered := testutil.StripANSI(previousFocusedRender)
+	assert.Contains(t, rendered, "first")
+	assert.Contains(t, rendered, "second")
+
+	model.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
+	assert.Equal(
+		t,
+		tailFocusedRender,
+		model.logsModel.Render(80, 24),
+		"moving back to the newest log must render the same tail-focused state",
+	)
+}
+
 func TestHandleKeyPressMsgMoveLeftIsNoOp(t *testing.T) {
 	t.Parallel()
 
@@ -1443,6 +1490,13 @@ func TestHandleComponentAction(t *testing.T) {
 			name:         "OpenPlaylistAction returns nil and goes to playlist",
 			action:       action.OpenPlaylistAction{},
 			wantState:    uiPlaylist,
+			wantStateSet: true,
+			skipLogCheck: true,
+		},
+		{
+			name:         "OpenLogsAction returns nil and goes to logs",
+			action:       action.OpenLogsAction{},
+			wantState:    uiLogs,
 			wantStateSet: true,
 			skipLogCheck: true,
 		},

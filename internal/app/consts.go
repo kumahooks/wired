@@ -10,6 +10,7 @@ const (
 	uiInitializing
 	uiLibrary
 	uiPlaylist
+	uiLogs
 )
 
 // uiOverlay is the modal view overlay drawn on top of the active state, if any.

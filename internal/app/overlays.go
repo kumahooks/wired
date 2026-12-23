@@ -112,5 +112,5 @@ func (model *UIModel) overlayWindowHeight() int {
 
 // isFooterVisible reports whether the active state renders the footer bar.
 func (model *UIModel) isFooterVisible() bool {
-	return model.state == uiLibrary || model.state == uiPlaylist
+	return model.state == uiLibrary || model.state == uiPlaylist || model.state == uiLogs
 }

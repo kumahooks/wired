@@ -19,8 +19,10 @@ const (
 
 // Log is a single log record stored by the service.
 type Log struct {
+	Sequence  uint64
 	Timestamp time.Time
 	Level     Level
+	Origin    string
 	Message   string
 }
 
@@ -39,13 +41,16 @@ func New() *Logger {
 }
 
 // Append records a log entry stamped with the current local time, evicting the oldest entry when the ring is full.
-func (logger *Logger) Append(level Level, message string) {
+// The origin is optional and may be empty.
+func (logger *Logger) Append(level Level, origin string, message string) {
 	logger.mutex.Lock()
 	defer logger.mutex.Unlock()
 
 	log := Log{
+		Sequence:  logger.next,
 		Timestamp: time.Now(),
 		Level:     level,
+		Origin:    origin,
 		Message:   message,
 	}
 

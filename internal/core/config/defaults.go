@@ -53,6 +53,7 @@ func Defaults() Config {
 
 			ViewLibrary:  []string{"1"},
 			ViewPlaylist: []string{"2"},
+			ViewLogs:     []string{"0"},
 
 			OpenActions: []string{"space"},
 			Actions: ActionsMapping{

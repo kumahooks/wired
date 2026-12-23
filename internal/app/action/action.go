@@ -49,6 +49,9 @@ type LibrarySelectionChangedAction struct{}
 // OpenPlaylistAction goes to the playlist screen.
 type OpenPlaylistAction struct{}
 
+// OpenLogsAction goes to the logs screen.
+type OpenLogsAction struct{}
+
 // OpenLibraryStatsAction opens the library stats overlay.
 type OpenLibraryStatsAction struct{}
 

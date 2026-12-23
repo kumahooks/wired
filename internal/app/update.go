@@ -166,6 +166,11 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	// Application state persistence drains the save ticks queued by state changes, if any.
 	commands = append(commands, model.drainAppStateSaveCmds()...)
 
+	// The logs view reads a fresh logger snapshot on every update while active.
+	if model.state == uiLogs {
+		model.logsModel.Refresh()
+	}
+
 	// A terminal feature message can change the cover support or cell size.
 	if featuresChanged {
 		if _, isResize := message.(tea.WindowSizeMsg); isResize {
@@ -302,6 +307,9 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(message, model.keyMap.ViewPlaylist) {
 		return model.handleComponentAction(action.OpenPlaylistAction{})
 	}
+	if key.Matches(message, model.keyMap.ViewLogs) {
+		return model.handleComponentAction(action.OpenLogsAction{})
+	}
 
 	// Playback keys work wherever the footer renders.
 	if model.isFooterVisible() {
@@ -331,6 +339,9 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		}
 
 		return command
+	}
+	if model.state == uiLogs {
+		return model.handleComponentAction(model.logsModel.HandleMessage(message))
 	}
 
 	return nil
@@ -380,12 +391,12 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		}
 		model.isConfigLoading = true
 
-		model.logger.Append(logging.LevelInfo, "reloading config...")
+		model.logger.Append(logging.LevelInfo, "", "reloading config...")
 		return configLoadCommand(configLoadOriginInit)
 	case action.OpenConfigDirectoryAction:
 		return openConfigDirectoryCommand()
 	case action.ProceedFromInitAction:
-		model.logger.Append(logging.LevelInfo, "proceeding without libraries")
+		model.logger.Append(logging.LevelInfo, "", "proceeding without libraries")
 		model.cancelCurrentLibraryDiscovery()
 		model.setState(uiPlaylist)
 		model.openOnboardingIfPending()
@@ -400,6 +411,11 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return model.reconcileCovers()
 	case action.OpenPlaylistAction:
 		model.setState(uiPlaylist)
+		return nil
+	case action.OpenLogsAction:
+		model.setState(uiLogs)
+		model.logsModel.Open()
+
 		return nil
 	case action.OpenLibraryStatsAction:
 		model.setOpenOverlay(overlayLibraryStats)

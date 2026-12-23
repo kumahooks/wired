@@ -197,6 +197,15 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "keybinds.view_playlist must have at least one binding",
 		},
 		{
+			name: "empty view_logs fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.ViewLogs = []string{}
+				return config
+			}(),
+			wantError: "keybinds.view_logs must have at least one binding",
+		},
+		{
 			name: "empty actions.library_stats fails",
 			config: func() Config {
 				config := Defaults()

@@ -25,7 +25,7 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	model.configPersistable = message.err == nil
 
 	if message.err != nil {
-		model.logger.Append(logging.LevelWarning, message.err.Error())
+		model.logger.Append(logging.LevelWarning, "", message.err.Error())
 
 		if message.origin == configLoadOriginInit {
 			model.showInitializationScreen()
@@ -38,7 +38,7 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	}
 
 	if message.isConfigDefaults {
-		model.logger.Append(logging.LevelInfo, "no config file found, loading one using defaults~")
+		model.logger.Append(logging.LevelInfo, "", "no config file found, loading one using defaults~")
 	}
 
 	// Publish the loaded config through the shared pointer so the orchestrator and the UI see the same values.
@@ -46,23 +46,23 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	model.applyIconModeToComponents()
 	model.libraryStatsModel.SetLibraryPaths(model.config.LibrariesPaths)
 	model.footerModel.SetAppName(model.config.Title)
-	model.logger.Append(logging.LevelInfo, "config loaded successfully~")
+	model.logger.Append(logging.LevelInfo, "", "config loaded successfully~")
 
 	// Load and apply the config's loaded theme.
-	model.logger.Append(logging.LevelInfo, "loading themes...")
+	model.logger.Append(logging.LevelInfo, "", "loading themes...")
 	model.theme = theme.New(model.config.Theme)
 	model.applyThemeToComponents()
-	model.logger.Append(logging.LevelInfo, "theme loaded successfully~")
+	model.logger.Append(logging.LevelInfo, "", "theme loaded successfully~")
 
 	// Parse and apply the config's loaded keybinds.
-	model.logger.Append(logging.LevelInfo, "resolving keybindings...")
+	model.logger.Append(logging.LevelInfo, "", "resolving keybindings...")
 	resolvedKeyMap, keymapErr := keymap.New(model.config.Keybinds)
 	if keymapErr != nil {
 		return model.handleConfigLoadedKeymapError(message.origin, keymapErr)
 	}
 	model.keyMap = resolvedKeyMap
 	model.applyKeyMapToComponents()
-	model.logger.Append(logging.LevelInfo, "keybindings loaded successfully~")
+	model.logger.Append(logging.LevelInfo, "", "keybindings loaded successfully~")
 
 	// If the user has any invalid path in its config, report it.
 	if len(message.invalidLibraryPaths) > 0 {
@@ -76,7 +76,7 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 			pluralSuffix,
 			strings.Join(message.invalidLibraryPaths, ", "),
 		)
-		model.logger.Append(logging.LevelWarning, warning)
+		model.logger.Append(logging.LevelWarning, "", warning)
 
 		if message.origin == configLoadOriginUser {
 			model.PushNotification(warning)
@@ -102,8 +102,12 @@ func (model *UIModel) handleConfigLoadedKeymapError(origin configLoadOrigin, key
 	if origin == configLoadOriginInit {
 		model.showInitializationScreen()
 
-		model.logger.Append(logging.LevelWarning, keymapErr.Error())
-		model.logger.Append(logging.LevelWarning, "keybindings failed to load, fallbacking to previous bindings x_x")
+		model.logger.Append(logging.LevelWarning, "", keymapErr.Error())
+		model.logger.Append(
+			logging.LevelWarning,
+			"",
+			"keybindings failed to load, fallbacking to previous bindings x_x",
+		)
 
 		model.initializationModel.SetConfigError()
 		return nil
@@ -111,8 +115,9 @@ func (model *UIModel) handleConfigLoadedKeymapError(origin configLoadOrigin, key
 
 	failedMessage := fmt.Sprintf("keybindings failed to load: %s", keymapErr.Error())
 	keptMessage := "keeping previous keybindings x_x"
-	model.logger.Append(logging.LevelWarning, failedMessage)
-	model.logger.Append(logging.LevelWarning, keptMessage)
+
+	model.logger.Append(logging.LevelWarning, "", failedMessage)
+	model.logger.Append(logging.LevelWarning, "", keptMessage)
 	model.PushNotification(failedMessage)
 	model.PushNotification(keptMessage)
 
@@ -145,9 +150,9 @@ func (model *UIModel) handleInitializationLoadLibraryCacheResult(
 
 	// without any cache, show to the user warnings/errors if any, and let them proceed if willing.
 	if len(model.config.LibrariesPaths) > 0 {
-		model.logger.Append(logging.LevelWarning, "no songs found, you might want to discover them later~")
+		model.logger.Append(logging.LevelWarning, "", "no songs found, you might want to discover them later~")
 	} else {
-		model.logger.Append(logging.LevelWarning, "no library paths found ;_;")
+		model.logger.Append(logging.LevelWarning, "", "no library paths found ;_;")
 		model.initializationModel.SetConfigError()
 	}
 
@@ -170,7 +175,7 @@ func (model *UIModel) handleConfigSaveResultMessage(message configSaveResultMess
 // handleConfigDirectoryOpenResultMessage reports a failed file manager launch on the initialization log.
 func (model *UIModel) handleConfigDirectoryOpenResultMessage(message configDirectoryOpenResultMessage) tea.Cmd {
 	if message.err != nil {
-		model.logger.Append(logging.LevelWarning, message.err.Error())
+		model.logger.Append(logging.LevelWarning, "", message.err.Error())
 	}
 
 	return nil
@@ -1186,6 +1191,7 @@ func (model *UIModel) handleVaultProbeResultMessage(message vaultProbeResultMess
 	if message.err != nil {
 		model.logger.Append(
 			logging.LevelWarning,
+			"",
 			fmt.Sprintf("secret storage is unavailable, the last.fm session will not be saved: %s", message.err),
 		)
 

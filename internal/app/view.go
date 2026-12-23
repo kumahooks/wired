@@ -31,13 +31,11 @@ func (model *UIModel) baseView() string {
 	case uiInitializing:
 		return model.initializationModel.Render(model.windowWidth, model.windowHeight)
 	case uiLibrary:
-		return model.joinWithBottomBars(
-			model.libraryModel.Render(model.windowWidth, model.contentHeight()),
-		)
+		return model.joinWithBottomBars(model.libraryModel.Render(model.windowWidth, model.contentHeight()))
 	case uiPlaylist:
-		return model.joinWithBottomBars(
-			model.playlistModel.Render(model.windowWidth, model.contentHeight()),
-		)
+		return model.joinWithBottomBars(model.playlistModel.Render(model.windowWidth, model.contentHeight()))
+	case uiLogs:
+		return model.joinWithBottomBars(model.logsModel.Render(model.windowWidth, model.contentHeight()))
 	default:
 		return ""
 	}

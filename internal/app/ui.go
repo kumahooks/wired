@@ -13,6 +13,7 @@ import (
 	"wired/internal/app/components/lastfm"
 	"wired/internal/app/components/library"
 	"wired/internal/app/components/librarystats"
+	"wired/internal/app/components/logs"
 	"wired/internal/app/components/metatags"
 	"wired/internal/app/components/musicbrainz"
 	"wired/internal/app/components/notification"
@@ -114,6 +115,7 @@ type UIModel struct {
 	initializationModel *initializing.Model
 	libraryModel        *library.Model
 	playlistModel       *playlist.Model
+	logsModel           *logs.Model
 	libraryStatsModel   *librarystats.Model
 	lastfmModel         *lastfm.Model
 	metatagsModel       *metatags.Model
@@ -159,6 +161,7 @@ func New(
 
 		initializationModel: initializing.New(defaultKeyMap, logger),
 		libraryModel:        library.New(defaultKeyMap),
+		logsModel:           logs.New(defaultKeyMap, logger),
 		libraryStatsModel:   librarystats.New(defaultKeyMap, audioLibrary),
 		lastfmModel:         lastfm.New(defaultKeyMap, scrobbleClient),
 		metatagsModel:       metatags.New(defaultKeyMap),
@@ -242,6 +245,14 @@ func (model *UIModel) commandBindingsFor(state uiState) []action.Binding {
 			action.Binding{Keys: model.keyMap.Actions.PlayMode, Action: action.TogglePlayModeAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ClearPlaylist, Action: action.ClearPlaylistAction{}},
 			action.Binding{Keys: model.keyMap.Actions.Metatags, Action: action.OpenMetatagsAction{}},
+			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
+		)
+	case uiLogs:
+		bindings = append(
+			bindings,
+			action.Binding{Keys: model.keyMap.Actions.ReloadConfig, Action: action.ReloadConfigAction{}},
+			action.Binding{Keys: model.keyMap.Actions.LibraryStats, Action: action.OpenLibraryStatsAction{}},
+			action.Binding{Keys: model.keyMap.Actions.Lastfm, Action: action.OpenLastfmAction{}},
 			action.Binding{Keys: model.keyMap.Actions.ToggleMute, Action: action.ToggleVolumeMuteAction{}},
 		)
 	}

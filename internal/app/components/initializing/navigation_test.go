@@ -13,7 +13,7 @@ import (
 
 func appendLogs(logger *logging.Logger, count int) {
 	for index := range count {
-		logger.Append(logging.LevelInfo, fmt.Sprintf("line-%d", index))
+		logger.Append(logging.LevelInfo, "", fmt.Sprintf("line-%d", index))
 	}
 }
 
@@ -171,7 +171,7 @@ func TestVisibleLogEntriesAnchorWhenNewEntriesAppend(t *testing.T) {
 	require.False(t, model.followTail)
 	require.Equal(t, uint64(2), model.logAnchor)
 
-	logger.Append(logging.LevelInfo, "late line")
+	logger.Append(logging.LevelInfo, "", "late line")
 
 	entries := model.visibleLogs()
 	require.Len(t, entries, maxVisibleLogLines)
