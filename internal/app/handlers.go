@@ -43,6 +43,11 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 
 	// Publish the loaded config through the shared pointer so the orchestrator and the UI see the same values.
 	*model.config = *message.config
+	model.musicBrainzClient.Configure(
+		model.config.Metatag.MusicBrainzURL,
+		model.config.Metatag.MusicBrainzMirrorURL,
+		model.config.Metatag.MusicBrainzMirrorToken,
+	)
 	model.applyIconModeToComponents()
 	model.libraryStatsModel.SetLibraryPaths(model.config.LibrariesPaths)
 	model.footerModel.SetAppName(model.config.Title)
@@ -579,7 +584,7 @@ func (model *UIModel) handleMusicBrainzMetatagsAction() tea.Cmd {
 		model.metatagsModel.TrackPath(),
 		model.musicBrainzClient,
 		model.metatagsModel.Metatags(),
-		model.config.MusicBrainzMaxAttempts,
+		model.config.Metatag.MusicBrainzMaxAttempts,
 	)
 }
 

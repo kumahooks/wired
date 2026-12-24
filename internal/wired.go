@@ -81,7 +81,12 @@ func New(ctx context.Context) (*WiredOrchestrator, error) {
 	orchestrator.library = audio.NewLibrary()
 	orchestrator.player = audio.StartPlayer(orchestrator.cancelContext)
 	orchestrator.scrobbleClient = scrobble.New()
-	orchestrator.musicBrainzClient = musicbrainzapi.New()
+	orchestrator.musicBrainzClient = musicbrainzapi.New(orchestrator.logger)
+	orchestrator.musicBrainzClient.Configure(
+		configDefaults.Metatag.MusicBrainzURL,
+		configDefaults.Metatag.MusicBrainzMirrorURL,
+		configDefaults.Metatag.MusicBrainzMirrorToken,
+	)
 	orchestrator.vaultStore = vault.New()
 	orchestrator.appStateStore = appstate.New()
 	orchestrator.events = broker.New[tea.Msg]()

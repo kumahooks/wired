@@ -27,6 +27,18 @@ func newTestAppStateStore(t *testing.T) *appstate.Store {
 	return appstate.NewAt(filepath.Join(t.TempDir(), "state.json"))
 }
 
+// newTestMusicBrainzClient returns a MusicBrainz client configured from the test config's metatag settings.
+func newTestMusicBrainzClient(configValue config.Config) *musicbrainzapi.Client {
+	client := musicbrainzapi.New(nil)
+	client.Configure(
+		configValue.Metatag.MusicBrainzURL,
+		configValue.Metatag.MusicBrainzMirrorURL,
+		configValue.Metatag.MusicBrainzMirrorToken,
+	)
+
+	return client
+}
+
 // newTestUI builds a *UIModel with the default keymap, default theme, and a *config.Config populated from Defaults, then
 // applies a fixed WindowSizeMsg so dimensions are deterministic.
 func newTestUI(t *testing.T) *UIModel {
@@ -43,7 +55,7 @@ func newTestUI(t *testing.T) *UIModel {
 		audioLibrary,
 		&audio.Player{},
 		scrobble.New(),
-		musicbrainzapi.New(),
+		newTestMusicBrainzClient(configValue),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},
@@ -72,7 +84,7 @@ func TestNewSeedsDefaults(t *testing.T) {
 		audioLibrary,
 		&audio.Player{},
 		scrobble.New(),
-		musicbrainzapi.New(),
+		newTestMusicBrainzClient(configValue),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},
@@ -100,7 +112,7 @@ func TestInitReturnsNonNilCmd(t *testing.T) {
 		audio.NewLibrary(),
 		&audio.Player{},
 		scrobble.New(),
-		musicbrainzapi.New(),
+		newTestMusicBrainzClient(configValue),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},
@@ -173,7 +185,7 @@ func TestBindingsForState(t *testing.T) {
 				audio.NewLibrary(),
 				&audio.Player{},
 				scrobble.New(),
-				musicbrainzapi.New(),
+				newTestMusicBrainzClient(configValue),
 				vault.New(),
 				newTestAppStateStore(t),
 				func(tea.Msg) {},
@@ -207,7 +219,7 @@ func TestSetStateRefreshesWhichKeyBindings(t *testing.T) {
 		audio.NewLibrary(),
 		&audio.Player{},
 		scrobble.New(),
-		musicbrainzapi.New(),
+		newTestMusicBrainzClient(configValue),
 		vault.New(),
 		newTestAppStateStore(t),
 		func(tea.Msg) {},

@@ -2,15 +2,15 @@ package musicbrainzapi
 
 import "sync/atomic"
 
-// LookupProgress is the live progress of a MusicBrainz lookup.
+// LookupProgress is the live progress of a MusicBrainz lookup across its primary and fallback providers.
 type LookupProgress struct {
 	attempt atomic.Int64 // the 1-based attempt currently running, or zero before the lookup starts.
-	total   int          // the maximum number of attempts the lookup may make.
+	total   int          // the maximum number of attempts both providers may make.
 }
 
-// NewLookupProgress returns a LookupProgress for a lookup allowed total attempts.
-func NewLookupProgress(total int) *LookupProgress {
-	return &LookupProgress{total: total}
+// NewLookupProgress returns a LookupProgress for a lookup allowed maxAttempts per provider.
+func NewLookupProgress(maxAttempts int) *LookupProgress {
+	return &LookupProgress{total: maxAttempts * 2}
 }
 
 // SetAttempt records the 1-based attempt currently running.

@@ -55,7 +55,7 @@ type searchCandidate struct {
 	releaseID   string
 }
 
-// Lookup resolves the metatags of a track, retrying transient failures up to maxAttempts times.
+// Lookup resolves the metatags of a track. It tries the mirror first and falls back to MusicBrainz only when the mirror returns no match.
 func (client *Client) Lookup(
 	ctx context.Context,
 	metatags audio.Metatags,
@@ -63,40 +63,67 @@ func (client *Client) Lookup(
 	progress *LookupProgress,
 ) (TrackMetadata, error) {
 	if maxAttempts < 1 {
-		return TrackMetadata{}, fmt.Errorf("[musicbrainzapi:Lookup] maxAttempts must be at least 1, got %d", maxAttempts)
+		return TrackMetadata{}, fmt.Errorf(
+			"[musicbrainzapi:Lookup] maxAttempts must be at least 1, got %d",
+			maxAttempts,
+		)
 	}
 
+	mirror, musicBrainz := client.providers()
+	attemptOffset := 0
+
+	if mirror != nil {
+		metadata, attemptsUsed, err := lookupWithRetries(ctx, mirror, metatags, maxAttempts, progress, attemptOffset)
+		attemptOffset += attemptsUsed
+		if !errors.Is(err, ErrNoMatch) {
+			return metadata, err
+		}
+	}
+
+	metadata, _, err := lookupWithRetries(ctx, musicBrainz, metatags, maxAttempts, progress, attemptOffset)
+	return metadata, err
+}
+
+// lookupWithRetries resolves a track against one endpoint, retrying transient failures up to maxAttempts times.
+func lookupWithRetries(
+	ctx context.Context,
+	provider *backend,
+	metatags audio.Metatags,
+	maxAttempts int,
+	progress *LookupProgress,
+	attemptOffset int,
+) (TrackMetadata, int, error) {
 	var lastErr error
 	for attempt := range maxAttempts {
 		if attempt > 0 {
-			if err := waitForRetry(ctx, client.retryBackoff); err != nil {
-				return TrackMetadata{}, err
+			if err := waitForRetry(ctx, provider.retryBackoff); err != nil {
+				return TrackMetadata{}, attempt, err
 			}
 		}
 
 		if progress != nil {
-			progress.SetAttempt(attempt + 1)
+			progress.SetAttempt(attemptOffset + attempt + 1)
 		}
 
-		metadata, err := client.lookupOnce(ctx, metatags)
+		metadata, err := provider.lookupOnce(ctx, metatags)
 		if err == nil {
-			return metadata, nil
+			return metadata, attempt + 1, nil
 		}
 		if !isRetryableLookupError(err) {
-			return TrackMetadata{}, err
+			return TrackMetadata{}, attempt + 1, err
 		}
 
 		lastErr = err
 	}
 
-	return TrackMetadata{}, lastErr
+	return TrackMetadata{}, maxAttempts, lastErr
 }
 
 // lookupOnce resolves the metatags of a track without retrying.
-func (client *Client) lookupOnce(ctx context.Context, metatags audio.Metatags) (TrackMetadata, error) {
+func (backend *backend) lookupOnce(ctx context.Context, metatags audio.Metatags) (TrackMetadata, error) {
 	recordingID := firstTagValue(metatags, musicBrainzTrackID)
 	if recordingID != "" {
-		metadata, err := client.resolveRecording(ctx, metatags, recordingID, preferredReleaseID(metatags))
+		metadata, err := backend.resolveRecording(ctx, metatags, recordingID, preferredReleaseID(metatags))
 		if err == nil {
 			return metadata, nil
 		}
@@ -106,7 +133,7 @@ func (client *Client) lookupOnce(ctx context.Context, metatags audio.Metatags) (
 		}
 	}
 
-	candidates, err := client.searchRecordings(ctx, metatags)
+	candidates, err := backend.searchRecordings(ctx, metatags)
 	if err != nil {
 		return TrackMetadata{}, err
 	}
@@ -120,7 +147,7 @@ func (client *Client) lookupOnce(ctx context.Context, metatags audio.Metatags) (
 	}
 
 	topCandidate := candidates[0]
-	return client.resolveRecording(ctx, metatags, topCandidate.recordingID, topCandidate.releaseID)
+	return backend.resolveRecording(ctx, metatags, topCandidate.recordingID, topCandidate.releaseID)
 }
 
 // isRetryableLookupError reports whether a lookup failure is retriable.
@@ -137,27 +164,67 @@ func isRetryableLookupError(err error) bool {
 }
 
 // searchRecordings queries the recording search endpoint and returns the matches sorted by descending score.
-func (client *Client) searchRecordings(ctx context.Context, metatags audio.Metatags) ([]searchCandidate, error) {
-	queryParts := make([]string, 0, 3)
+func (backend *backend) searchRecordings(ctx context.Context, metatags audio.Metatags) ([]searchCandidate, error) {
+	queries, err := backend.searchQueries(metatags)
+	if err != nil {
+		return nil, err
+	}
 
-	if title := firstTagValue(metatags, metatagfields.TitleProperty); title != "" {
-		queryParts = append(queryParts, "recording:"+luceneQuote(title))
+	for _, query := range queries {
+		candidates, err := backend.searchRecordingQuery(ctx, query, metatags)
+		if err != nil {
+			return nil, err
+		}
+		if len(candidates) > 0 {
+			return candidates, nil
+		}
 	}
-	if artist := firstTagValue(metatags, metatagfields.ArtistProperty); artist != "" {
-		queryParts = append(queryParts, "artist:"+luceneQuote(artist))
+
+	return nil, nil
+}
+
+// searchQueries returns the ordered search queries for one provider.
+func (backend *backend) searchQueries(metatags audio.Metatags) ([]string, error) {
+	title := firstTagValue(metatags, metatagfields.TitleProperty)
+	artist := firstTagValue(metatags, metatagfields.ArtistProperty)
+	album := firstTagValue(metatags, metatagfields.AlbumProperty)
+
+	if backend.progressiveSearch {
+		if title == "" {
+			return nil, ErrNoMatch
+		}
+
+		return progressiveSearchQueries(title, artist, album), nil
 	}
-	if album := firstTagValue(metatags, metatagfields.AlbumProperty); album != "" {
-		queryParts = append(queryParts, "release:"+luceneQuote(album))
+
+	queryParts := make([]string, 0, 3)
+	if title != "" {
+		queryParts = append(queryParts, recordingQueryPart(title))
+	}
+	if artist != "" {
+		queryParts = append(queryParts, artistQueryPart(artist))
+	}
+	if album != "" {
+		queryParts = append(queryParts, releaseQueryPart(album))
 	}
 	if len(queryParts) == 0 {
 		return nil, errors.New("missing title, artist, and album tags")
 	}
 
+	return []string{strings.Join(queryParts, " AND ")}, nil
+}
+
+// searchRecordingQuery runs one recording search query and decodes its candidates.
+func (backend *backend) searchRecordingQuery(
+	ctx context.Context,
+	query string,
+	metatags audio.Metatags,
+) ([]searchCandidate, error) {
 	params := url.Values{}
-	params.Set("query", strings.Join(queryParts, " AND "))
+	params.Set("query", query)
 	params.Set("limit", strconv.Itoa(searchLimit))
 
-	responseBody, err := client.get(ctx, "recording/", params)
+	responseBody, err := backend.get(ctx, "recording/", params)
 	if err != nil {
 		return nil, err
 	}
@@ -188,6 +255,58 @@ func (client *Client) searchRecordings(ctx context.Context, metatags audio.Metat
 	return candidates, nil
 }
 
+// progressiveSearchQueries builds the primary mirror queries from most to least specific, dropping empty and duplicate stages.
+func progressiveSearchQueries(title string, artist string, album string) []string {
+	recordingPart := recordingQueryPart(title)
+	artistPart := ""
+	if artist != "" {
+		artistPart = artistQueryPart(artist)
+	}
+	releasePart := ""
+	if album != "" {
+		releasePart = releaseQueryPart(album)
+	}
+
+	candidates := make([]string, 0, 4)
+	if artistPart != "" && releasePart != "" {
+		candidates = append(candidates, strings.Join([]string{recordingPart, artistPart, releasePart}, " AND "))
+	}
+	if releasePart != "" {
+		candidates = append(candidates, strings.Join([]string{recordingPart, releasePart}, " AND "))
+	}
+	if artistPart != "" {
+		candidates = append(candidates, strings.Join([]string{recordingPart, artistPart}, " AND "))
+	}
+	candidates = append(candidates, recordingPart)
+
+	queries := make([]string, 0, len(candidates))
+	seen := make(map[string]bool, len(candidates))
+	for _, query := range candidates {
+		if seen[query] {
+			continue
+		}
+		seen[query] = true
+		queries = append(queries, query)
+	}
+
+	return queries
+}
+
+// recordingQueryPart builds the recording title query field.
+func recordingQueryPart(title string) string {
+	return "recording:" + luceneQuote(title)
+}
+
+// artistQueryPart builds the artist query field.
+func artistQueryPart(artist string) string {
+	return "artist:" + luceneQuote(artist)
+}
+
+// releaseQueryPart builds the release query field.
+func releaseQueryPart(album string) string {
+	return "release:" + luceneQuote(album)
+}
+
 // isUnambiguous reports whether the top candidate is a confident enough match to select without asking the user.
 func isUnambiguous(candidates []searchCandidate) bool {
 	if len(candidates) == 1 {
@@ -212,7 +331,8 @@ func candidateRelease(releases []releaseStub, preferredReleaseID string, album s
 	}
 
 	for _, release := range releases {
-		if strings.TrimSpace(album) != "" && strings.EqualFold(strings.TrimSpace(release.Title), strings.TrimSpace(album)) {
+		if strings.TrimSpace(album) != "" &&
+			strings.EqualFold(strings.TrimSpace(release.Title), strings.TrimSpace(album)) {
 			return release.ID
 		}
 	}

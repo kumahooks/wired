@@ -132,7 +132,7 @@ func TestOpenEntersLoadingWithProgress(t *testing.T) {
 	assert.Equal(t, testTrackPath, model.TrackPath())
 	assert.Equal(t, loadingMode, model.mode)
 	assert.Equal(t, 3, model.attempt)
-	assert.Equal(t, 5, model.totalAttempts)
+	assert.Equal(t, 10, model.totalAttempts)
 }
 
 func TestOpenToleratesNilProgress(t *testing.T) {
@@ -260,7 +260,7 @@ func TestUpdateSpinner(t *testing.T) {
 		require.NotNil(t, command)
 		assert.NotEqual(t, beforeFrame, model.spinner.View())
 		assert.Equal(t, 2, model.attempt)
-		assert.Equal(t, 4, model.totalAttempts)
+		assert.Equal(t, 8, model.totalAttempts)
 	})
 }
 

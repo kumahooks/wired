@@ -16,18 +16,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newTestClient points a Client at a test server with no rate limit or retry delay.
-func newTestClient(t *testing.T, handler http.HandlerFunc) *Client {
+// newTestBackend points a provider at a test server with no rate limit or retry delay.
+func newTestBackend(t *testing.T, handler http.HandlerFunc) *backend {
 	t.Helper()
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	client := New()
-	client.baseURL = server.URL
-	client.httpClient = server.Client()
-	client.requestInterval = 0
-	client.retryBackoff = 0
+	headers := make(http.Header)
+	headers.Set("User-Agent", userAgent)
+	provider := newBackend(server.URL, 0, headers)
+	provider.httpClient = server.Client()
+	provider.retryBackoff = 0
+
+	return provider
+}
+
+// newTestClient points the MusicBrainz endpoint of a Client at a test server with no rate limit or retry delay.
+func newTestClient(t *testing.T, handler http.HandlerFunc) *Client {
+	t.Helper()
+
+	client := New(nil)
+	client.musicBrainz = newTestBackend(t, handler)
 
 	return client
 }
@@ -56,22 +66,50 @@ func (roundTrip roundTripperFunc) RoundTrip(request *http.Request) (*http.Respon
 	return roundTrip(request)
 }
 
-func TestNewDefaults(t *testing.T) {
+func TestConfigure(t *testing.T) {
 	t.Parallel()
 
-	client := New()
+	client := New(nil)
+	require.Nil(t, client.mirror)
+	require.Nil(t, client.musicBrainz)
 
-	assert.Equal(t, defaultAPIBaseURL, client.baseURL)
-	require.NotNil(t, client.httpClient)
-	assert.Equal(t, httpClientTimeout, client.httpClient.Timeout)
-	assert.Equal(t, requestInterval, client.requestInterval)
-	assert.Equal(t, retryBackoff, client.retryBackoff)
+	musicBrainzURL := "https://musicbrainz.example/ws/2/"
+	mirrorURL := "https://mirror.example/ws/2/"
+
+	client.Configure(musicBrainzURL, mirrorURL, "test-token")
+
+	require.NotNil(t, client.musicBrainz)
+	assert.Equal(t, musicBrainzURL, client.musicBrainz.baseURL)
+	require.NotNil(t, client.musicBrainz.httpClient)
+	assert.Equal(t, httpClientTimeout, client.musicBrainz.httpClient.Timeout)
+	assert.Equal(t, requestInterval, client.musicBrainz.requestInterval)
+	assert.Equal(t, retryBackoff, client.musicBrainz.retryBackoff)
+	assert.Empty(t, client.musicBrainz.headers.Get(mirrorAuthHeader))
+
+	mirror := client.mirror
+	require.NotNil(t, mirror)
+	assert.Equal(t, mirrorURL, mirror.baseURL)
+	assert.Equal(t, mirrorRequestInterval, mirror.requestInterval)
+	assert.Equal(t, userAgent, mirror.headers.Get("User-Agent"))
+	assert.Equal(t, "test-token", mirror.headers.Get(mirrorAuthHeader))
+
+	client.Configure(musicBrainzURL, mirrorURL, "test-token")
+	unchangedMirror, _ := client.providers()
+	assert.Same(t, mirror, unchangedMirror)
+
+	client.Configure(musicBrainzURL, mirrorURL, "   ")
+	require.Nil(t, client.mirror)
+
+	client.Configure(musicBrainzURL, mirrorURL, "test-token")
+	require.NotNil(t, client.mirror)
+	client.Configure(musicBrainzURL, "", "test-token")
+	require.Nil(t, client.mirror)
 }
 
 func TestGetBuildsRequest(t *testing.T) {
 	t.Parallel()
 
-	client := newTestClient(t, func(writer http.ResponseWriter, request *http.Request) {
+	client := newTestBackend(t, func(writer http.ResponseWriter, request *http.Request) {
 		assert.Equal(t, http.MethodGet, request.Method)
 		assert.Equal(t, "/recording/rec-1", request.URL.Path)
 		assert.Equal(t, userAgent, request.Header.Get("User-Agent"))
@@ -132,7 +170,7 @@ func TestGetMapsStatuses(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			client := newTestClient(t, statusHandler(test.status, test.body))
+			client := newTestBackend(t, statusHandler(test.status, test.body))
 
 			_, err := client.get(context.Background(), "recording/rec-1", nil)
 			require.Error(t, err)
@@ -168,7 +206,7 @@ func TestUnavailableErrorSanitizesAndBoundsBody(t *testing.T) {
 	t.Run("control characters collapse into single line", func(t *testing.T) {
 		t.Parallel()
 
-		client := newTestClient(t, statusHandler(http.StatusServiceUnavailable, "line1\n\tline2\r\x00\x01"))
+		client := newTestBackend(t, statusHandler(http.StatusServiceUnavailable, "line1\n\tline2\r\x00\x01"))
 
 		_, err := client.get(context.Background(), "recording/rec-1", nil)
 
@@ -180,7 +218,7 @@ func TestUnavailableErrorSanitizesAndBoundsBody(t *testing.T) {
 	t.Run("body stays bounded", func(t *testing.T) {
 		t.Parallel()
 
-		client := newTestClient(
+		client := newTestBackend(
 			t,
 			statusHandler(http.StatusServiceUnavailable, strings.Repeat("a", maxErrorResponseBytes*2)),
 		)
@@ -197,7 +235,7 @@ func TestGetCancelledContext(t *testing.T) {
 	t.Parallel()
 
 	var called atomic.Bool
-	client := newTestClient(t, func(writer http.ResponseWriter, _ *http.Request) {
+	client := newTestBackend(t, func(writer http.ResponseWriter, _ *http.Request) {
 		called.Store(true)
 		writer.WriteHeader(http.StatusOK)
 	})
@@ -226,8 +264,9 @@ func TestDoRequestTransportFailureIsRetryable(t *testing.T) {
 	t.Parallel()
 
 	transportFailure := errors.New("connection refused")
-	client := New()
-	client.httpClient = &http.Client{
+	client := New(nil)
+	client.Configure("http://example.invalid", "", "")
+	client.musicBrainz.httpClient = &http.Client{
 		Transport: roundTripperFunc(func(_ *http.Request) (*http.Response, error) {
 			return nil, transportFailure
 		}),
@@ -236,7 +275,7 @@ func TestDoRequestTransportFailureIsRetryable(t *testing.T) {
 	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://example.invalid", nil)
 	require.NoError(t, err)
 
-	_, err = client.doRequest(request)
+	_, err = client.musicBrainz.doRequest(request)
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, transportFailure)
@@ -247,14 +286,15 @@ func TestDoRequestTransportFailureIsRetryable(t *testing.T) {
 func TestReserveRequestSlotCancelledDuringWait(t *testing.T) {
 	t.Parallel()
 
-	client := New()
-	client.requestInterval = time.Hour
-	client.lastRequestAt = time.Now()
+	client := New(nil)
+	client.Configure("http://example.invalid", "", "")
+	client.musicBrainz.requestInterval = time.Hour
+	client.musicBrainz.lastRequestAt = time.Now()
 
 	requestContext, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
 
-	err := client.reserveRequestSlot(requestContext)
+	err := client.musicBrainz.reserveRequestSlot(requestContext)
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

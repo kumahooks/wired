@@ -13,7 +13,7 @@ func TestLookupProgressDefaults(t *testing.T) {
 	progress := NewLookupProgress(5)
 
 	assert.Zero(t, progress.Attempt())
-	assert.Equal(t, 5, progress.Total())
+	assert.Equal(t, 10, progress.Total())
 }
 
 func TestLookupProgressSetAttempt(t *testing.T) {
@@ -23,7 +23,7 @@ func TestLookupProgressSetAttempt(t *testing.T) {
 	progress.SetAttempt(2)
 
 	assert.Equal(t, 2, progress.Attempt())
-	assert.Equal(t, 3, progress.Total())
+	assert.Equal(t, 6, progress.Total())
 }
 
 func TestLookupProgressConcurrentWrites(t *testing.T) {

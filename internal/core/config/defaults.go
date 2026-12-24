@@ -9,7 +9,12 @@ func Defaults() Config {
 		NerdFont:                  true,
 		LibrariesPaths:            []string{},
 		UnsafeSecretVaultFallback: false,
-		MusicBrainzMaxAttempts:    5,
+		Metatag: MetatagConfig{
+			MusicBrainzMaxAttempts: 5,
+			MusicBrainzURL:         "https://musicbrainz.org/ws/2/",
+			MusicBrainzMirrorURL:   "http://live.furryco.de:20500/ws/2/",
+			MusicBrainzMirrorToken: "",
+		},
 		Theme: ThemeConfig{
 			Surface:                "#0d0d0d",
 			SurfaceAlt:             "#111111",

@@ -71,7 +71,7 @@ func TestLookupRetriesTransientFailuresUntilSuccess(t *testing.T) {
 	mutex.Unlock()
 
 	assert.Equal(t, 2, progress.Attempt())
-	assert.Equal(t, 3, progress.Total())
+	assert.Equal(t, 6, progress.Total())
 }
 
 func TestLookupRetriesDecodeFailures(t *testing.T) {
@@ -203,7 +203,7 @@ func TestLookupBackoffCancellation(t *testing.T) {
 		writer.WriteHeader(http.StatusServiceUnavailable)
 		cancel()
 	})
-	client.retryBackoff = time.Hour
+	client.musicBrainz.retryBackoff = time.Hour
 
 	progress := NewLookupProgress(3)
 	_, err := client.Lookup(requestContext, searchMetatags(), 3, progress)
@@ -263,7 +263,7 @@ func TestSearchRecordingsBuildsQuery(t *testing.T) {
 		_, _ = writer.Write([]byte(`{"recordings":[]}`))
 	})
 
-	candidates, err := client.searchRecordings(context.Background(), searchMetatags())
+	candidates, err := client.musicBrainz.searchRecordings(context.Background(), searchMetatags())
 
 	require.NoError(t, err)
 	assert.Empty(t, candidates)
@@ -274,7 +274,7 @@ func TestSearchRecordingsRequiresAtLeastOneTag(t *testing.T) {
 
 	client := newTestClient(t, jsonHandler(`{"recordings":[]}`))
 
-	_, err := client.searchRecordings(context.Background(), audio.Metatags{})
+	_, err := client.musicBrainz.searchRecordings(context.Background(), audio.Metatags{})
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missing title, artist, and album tags")
@@ -292,7 +292,7 @@ func TestSearchRecordingsSortsCandidatesByDescendingScoreStable(t *testing.T) {
 		]
 	}`))
 
-	candidates, err := client.searchRecordings(context.Background(), searchMetatags())
+	candidates, err := client.musicBrainz.searchRecordings(context.Background(), searchMetatags())
 
 	require.NoError(t, err)
 	require.Len(t, candidates, 4)
@@ -327,7 +327,7 @@ func TestSearchRecordingsChoosesCandidateRelease(t *testing.T) {
 		metatagfields.AlbumProperty: {"Album"},
 	}
 
-	candidates, err := client.searchRecordings(context.Background(), metatags)
+	candidates, err := client.musicBrainz.searchRecordings(context.Background(), metatags)
 
 	require.NoError(t, err)
 	require.Len(t, candidates, 1)

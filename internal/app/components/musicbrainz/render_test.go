@@ -32,13 +32,13 @@ func TestRenderLoadingShowsAttemptProgress(t *testing.T) {
 	model.Open(testTrackPath, sampleMetatags(), progress)
 
 	rendered := testutil.StripANSI(model.Render(80, 24))
-	assert.Contains(t, rendered, loadingText+" (1/5)")
+	assert.Contains(t, rendered, loadingText+" (1/10)")
 
 	progress.SetAttempt(4)
 	model.syncLookupProgress()
 
 	rendered = testutil.StripANSI(model.Render(80, 24))
-	assert.Contains(t, rendered, loadingText+" (4/5)")
+	assert.Contains(t, rendered, loadingText+" (4/10)")
 }
 
 func TestRenderReview(t *testing.T) {

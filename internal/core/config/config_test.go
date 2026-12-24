@@ -236,19 +236,72 @@ func TestValidateConfigValues(t *testing.T) {
 			name: "zero musicbrainz_max_attempts fails",
 			config: func() Config {
 				config := Defaults()
-				config.MusicBrainzMaxAttempts = 0
+				config.Metatag.MusicBrainzMaxAttempts = 0
 				return config
 			}(),
-			wantError: "musicbrainz_max_attempts must be at least 1",
+			wantError: "metatag.musicbrainz_max_attempts must be at least 1",
 		},
 		{
 			name: "excessive musicbrainz_max_attempts fails",
 			config: func() Config {
 				config := Defaults()
-				config.MusicBrainzMaxAttempts = maxMusicBrainzAttempts + 1
+				config.Metatag.MusicBrainzMaxAttempts = maxMusicBrainzAttempts + 1
 				return config
 			}(),
-			wantError: "musicbrainz_max_attempts must be at most 30",
+			wantError: "metatag.musicbrainz_max_attempts must be at most 30",
+		},
+		{
+			name: "empty musicbrainz_url fails",
+			config: func() Config {
+				config := Defaults()
+				config.Metatag.MusicBrainzURL = ""
+				return config
+			}(),
+			wantError: "metatag.musicbrainz_url must not be empty",
+		},
+		{
+			name: "relative musicbrainz_url fails",
+			config: func() Config {
+				config := Defaults()
+				config.Metatag.MusicBrainzURL = "/ws/2/"
+				return config
+			}(),
+			wantError: "metatag.musicbrainz_url must be an absolute http or https URL",
+		},
+		{
+			name: "unsupported musicbrainz_url scheme fails",
+			config: func() Config {
+				config := Defaults()
+				config.Metatag.MusicBrainzURL = "ftp://musicbrainz.example/ws/2/"
+				return config
+			}(),
+			wantError: "metatag.musicbrainz_url must be an absolute http or https URL",
+		},
+		{
+			name: "musicbrainz_url without host fails",
+			config: func() Config {
+				config := Defaults()
+				config.Metatag.MusicBrainzURL = "https:///ws/2/"
+				return config
+			}(),
+			wantError: "metatag.musicbrainz_url must be an absolute http or https URL",
+		},
+		{
+			name: "malformed musicbrainz_mirror_url fails",
+			config: func() Config {
+				config := Defaults()
+				config.Metatag.MusicBrainzMirrorURL = "mirror.example/ws/2/"
+				return config
+			}(),
+			wantError: "metatag.musicbrainz_mirror_url must be an absolute http or https URL",
+		},
+		{
+			name: "empty musicbrainz_mirror_url disables mirror",
+			config: func() Config {
+				config := Defaults()
+				config.Metatag.MusicBrainzMirrorURL = ""
+				return config
+			}(),
 		},
 		{
 			name: "malformed accent_error fails",
@@ -366,7 +419,7 @@ func TestSave(t *testing.T) {
 	config := Defaults()
 	config.ShowOnboarding = false
 	config.LibrariesPaths = []string{"/tmp/library"}
-	config.MusicBrainzMaxAttempts = 7
+	config.Metatag.MusicBrainzMaxAttempts = 7
 
 	require.NoError(t, config.Save())
 
@@ -402,4 +455,22 @@ func TestDirectory(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, filepath.Join(configRoot, "wire_d"), got)
+}
+
+func TestLoadPreservesMetatagConfig(t *testing.T) {
+	configRoot := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configRoot)
+
+	require.NoError(t, os.MkdirAll(filepath.Join(configRoot, "wire_d"), configDirPermission))
+
+	config := Defaults()
+	config.Metatag.MusicBrainzMaxAttempts = 7
+	config.Metatag.MusicBrainzURL = "https://musicbrainz.example/ws/2/"
+	config.Metatag.MusicBrainzMirrorURL = "https://mirror.example/ws/2/"
+	config.Metatag.MusicBrainzMirrorToken = "configured-token"
+	require.NoError(t, config.Save())
+
+	loaded, _, _, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, config.Metatag, loaded.Metatag)
 }

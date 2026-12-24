@@ -68,7 +68,7 @@ type releaseTrack struct {
 }
 
 // resolveRecording fetches a recording and its release metadata.
-func (client *Client) resolveRecording(
+func (backend *backend) resolveRecording(
 	ctx context.Context,
 	metatags audio.Metatags,
 	recordingID string,
@@ -77,11 +77,7 @@ func (client *Client) resolveRecording(
 	params := url.Values{}
 	params.Set("inc", "artist-credits releases genres tags")
 
-	responseBody, err := client.get(
-		ctx,
-		"recording/"+url.PathEscape(recordingID),
-		params,
-	)
+	responseBody, err := backend.get(ctx, "recording/"+url.PathEscape(recordingID), params)
 	if err != nil {
 		return TrackMetadata{}, err
 	}
@@ -104,7 +100,7 @@ func (client *Client) resolveRecording(
 		return metadata, nil
 	}
 
-	release, err := client.fetchRelease(ctx, releaseID)
+	release, err := backend.fetchRelease(ctx, releaseID)
 	if err != nil {
 		if errors.Is(err, ErrNoMatch) {
 			return metadata, nil
@@ -130,11 +126,11 @@ func (client *Client) resolveRecording(
 }
 
 // fetchRelease fetches a release with its artist credits, labels, recordings, genres, and tags.
-func (client *Client) fetchRelease(ctx context.Context, releaseID string) (releaseLookupResponse, error) {
+func (backend *backend) fetchRelease(ctx context.Context, releaseID string) (releaseLookupResponse, error) {
 	params := url.Values{}
 	params.Set("inc", "artist-credits labels recordings genres tags")
 
-	responseBody, err := client.get(
+	responseBody, err := backend.get(
 		ctx,
 		"release/"+url.PathEscape(releaseID),
 		params,

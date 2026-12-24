@@ -2225,11 +2225,13 @@ func TestMusicBrainzMetatagsStartCommandCarriesProgressAndResult(t *testing.T) {
 	cancel()
 
 	metatags := musicBrainzTestMetatags()
+	musicBrainzClient := musicbrainzapi.New(nil)
+	musicBrainzClient.Configure(config.Defaults().Metatag.MusicBrainzURL, "", "")
 	startCommand := musicBrainzMetatagsStartCommand(
 		requestContext,
 		3,
 		"/music/track.flac",
-		musicbrainzapi.New(),
+		musicBrainzClient,
 		metatags,
 		4,
 	)
@@ -2243,7 +2245,7 @@ func TestMusicBrainzMetatagsStartCommandCarriesProgressAndResult(t *testing.T) {
 	assert.Equal(t, metatags, startMessage.metatags)
 	require.NotNil(t, startMessage.lookupCancel)
 	require.NotNil(t, startMessage.progress)
-	assert.Equal(t, 4, startMessage.progress.Total())
+	assert.Equal(t, 8, startMessage.progress.Total())
 	assert.NotNil(t, startMessage.result)
 
 	resultMessage := executeCmd(t, waitForMusicBrainzMetatagsResultCommand(startMessage.result))
@@ -2284,7 +2286,7 @@ func TestHandleMusicBrainzMetatagsStartMessageOpensLoadingOverlay(t *testing.T) 
 	assert.Equal(t, trackPath, model.musicBrainzModel.TrackPath())
 
 	rendered := testutil.StripANSI(model.musicBrainzModel.Render(80, 24))
-	assert.Contains(t, rendered, "querying MusicBrainz... (2/5)")
+	assert.Contains(t, rendered, "querying MusicBrainz... (2/10)")
 }
 
 func TestHandleMusicBrainzMetatagsStartMessageDropsStaleStarts(t *testing.T) {

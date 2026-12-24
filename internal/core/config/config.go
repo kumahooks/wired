@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +19,14 @@ const (
 
 	maxMusicBrainzAttempts = 30
 )
+
+// MetatagConfig holds the MusicBrainz endpoints, mirror token, and lookup attempts, read directly from TOML.
+type MetatagConfig struct {
+	MusicBrainzMaxAttempts int    `toml:"musicbrainz_max_attempts"`
+	MusicBrainzURL         string `toml:"musicbrainz_url"`
+	MusicBrainzMirrorURL   string `toml:"musicbrainz_mirror_url"`
+	MusicBrainzMirrorToken string `toml:"musicbrainz_mirror_token"`
+}
 
 // ThemeConfig holds the color palette as #RRGGBB hex strings, read directly from TOML.
 type ThemeConfig struct {
@@ -90,7 +99,7 @@ type Config struct {
 	NerdFont                  bool           `toml:"nerd_font"`
 	LibrariesPaths            []string       `toml:"libraries_paths"`
 	UnsafeSecretVaultFallback bool           `toml:"unsafe_secret_vault_fallback"`
-	MusicBrainzMaxAttempts    int            `toml:"musicbrainz_max_attempts"`
+	Metatag                   MetatagConfig  `toml:"metatag"`
 	Theme                     ThemeConfig    `toml:"theme"`
 	Keybinds                  KeybindMapping `toml:"keybinds"`
 }
@@ -176,26 +185,50 @@ func (config *Config) validateConfigValues() error {
 		}
 	}
 
+	absoluteHTTPURL := func(field string, value string) {
+		if value == "" {
+			errs = append(errs, fmt.Errorf("[config:validateConfigValues] %s must not be empty", field))
+			return
+		}
+
+		parsedURL, err := url.Parse(value)
+		if err != nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") || parsedURL.Host == "" {
+			errs = append(
+				errs,
+				fmt.Errorf(
+					"[config:validateConfigValues] %s must be an absolute http or https URL, got %q",
+					field,
+					value,
+				),
+			)
+		}
+	}
+
 	nonEmptyString("title", config.Title)
 
-	if config.MusicBrainzMaxAttempts < 1 {
+	if config.Metatag.MusicBrainzMaxAttempts < 1 {
 		errs = append(
 			errs,
 			fmt.Errorf(
-				"[config:validateConfigValues] musicbrainz_max_attempts must be at least 1, got %d",
-				config.MusicBrainzMaxAttempts,
+				"[config:validateConfigValues] metatag.musicbrainz_max_attempts must be at least 1, got %d",
+				config.Metatag.MusicBrainzMaxAttempts,
 			),
 		)
 	}
-	if config.MusicBrainzMaxAttempts > maxMusicBrainzAttempts {
+	if config.Metatag.MusicBrainzMaxAttempts > maxMusicBrainzAttempts {
 		errs = append(
 			errs,
 			fmt.Errorf(
-				"[config:validateConfigValues] musicbrainz_max_attempts must be at most %d, got %d",
+				"[config:validateConfigValues] metatag.musicbrainz_max_attempts must be at most %d, got %d",
 				maxMusicBrainzAttempts,
-				config.MusicBrainzMaxAttempts,
+				config.Metatag.MusicBrainzMaxAttempts,
 			),
 		)
+	}
+
+	absoluteHTTPURL("metatag.musicbrainz_url", config.Metatag.MusicBrainzURL)
+	if config.Metatag.MusicBrainzMirrorURL != "" {
+		absoluteHTTPURL("metatag.musicbrainz_mirror_url", config.Metatag.MusicBrainzMirrorURL)
 	}
 
 	nonEmptyArray("keybinds.move_left", config.Keybinds.MoveLeft)
