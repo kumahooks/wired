@@ -25,14 +25,8 @@ Completely unorganized and without a deep thought behind.
 - [X] Notifications should push older notifications as new ones are pushed.
 - [X] Add trailing lines to the currently played track in the footer. Fix the rendering of the footer to never be pushed right in case width is not enough.
 - [X] Playlist: "length" and "format" header columns should be smaller AND change dynamically depending on window size.
-
-- [ ] Introduce more vim motions to browse through library and playlist views.
-- [ ] Revisit the idea of using SQLite instead of JSON for the cache.
-- [ ] Playback: formats without a pure-Go decoder (m4a, aac, opus, wma, alac, ape, etc.) are rejected with a notification. Long term, bind libmpv for full codec coverage and an established playback engine.
-- [ ] Playback: gapless queue transitions (preloaded next track streamed in the same audio buffer).
-- [ ] View: Visualizer.
-	- [ ] Spectrum/waveform visualizer.
-- [ ] Radio integration.
+- [X] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).
+	- [X] Maybe it's better to have a dedicated logger service as a core to be used in many different places?
 - [ ] View: Files Metatag
 	- [X] Initial screen to view the selected track metatag.
 	- [X] Introduce edition in CGO bindings for wiretag.
@@ -41,13 +35,21 @@ Completely unorganized and without a deep thought behind.
 		- [X] API Implementation
 		- [X] Retry
 		- [X] Tests
-		- [ ] Automatically requesting tags upon playing a song
-		- [ ] Batch MusicBrainz edit by Album (find every album track tags by MusicBrainz API and user accepts one by one)
+		- [X] Automatically requesting tags upon playing a song
 		- [X] Should research possibility of hosting a mirror of MusicBrainz at meryl.moe?
+		- [ ] Batch MusicBrainz edit by Album (find every album track tags by MusicBrainz API and user accepts one by one)
+
+===
+
+- [ ] Introduce more vim motions to browse through library and playlist views.
+- [ ] Revisit the idea of using SQLite instead of JSON for the cache.
+- [ ] Playback: formats without a pure-Go decoder (m4a, aac, opus, wma, alac, ape, etc.) are rejected with a notification. Long term, bind libmpv for full codec coverage and an established playback engine.
+- [ ] Playback: gapless queue transitions (preloaded next track streamed in the same audio buffer).
+- [ ] View: Visualizer.
+	- [ ] Spectrum/waveform visualizer.
+- [ ] Radio integration.
 - [ ] Code: improve comments, as some of them are starting to repeat stuff we should now expect as "pattern". See handlers.go and messages.go
 - [ ] Librarystats dump to a file.
-- [ ] Dedicated logger purely for the file discovery/parsing pipeline (parse errors are currently swallowed and nothing is logged).
-	- [ ] Maybe it's better to have a dedicated logger service as a core to be used in many different places?
 - [ ] Once views are done and a PoC of the application is finished, it's important to revisit the UI/UX.
 
 ? - Maybe this is a bad idea. Needs more thought.
