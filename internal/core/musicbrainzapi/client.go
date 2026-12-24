@@ -73,9 +73,7 @@ func (client *Client) Configure(musicBrainzURL string, mirrorURL string, mirrorT
 	client.mutex.Lock()
 	defer client.mutex.Unlock()
 
-	if musicBrainzURL == client.musicBrainzURL &&
-		mirrorURL == client.mirrorURL &&
-		mirrorToken == client.mirrorToken {
+	if musicBrainzURL == client.musicBrainzURL && mirrorURL == client.mirrorURL && mirrorToken == client.mirrorToken {
 		return
 	}
 
