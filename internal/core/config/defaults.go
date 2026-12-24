@@ -12,7 +12,7 @@ func Defaults() Config {
 		Metatag: MetatagConfig{
 			MusicBrainzMaxAttempts: 5,
 			MusicBrainzURL:         "https://musicbrainz.org/ws/2/",
-			MusicBrainzMirrorURL:   "http://live.furryco.de:20500/ws/2/",
+			MusicBrainzMirrorURL:   "https://k-api-brainz.furryco.de/ws/2/",
 			MusicBrainzMirrorToken: "",
 		},
 		Theme: ThemeConfig{

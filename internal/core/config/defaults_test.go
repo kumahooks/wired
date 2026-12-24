@@ -56,7 +56,7 @@ func TestDefaults(t *testing.T) {
 	assert.False(t, defaults.UnsafeSecretVaultFallback)
 	assert.Equal(t, 5, defaults.Metatag.MusicBrainzMaxAttempts)
 	assert.Equal(t, "https://musicbrainz.org/ws/2/", defaults.Metatag.MusicBrainzURL)
-	assert.Equal(t, "http://live.furryco.de:20500/ws/2/", defaults.Metatag.MusicBrainzMirrorURL)
+	assert.Equal(t, "https://k-api-brainz.furryco.de/ws/2/", defaults.Metatag.MusicBrainzMirrorURL)
 	assert.Empty(t, defaults.Metatag.MusicBrainzMirrorToken)
 
 	themeValue := reflect.ValueOf(defaults.Theme)
