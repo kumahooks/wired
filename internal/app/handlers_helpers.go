@@ -245,6 +245,7 @@ func (model *UIModel) stopPlaybackAndScrobble(trackPath string) tea.Cmd {
 
 	scrobbleCmd := model.scrobbleStopCommand(playedSecondsToDuration(model.player.PlayedSeconds()))
 
+	model.invalidateMusicBrainzProposal()
 	model.player.Stop()
 	model.playlistModel.SetPlayingTrack("")
 	model.footerModel.SetMode(footer.ModeIdle)

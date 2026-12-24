@@ -129,6 +129,7 @@ type playbackResultMessage struct {
 	err                    error
 	isPaused               bool
 	isNextTrack            bool
+	isResume               bool
 	displacedPlayedSeconds float64
 }
 
@@ -261,6 +262,23 @@ type musicBrainzMetatagsStartMessage struct {
 type musicBrainzMetatagsResultMessage struct {
 	generation uint64
 	trackPath  string
+	metadata   musicbrainzapi.TrackMetadata
+	err        error
+}
+
+// musicBrainzProposalStartMessage is produced when an automatic lookup starts for the playing track.
+type musicBrainzProposalStartMessage struct {
+	result       <-chan musicBrainzProposalResultMessage
+	lookupCancel context.CancelFunc
+	generation   uint64
+	trackPath    string
+}
+
+// musicBrainzProposalResultMessage is produced when an automatic MusicBrainz lookup settles.
+type musicBrainzProposalResultMessage struct {
+	generation uint64
+	trackPath  string
+	metatags   audio.Metatags
 	metadata   musicbrainzapi.TrackMetadata
 	err        error
 }

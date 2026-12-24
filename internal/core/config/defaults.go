@@ -11,6 +11,7 @@ func Defaults() Config {
 		UnsafeSecretVaultFallback: false,
 		Metatag: MetatagConfig{
 			MusicBrainzMaxAttempts: 5,
+			MusicBrainzAutoLookup:  true,
 			MusicBrainzURL:         "https://musicbrainz.org/ws/2/",
 			MusicBrainzMirrorURL:   "https://k-api-brainz.furryco.de/ws/2/",
 			MusicBrainzMirrorToken: "",
@@ -41,11 +42,12 @@ func Defaults() Config {
 			MoveTop:    []string{"g"},
 			MoveBottom: []string{"G"},
 
-			Select:           []string{"enter"},
-			Quit:             []string{"ctrl+d"},
-			GoBack:           []string{"escape"},
-			ChangeMode:       []string{"tab"},
-			ToggleOnboarding: []string{"f12"},
+			Select:                    []string{"enter"},
+			Quit:                      []string{"ctrl+d"},
+			GoBack:                    []string{"escape"},
+			ChangeMode:                []string{"tab"},
+			ToggleOnboarding:          []string{"f12"},
+			ReviewMusicBrainzProposal: []string{"f9"},
 
 			NextField:     []string{"tab"},
 			PreviousField: []string{"shift+tab"},

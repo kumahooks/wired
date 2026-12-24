@@ -152,6 +152,15 @@ func TestValidateConfigValues(t *testing.T) {
 			wantError: "keybinds.toggle_onboarding must have at least one binding",
 		},
 		{
+			name: "empty review_musicbrainz_proposal fails",
+			config: func() Config {
+				config := Defaults()
+				config.Keybinds.ReviewMusicBrainzProposal = []string{}
+				return config
+			}(),
+			wantError: "keybinds.review_musicbrainz_proposal must have at least one binding",
+		},
+		{
 			name: "empty next_field fails",
 			config: func() Config {
 				config := Defaults()
@@ -468,6 +477,7 @@ func TestLoadPreservesMetatagConfig(t *testing.T) {
 	config.Metatag.MusicBrainzURL = "https://musicbrainz.example/ws/2/"
 	config.Metatag.MusicBrainzMirrorURL = "https://mirror.example/ws/2/"
 	config.Metatag.MusicBrainzMirrorToken = "configured-token"
+	config.Metatag.MusicBrainzAutoLookup = false
 	require.NoError(t, config.Save())
 
 	loaded, _, _, err := Load()

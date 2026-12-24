@@ -43,6 +43,9 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 
 	// Publish the loaded config through the shared pointer so the orchestrator and the UI see the same values.
 	*model.config = *message.config
+	if !model.config.Metatag.MusicBrainzAutoLookup {
+		model.invalidateMusicBrainzProposal()
+	}
 	model.musicBrainzClient.Configure(
 		model.config.Metatag.MusicBrainzURL,
 		model.config.Metatag.MusicBrainzMirrorURL,
@@ -65,8 +68,10 @@ func (model *UIModel) handleConfigLoadedMessage(message configLoadedMessage) tea
 	if keymapErr != nil {
 		return model.handleConfigLoadedKeymapError(message.origin, keymapErr)
 	}
+
 	model.keyMap = resolvedKeyMap
 	model.applyKeyMapToComponents()
+
 	model.logger.Append(logging.LevelInfo, "keybindings loaded successfully~")
 
 	// If the user has any invalid path in its config, report it.
@@ -564,6 +569,7 @@ func (model *UIModel) handleOpenMetatagsAction() tea.Cmd {
 		return nil
 	}
 
+	model.invalidateMusicBrainzProposal()
 	model.invalidateMusicBrainzMetatags()
 	model.metatagsGeneration++
 
@@ -576,6 +582,7 @@ func (model *UIModel) handleMusicBrainzMetatagsAction() tea.Cmd {
 		return nil
 	}
 
+	model.invalidateMusicBrainzProposal()
 	model.invalidateMusicBrainzMetatags()
 
 	return musicBrainzMetatagsStartCommand(
@@ -679,6 +686,101 @@ func (model *UIModel) handleMusicBrainzMetatagsError(err error) {
 	}
 
 	model.PushNotification(fmt.Sprintf("could not query MusicBrainz x_x: %v", err))
+}
+
+// startMusicBrainzProposalLookup invalidates the previous proposal and starts an automatic lookup for the new track.
+func (model *UIModel) startMusicBrainzProposalLookup(trackPath string) tea.Cmd {
+	model.invalidateMusicBrainzProposal()
+
+	if !model.config.Metatag.MusicBrainzAutoLookup {
+		return nil
+	}
+
+	return musicBrainzProposalStartCommand(
+		model.orchestratorContext,
+		model.musicBrainzProposalGeneration,
+		trackPath,
+		model.musicBrainzClient,
+		model.config.Metatag.MusicBrainzMaxAttempts,
+	)
+}
+
+// handleMusicBrainzProposalStartMessage stores the automatic lookup's cancel func and waits for its result.
+func (model *UIModel) handleMusicBrainzProposalStartMessage(message musicBrainzProposalStartMessage) tea.Cmd {
+	playingPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	if message.generation != model.musicBrainzProposalGeneration || !hasPlayingTrack ||
+		playingPath != message.trackPath {
+		message.lookupCancel()
+
+		return nil
+	}
+
+	model.musicBrainzProposalCancel = message.lookupCancel
+
+	return waitForMusicBrainzProposalResultCommand(message.result)
+}
+
+// handleMusicBrainzProposalResultMessage stores a changed proposal and notifies the user.
+func (model *UIModel) handleMusicBrainzProposalResultMessage(message musicBrainzProposalResultMessage) tea.Cmd {
+	if message.generation != model.musicBrainzProposalGeneration {
+		return nil
+	}
+
+	model.cancelCurrentMusicBrainzProposal()
+
+	playingPath, hasPlayingTrack := model.playlistModel.PlayingTrackPath()
+	if !hasPlayingTrack || playingPath != message.trackPath {
+		return nil
+	}
+	if message.err != nil {
+		if !errors.Is(message.err, context.Canceled) {
+			model.logger.Append(
+				logging.LevelWarning,
+				fmt.Sprintf("automatic MusicBrainz lookup failed for %s: %v", message.trackPath, message.err),
+			)
+		}
+
+		return nil
+	}
+	proposal := musicbrainzapi.Proposal{
+		TrackPath: message.trackPath,
+		Metatags:  message.metatags,
+		Metadata:  message.metadata,
+	}
+	if !proposal.HasChanges() {
+		return nil
+	}
+
+	model.pendingMusicBrainzProposal = &proposal
+
+	trackTitle := message.trackPath
+	if audioFile, isKnownTrack := model.library.File[message.trackPath]; isKnownTrack {
+		trackTitle = audio.TrackTitle(audioFile)
+	}
+
+	model.PushNotification(fmt.Sprintf(
+		"MusicBrainz proposes changes for %s · press %s to review",
+		trackTitle,
+		model.keyMap.ReviewMusicBrainzProposal.Help().Key,
+	))
+
+	return nil
+}
+
+// handleReviewMusicBrainzProposalAction opens the pending proposal's review card over its metatags card.
+func (model *UIModel) handleReviewMusicBrainzProposalAction() tea.Cmd {
+	if model.pendingMusicBrainzProposal == nil {
+		return nil
+	}
+
+	proposal := model.pendingMusicBrainzProposal
+	model.pendingMusicBrainzProposal = nil
+
+	model.metatagsModel.Open(proposal.TrackPath, proposal.Metatags)
+	model.musicBrainzModel.OpenProposal(*proposal)
+	model.setOpenOverlay(overlayMusicBrainz)
+
+	return nil
 }
 
 // handlePlaylistEnqueueAction clears the playlist queue when requested, then enqueues the library's resolved target under the cursor.
@@ -842,9 +944,15 @@ func (model *UIModel) handlePlaybackResultMessage(message playbackResultMessage)
 		message.filePath,
 		playedSecondsToDuration(message.displacedPlayedSeconds),
 	)
+
+	var proposalCmd tea.Cmd
+	if !message.isResume {
+		proposalCmd = model.startMusicBrainzProposalLookup(message.filePath)
+	}
+
 	model.requestAppStateSave()
 
-	return tea.Batch(progressCommand, model.announceNowPlaying(message.filePath), scrobbleCmd)
+	return tea.Batch(progressCommand, model.announceNowPlaying(message.filePath), scrobbleCmd, proposalCmd)
 }
 
 // handlePlaybackProgressTickMessage refreshes the progress bar from the player.
@@ -872,8 +980,11 @@ func (model *UIModel) resetProgressBar() {
 
 // setPlaybackToIdle drops the footer, progress bar, and queue highlight to idle.
 func (model *UIModel) setPlaybackToIdle() {
+	model.invalidateMusicBrainzProposal()
+
 	model.footerModel.SetMode(footer.ModeIdle)
 	model.footerModel.SetTrackTitle("")
+
 	model.resetProgressBar()
 	model.playlistModel.ClearPlayingTrack()
 }
@@ -970,6 +1081,7 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 	}
 
 	model.resetProgressBar()
+	model.invalidateMusicBrainzProposal()
 
 	// as the track ended, it gets scrobbled automatically before deciding/playing the next one.
 	scrobbleCmd := model.scrobbleEndCommand()
@@ -1001,7 +1113,7 @@ func (model *UIModel) handleTrackEndedMessage(message trackEndedMessage) tea.Cmd
 // advanceToPlayableTrack advances the queue past tracks that have no decoder.
 func (model *UIModel) advanceToPlayableTrack() (audio.AudioFile, bool) {
 	queueLength := model.playlistModel.QueueLength()
-	for attempt := 0; attempt < queueLength; attempt++ {
+	for range queueLength {
 		nextTrack, hasTrack := model.playlistModel.AdvancePlayingTrack()
 		if !hasTrack {
 			return audio.AudioFile{}, false

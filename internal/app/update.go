@@ -103,6 +103,12 @@ func (model *UIModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	// the MusicBrainz lookup settled.
 	case musicBrainzMetatagsResultMessage:
 		commands = append(commands, model.handleMusicBrainzMetatagsResultMessage(message))
+	// the automatic MusicBrainz proposal lookup started.
+	case musicBrainzProposalStartMessage:
+		commands = append(commands, model.handleMusicBrainzProposalStartMessage(message))
+	// the automatic MusicBrainz proposal lookup settled.
+	case musicBrainzProposalResultMessage:
+		commands = append(commands, model.handleMusicBrainzProposalResultMessage(message))
 
 	// Last.fm messages.
 	case lastfmGetTokenStartMessage:
@@ -214,6 +220,21 @@ func (model *UIModel) invalidateMusicBrainzMetatags() {
 	model.musicBrainzMetatagsGeneration++
 }
 
+// cancelCurrentMusicBrainzProposal aborts the current automatic MusicBrainz lookup, if any, so its goroutine can exit.
+func (model *UIModel) cancelCurrentMusicBrainzProposal() {
+	if model.musicBrainzProposalCancel != nil {
+		model.musicBrainzProposalCancel()
+		model.musicBrainzProposalCancel = nil
+	}
+}
+
+// invalidateMusicBrainzProposal cancels any automatic lookup, discards its pending proposal, and tags results as stale.
+func (model *UIModel) invalidateMusicBrainzProposal() {
+	model.cancelCurrentMusicBrainzProposal()
+	model.musicBrainzProposalGeneration++
+	model.pendingMusicBrainzProposal = nil
+}
+
 func (model *UIModel) handleWindowResize(message tea.WindowSizeMsg) tea.Cmd {
 	model.windowWidth = message.Width
 	model.windowHeight = message.Height
@@ -233,6 +254,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 		model.cancelCurrentLibraryDiscovery()
 		model.cancelCurrentLastfmAuthentication()
 		model.cancelCurrentMusicBrainzMetatags()
+		model.cancelCurrentMusicBrainzProposal()
 
 		return tea.Quit
 	}
@@ -253,8 +275,7 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 
 	// The onboarding card toggles from any screen that no other modal owns.
 	if key.Matches(message, model.keyMap.ToggleOnboarding) {
-		model.toggleOnboarding()
-		return nil
+		return model.handleComponentAction(action.ToggleOnboardingAction{})
 	}
 
 	// The view overlays are modal too, consuming every key while open.
@@ -298,6 +319,11 @@ func (model *UIModel) handleKeyPressMsg(message tea.KeyPressMsg) tea.Cmd {
 	// The action (whichkey) catalogue takes priority over every "normal" action.
 	if key.Matches(message, model.keyMap.OpenActions) || model.whichkeyModel.IsVisible() {
 		return model.handleComponentAction(model.whichkeyModel.HandleMessage(message))
+	}
+
+	// The pending MusicBrainz proposal opens its review card from any normal screen.
+	if key.Matches(message, model.keyMap.ReviewMusicBrainzProposal) {
+		return model.handleComponentAction(action.ReviewMusicBrainzProposalAction{})
 	}
 
 	// Screen quick movements.
@@ -429,6 +455,11 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		return nil
 	case action.OpenMetatagsAction:
 		return model.handleOpenMetatagsAction()
+	case action.ToggleOnboardingAction:
+		model.toggleOnboarding()
+		return nil
+	case action.ReviewMusicBrainzProposalAction:
+		return model.handleReviewMusicBrainzProposalAction()
 
 	// Metatags actions.
 	case action.MetatagsSaveAction:
@@ -508,6 +539,7 @@ func (model *UIModel) handleComponentAction(act action.Action) tea.Cmd {
 		model.cancelCurrentLibraryDiscovery()
 		model.cancelCurrentLastfmAuthentication()
 		model.cancelCurrentMusicBrainzMetatags()
+		model.cancelCurrentMusicBrainzProposal()
 
 		return tea.Quit
 	case action.OpenConfirmDialogAction:

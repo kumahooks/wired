@@ -34,22 +34,15 @@ type button struct {
 
 // diffField is one changed tag field proposed by MusicBrainz.
 type diffField struct {
-	key      metatagfields.FieldKey // key identifies the field.
-	card     metatagfields.Card     // card is the card the field renders in.
-	label    string                 // label is the field's display label.
-	oldValue string                 // oldValue is the card's current display value.
-	newValue string                 // newValue is the MusicBrainz proposed display value.
-	accepted bool                   // accepted reports whether the change will be applied.
+	field    musicbrainzapi.Field // the proposed field change.
+	accepted bool                 // reports whether the change will be applied.
 }
 
 // Model holds the MusicBrainz view state.
 type Model struct {
-	trackPath string
-	// the file the card is showing.
-	metatags audio.Metatags
-	// the properties the card was opened with.
-	mode viewMode
-	// decides whether the card renders a lookup or review.
+	trackPath string         // the file the card is showing.
+	metatags  audio.Metatags // the properties the card was opened with.
+	mode      viewMode       // decides whether the card renders a lookup or review.
 
 	diffs          []diffField            // changed fields in render and focus order.
 	focusedField   metatagfields.FieldKey // the focused diff field, or no field when the button row holds focus.

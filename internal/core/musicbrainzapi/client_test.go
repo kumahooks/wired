@@ -283,13 +283,14 @@ func TestDoRequestTransportFailureIsRetryable(t *testing.T) {
 	assert.ErrorAs(t, err, &retryable)
 }
 
-func TestReserveRequestSlotCancelledDuringWait(t *testing.T) {
+func TestReserveRequestSlotCancelledDuringWaitRestoresLastRequestAt(t *testing.T) {
 	t.Parallel()
 
 	client := New(nil)
 	client.Configure("http://example.invalid", "", "")
 	client.musicBrainz.requestInterval = time.Hour
-	client.musicBrainz.lastRequestAt = time.Now()
+	previousRequestAt := time.Now()
+	client.musicBrainz.lastRequestAt = previousRequestAt
 
 	requestContext, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
@@ -297,6 +298,59 @@ func TestReserveRequestSlotCancelledDuringWait(t *testing.T) {
 	err := client.musicBrainz.reserveRequestSlot(requestContext)
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, previousRequestAt, client.musicBrainz.lastRequestAt)
+}
+
+func TestReserveRequestSlotCancelledWaitPreservesNewerReservation(t *testing.T) {
+	t.Parallel()
+
+	client := New(nil)
+	client.Configure("http://example.invalid", "", "")
+	client.musicBrainz.requestInterval = time.Hour
+	previousRequestAt := time.Now()
+	client.musicBrainz.lastRequestAt = previousRequestAt
+
+	readLastRequestAt := func() time.Time {
+		client.musicBrainz.mutex.Lock()
+		defer client.musicBrainz.mutex.Unlock()
+
+		return client.musicBrainz.lastRequestAt
+	}
+
+	firstContext, firstCancel := context.WithCancel(context.Background())
+	defer firstCancel()
+	firstResult := make(chan error, 1)
+	go func() {
+		firstResult <- client.musicBrainz.reserveRequestSlot(firstContext)
+	}()
+	require.Eventually(
+		t,
+		func() bool { return readLastRequestAt().After(previousRequestAt) },
+		time.Second,
+		time.Millisecond,
+	)
+	firstReservedAt := readLastRequestAt()
+
+	secondContext, secondCancel := context.WithCancel(context.Background())
+	defer secondCancel()
+	secondResult := make(chan error, 1)
+	go func() {
+		secondResult <- client.musicBrainz.reserveRequestSlot(secondContext)
+	}()
+	require.Eventually(
+		t,
+		func() bool { return readLastRequestAt().After(firstReservedAt) },
+		time.Second,
+		time.Millisecond,
+	)
+	secondReservedAt := readLastRequestAt()
+
+	firstCancel()
+	require.ErrorIs(t, <-firstResult, context.Canceled)
+	assert.Equal(t, secondReservedAt, readLastRequestAt())
+
+	secondCancel()
+	require.ErrorIs(t, <-secondResult, context.Canceled)
 }
 
 func TestWaitForRetry(t *testing.T) {

@@ -83,6 +83,13 @@ func TestNewHappyPath(t *testing.T) {
 			wantKeys: bindings.ToggleOnboarding,
 		},
 		{
+			name:     "review musicbrainz proposal",
+			binding:  func() string { return keyMap.ReviewMusicBrainzProposal.Help().Key },
+			keys:     func() []string { return keyMap.ReviewMusicBrainzProposal.Keys() },
+			wantKey:  bindings.ReviewMusicBrainzProposal[0],
+			wantKeys: bindings.ReviewMusicBrainzProposal,
+		},
+		{
 			name:     "next field",
 			binding:  func() string { return keyMap.NextField.Help().Key },
 			keys:     func() []string { return keyMap.NextField.Keys() },
@@ -207,6 +214,14 @@ func TestNewEmptyBindingErrors(t *testing.T) {
 				return bindings
 			},
 			wantError: "[keymap:New] toggle_onboarding must have at least one binding",
+		},
+		{
+			name: "empty review_musicbrainz_proposal fails",
+			emptyFunc: func(bindings config.KeybindMapping) config.KeybindMapping {
+				bindings.ReviewMusicBrainzProposal = []string{}
+				return bindings
+			},
+			wantError: "[keymap:New] review_musicbrainz_proposal must have at least one binding",
 		},
 		{
 			name: "empty next_field fails",

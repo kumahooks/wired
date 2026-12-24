@@ -317,3 +317,24 @@ func TestHandleInactiveKeyPressIsNoOp(t *testing.T) {
 
 	assert.Equal(t, action.NoAction{}, gotAction)
 }
+
+func TestOpenProposalSeedsTrackAndEntersReview(t *testing.T) {
+	t.Parallel()
+
+	model := newTestModel(t)
+	metatags := sampleMetatags()
+
+	diffCount := model.OpenProposal(musicbrainzapi.Proposal{
+		TrackPath: testTrackPath,
+		Metatags:  metatags,
+		Metadata:  sampleMetadata(),
+	})
+
+	assert.Positive(t, diffCount)
+	assert.Equal(t, testTrackPath, model.TrackPath())
+	assert.Equal(t, reviewMode, model.mode)
+	assert.Nil(t, model.lookupProgress)
+
+	metatags[metatagfields.TitleProperty][0] = "Mutated"
+	assert.Equal(t, []string{"Xtal"}, model.metatags[metatagfields.TitleProperty])
+}

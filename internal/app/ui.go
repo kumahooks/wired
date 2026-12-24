@@ -102,6 +102,10 @@ type UIModel struct {
 	musicBrainzMetatagsGeneration uint64                 // tags the running MusicBrainz lookup, incremented each time one starts.
 	musicBrainzMetatagsCancel     context.CancelFunc     // aborts the current MusicBrainz lookup, if any.
 
+	musicBrainzProposalGeneration uint64                   // tags the running automatic MusicBrainz lookup, incremented each time one starts.
+	musicBrainzProposalCancel     context.CancelFunc       // aborts the current automatic MusicBrainz lookup, if any.
+	pendingMusicBrainzProposal    *musicbrainzapi.Proposal // the automatic proposal awaiting review, if any.
+
 	// terminalFeatures tracks what the running terminal can render.
 	terminalFeatures terminal.Features
 

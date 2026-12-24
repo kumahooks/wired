@@ -229,6 +229,52 @@ func musicBrainzMetatagsStartCommand(
 	}
 }
 
+// musicBrainzProposalStartCommand launches an automatic lookup for the playing track and returns a StartMessage.
+func musicBrainzProposalStartCommand(
+	orchestratorContext context.Context,
+	generation uint64,
+	trackPath string,
+	musicBrainzClient *musicbrainzapi.Client,
+	maxAttempts int,
+) tea.Cmd {
+	return func() tea.Msg {
+		lookupContext, lookupCancel := context.WithCancel(orchestratorContext)
+
+		resultChannel := make(chan musicBrainzProposalResultMessage, 1)
+		go func() {
+			defer lookupCancel()
+
+			metatags, err := audio.LoadMetatags(lookupContext, trackPath)
+			var metadata musicbrainzapi.TrackMetadata
+			if err == nil {
+				metadata, err = musicBrainzClient.Lookup(lookupContext, metatags, maxAttempts, nil)
+			}
+
+			resultChannel <- musicBrainzProposalResultMessage{
+				generation: generation,
+				trackPath:  trackPath,
+				metatags:   metatags,
+				metadata:   metadata,
+				err:        err,
+			}
+		}()
+
+		return musicBrainzProposalStartMessage{
+			result:       resultChannel,
+			lookupCancel: lookupCancel,
+			generation:   generation,
+			trackPath:    trackPath,
+		}
+	}
+}
+
+// waitForMusicBrainzProposalResultCommand blocks on the automatic lookup result channel so the result re-enters Update when ready.
+func waitForMusicBrainzProposalResultCommand(result <-chan musicBrainzProposalResultMessage) tea.Cmd {
+	return func() tea.Msg {
+		return <-result
+	}
+}
+
 // waitForMusicBrainzMetatagsResultCommand blocks on the lookup result channel so the result re-enters Update when ready.
 func waitForMusicBrainzMetatagsResultCommand(result <-chan musicBrainzMetatagsResultMessage) tea.Cmd {
 	return func() tea.Msg {
@@ -379,6 +425,7 @@ func playbackLoadPausedCommand(player *audio.Player, filePath string, trackTitle
 func playbackToggleCommand(player *audio.Player, filePath string, trackTitle string, isNextTrack bool) tea.Cmd {
 	return func() tea.Msg {
 		displacedPlayedSeconds := player.PlayedSeconds()
+		isResume := player.HoldsTrack(filePath) && player.IsPaused()
 		isPaused, err := player.Play(filePath)
 
 		return playbackResultMessage{
@@ -387,6 +434,7 @@ func playbackToggleCommand(player *audio.Player, filePath string, trackTitle str
 			err:                    err,
 			isPaused:               isPaused,
 			isNextTrack:            isNextTrack,
+			isResume:               isResume,
 			displacedPlayedSeconds: displacedPlayedSeconds,
 		}
 	}

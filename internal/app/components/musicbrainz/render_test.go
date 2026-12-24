@@ -128,7 +128,7 @@ func TestRenderReviewShowsMarkersAndButtons(t *testing.T) {
 	assert.Contains(t, rendered, applyButtonLabel)
 	assert.Contains(t, rendered, cancelButtonLabel)
 
-	model.toggleDiff(model.diffs[0].key)
+	model.toggleDiff(model.diffs[0].field.Key)
 	rendered = testutil.StripANSI(model.Render(100, 30))
 
 	assert.Contains(t, rendered, diffRejectedMarker)

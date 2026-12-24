@@ -65,6 +65,16 @@ func (model *Model) Open(trackPath string, metatags audio.Metatags, progress *mu
 	model.syncLookupProgress()
 }
 
+// OpenProposal seeds the card with a prefetched metadata proposal and enters review mode.
+func (model *Model) OpenProposal(proposal musicbrainzapi.Proposal) int {
+	model.Reset()
+
+	model.trackPath = proposal.TrackPath
+	model.metatags = proposal.Metatags.Clone()
+
+	return model.OpenReview(proposal.Metadata)
+}
+
 // OpenReview computes the diff between the base metatags and the MusicBrainz metadata and enters review mode.
 func (model *Model) OpenReview(metadata musicbrainzapi.TrackMetadata) int {
 	diffs := buildDiffs(model.metatags, metadata)

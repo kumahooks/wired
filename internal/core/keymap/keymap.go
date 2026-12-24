@@ -31,11 +31,12 @@ type KeyMap struct {
 	MoveTop    key.Binding
 	MoveBottom key.Binding
 
-	Select           key.Binding
-	Quit             key.Binding
-	GoBack           key.Binding
-	ChangeMode       key.Binding
-	ToggleOnboarding key.Binding
+	Select                    key.Binding
+	Quit                      key.Binding
+	GoBack                    key.Binding
+	ChangeMode                key.Binding
+	ToggleOnboarding          key.Binding
+	ReviewMusicBrainzProposal key.Binding
 
 	NextField     key.Binding
 	PreviousField key.Binding
@@ -69,6 +70,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	goBackKeys := canonicalTeaKeyNames(bindings.GoBack)
 	changeModeKeys := canonicalTeaKeyNames(bindings.ChangeMode)
 	toggleOnboardingKeys := canonicalTeaKeyNames(bindings.ToggleOnboarding)
+	reviewMusicBrainzProposalKeys := canonicalTeaKeyNames(bindings.ReviewMusicBrainzProposal)
 	nextFieldKeys := canonicalTeaKeyNames(bindings.NextField)
 	previousFieldKeys := canonicalTeaKeyNames(bindings.PreviousField)
 
@@ -129,6 +131,9 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 	}
 	if len(bindings.ToggleOnboarding) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] toggle_onboarding must have at least one binding")
+	}
+	if len(bindings.ReviewMusicBrainzProposal) == 0 {
+		return KeyMap{}, fmt.Errorf("[keymap:New] review_musicbrainz_proposal must have at least one binding")
 	}
 	if len(bindings.NextField) == 0 {
 		return KeyMap{}, fmt.Errorf("[keymap:New] next_field must have at least one binding")
@@ -212,6 +217,7 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		goBackKeys,
 		changeModeKeys,
 		toggleOnboardingKeys,
+		reviewMusicBrainzProposalKeys,
 
 		playPauseKeys,
 		playLoadedKeys,
@@ -263,11 +269,12 @@ func New(bindings config.KeybindMapping) (KeyMap, error) {
 		MoveBottom: newBinding(moveBottomKeys, "scroll to bottom"),
 		Select:     newBinding(selectKeys, "select"),
 
-		Quit:             newBinding(quitKeys, "quit"),
-		GoBack:           newBinding(goBackKeys, "go back"),
-		OpenActions:      newBinding(openActionsKeys, "open actions"),
-		ChangeMode:       newBinding(changeModeKeys, "change mode"),
-		ToggleOnboarding: newBinding(toggleOnboardingKeys, "toggle onboarding"),
+		Quit:                      newBinding(quitKeys, "quit"),
+		GoBack:                    newBinding(goBackKeys, "go back"),
+		OpenActions:               newBinding(openActionsKeys, "open actions"),
+		ChangeMode:                newBinding(changeModeKeys, "change mode"),
+		ToggleOnboarding:          newBinding(toggleOnboardingKeys, "toggle onboarding"),
+		ReviewMusicBrainzProposal: newBinding(reviewMusicBrainzProposalKeys, "review MusicBrainz proposal"),
 
 		NextField:     newBinding(nextFieldKeys, "next field"),
 		PreviousField: newBinding(previousFieldKeys, "previous field"),

@@ -158,13 +158,15 @@ func (backend *backend) reserveRequestSlot(requestContext context.Context) error
 	}
 
 	backend.mutex.Lock()
+	previousRequestAt := backend.lastRequestAt
 	reservedAt := time.Now()
-	if !backend.lastRequestAt.IsZero() {
-		earliestRequestAt := backend.lastRequestAt.Add(backend.requestInterval)
+	if !previousRequestAt.IsZero() {
+		earliestRequestAt := previousRequestAt.Add(backend.requestInterval)
 		if earliestRequestAt.After(reservedAt) {
 			reservedAt = earliestRequestAt
 		}
 	}
+
 	backend.lastRequestAt = reservedAt
 	backend.mutex.Unlock()
 
@@ -178,6 +180,12 @@ func (backend *backend) reserveRequestSlot(requestContext context.Context) error
 
 	select {
 	case <-requestContext.Done():
+		backend.mutex.Lock()
+		if backend.lastRequestAt.Equal(reservedAt) {
+			backend.lastRequestAt = previousRequestAt
+		}
+		backend.mutex.Unlock()
+
 		return requestContext.Err()
 	case <-timer.C:
 		return requestContext.Err()

@@ -81,10 +81,10 @@ func TestMoveReviewFocusWrapsFieldsToButtonsAndBack(t *testing.T) {
 
 	// Buttons point down into the first field and up into the last field.
 	model.moveReviewFocus(1)
-	assert.Equal(t, model.diffs[0].key, model.focusedField)
+	assert.Equal(t, model.diffs[0].field.Key, model.focusedField)
 	model.focusedField = metatagfields.NoFieldKey
 	model.moveReviewFocus(-1)
-	assert.Equal(t, model.diffs[fieldCount-1].key, model.focusedField)
+	assert.Equal(t, model.diffs[fieldCount-1].field.Key, model.focusedField)
 
 	// The last field points down to the first button.
 	model.moveReviewFocus(1)
@@ -93,7 +93,7 @@ func TestMoveReviewFocusWrapsFieldsToButtonsAndBack(t *testing.T) {
 
 	// The first button points up to the last field.
 	model.moveReviewFocus(-1)
-	assert.Equal(t, model.diffs[fieldCount-1].key, model.focusedField)
+	assert.Equal(t, model.diffs[fieldCount-1].field.Key, model.focusedField)
 }
 
 func TestMoveReviewFocusMovesBetweenFields(t *testing.T) {
@@ -104,7 +104,7 @@ func TestMoveReviewFocusMovesBetweenFields(t *testing.T) {
 
 	model.moveReviewFocus(1)
 
-	assert.Equal(t, model.diffs[1].key, model.focusedField)
+	assert.Equal(t, model.diffs[1].field.Key, model.focusedField)
 }
 
 func TestMoveReviewFocusWithoutDiffsIsNoOp(t *testing.T) {
@@ -124,8 +124,8 @@ func TestReviewFieldPosition(t *testing.T) {
 
 	model := openReviewModel(t, sampleMetadata())
 
-	assert.Equal(t, 0, model.reviewFieldPosition(model.diffs[0].key))
-	assert.Equal(t, len(model.diffs)-1, model.reviewFieldPosition(model.diffs[len(model.diffs)-1].key))
+	assert.Equal(t, 0, model.reviewFieldPosition(model.diffs[0].field.Key))
+	assert.Equal(t, len(model.diffs)-1, model.reviewFieldPosition(model.diffs[len(model.diffs)-1].field.Key))
 	assert.Equal(t, -1, model.reviewFieldPosition(metatagfields.NoFieldKey))
 }
 
@@ -133,7 +133,7 @@ func TestToggleDiff(t *testing.T) {
 	t.Parallel()
 
 	model := openReviewModel(t, sampleMetadata())
-	fieldKey := model.diffs[0].key
+	fieldKey := model.diffs[0].field.Key
 	require.True(t, model.diffs[0].accepted)
 
 	model.toggleDiff(fieldKey)

@@ -61,6 +61,12 @@ type OpenLastfmAction struct{}
 // OpenMetatagsAction requests the metatags card for the track under the active view's cursor.
 type OpenMetatagsAction struct{}
 
+// ToggleOnboardingAction requests the onboarding card to open, or close when already open.
+type ToggleOnboardingAction struct{}
+
+// ReviewMusicBrainzProposalAction requests the pending automatic MusicBrainz proposal to open for review.
+type ReviewMusicBrainzProposalAction struct{}
+
 // MetatagsSaveAction carries the edited property values to write to the card's track.
 type MetatagsSaveAction struct {
 	TrackPath string

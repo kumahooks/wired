@@ -62,7 +62,7 @@ func (model *Model) moveReviewFocus(delta int) {
 	if model.focusedField != metatagfields.NoFieldKey {
 		nextPosition := model.reviewFieldPosition(model.focusedField) + delta
 		if nextPosition >= 0 && nextPosition < fieldCount {
-			model.focusedField = model.diffs[nextPosition].key
+			model.focusedField = model.diffs[nextPosition].field.Key
 			return
 		}
 
@@ -77,16 +77,16 @@ func (model *Model) moveReviewFocus(delta int) {
 	}
 
 	if delta > 0 {
-		model.focusedField = model.diffs[0].key
+		model.focusedField = model.diffs[0].field.Key
 	} else {
-		model.focusedField = model.diffs[fieldCount-1].key
+		model.focusedField = model.diffs[fieldCount-1].field.Key
 	}
 }
 
 // reviewFieldPosition returns key's position among the diff fields, or a negative position when absent.
 func (model *Model) reviewFieldPosition(fieldKey metatagfields.FieldKey) int {
 	for position, diff := range model.diffs {
-		if diff.key == fieldKey {
+		if diff.field.Key == fieldKey {
 			return position
 		}
 	}

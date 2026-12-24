@@ -57,7 +57,7 @@ func (model *Model) naturalContentWidth() int {
 
 	rowChromeWidth := borderWidth + labelColumnWidth + fieldValueLeftPadding + reviewDiffOverheadWidth()
 	for _, diff := range model.diffs {
-		valueWidth := max(lipgloss.Width(reviewOldValue(diff)), lipgloss.Width(diff.newValue))
+		valueWidth := max(lipgloss.Width(reviewOldValue(diff)), lipgloss.Width(diff.field.NewValue))
 		naturalWidth = max(naturalWidth, rowChromeWidth+valueWidth)
 	}
 
@@ -121,7 +121,7 @@ func (model *Model) reviewValueWidth(innerWidth int) int {
 	longestValueWidth := 0
 	for _, diff := range model.diffs {
 		longestValueWidth = max(longestValueWidth, lipgloss.Width(reviewOldValue(diff)))
-		longestValueWidth = max(longestValueWidth, lipgloss.Width(diff.newValue))
+		longestValueWidth = max(longestValueWidth, lipgloss.Width(diff.field.NewValue))
 	}
 
 	return min(longestValueWidth, availableValueWidth)
@@ -140,7 +140,7 @@ func (model *Model) renderReviewCard(title string, card metatagfields.Card, cont
 	innerWidth := max(contentWidth-borderWidth, 0)
 	diffLines := make([]string, 0, len(model.diffs)*2)
 	for _, diff := range model.diffs {
-		if diff.card != card {
+		if diff.field.Card != card {
 			continue
 		}
 
@@ -162,7 +162,7 @@ func (model *Model) renderReviewDiffLines(diff diffField, innerWidth int, valueW
 	columnWidth := max(innerWidth-labelColumnWidth-fieldValueLeftPadding, 1)
 
 	labelStyle := model.style.rowLabel
-	if diff.key == model.focusedField {
+	if diff.field.Key == model.focusedField {
 		labelStyle = model.style.rowLabelFocused
 	}
 
@@ -171,14 +171,14 @@ func (model *Model) renderReviewDiffLines(diff diffField, innerWidth int, valueW
 		marker = diffAcceptedMarker
 	}
 	addedStyle := model.style.diffAdded
-	if diff.key == model.focusedField {
+	if diff.field.Key == model.focusedField {
 		addedStyle = model.style.diffAddedFocused
 	}
 
 	markerSuffix := " " + marker
 	markerWidth := lipgloss.Width(markerSuffix)
 	oldValue := padDisplayRight(ansi.Truncate(reviewOldValue(diff), valueWidth, "..."), valueWidth)
-	newValue := padDisplayRight(ansi.Truncate(diff.newValue, valueWidth, "..."), valueWidth)
+	newValue := padDisplayRight(ansi.Truncate(diff.field.NewValue, valueWidth, "..."), valueWidth)
 
 	// Reserve the marker column on the removed line so both prefixes stay aligned under right alignment.
 	oldText := diffRemovedPrefix + oldValue + strings.Repeat(" ", markerWidth)
@@ -190,7 +190,7 @@ func (model *Model) renderReviewDiffLines(diff diffField, innerWidth int, valueW
 	return []string{
 		lipgloss.JoinHorizontal(
 			lipgloss.Top,
-			labelStyle.Width(labelColumnWidth).Render(diff.label),
+			labelStyle.Width(labelColumnWidth).Render(diff.field.Label),
 			strings.Repeat(" ", fieldValueLeftPadding),
 			oldLine,
 		),
@@ -226,11 +226,11 @@ func (model *Model) renderButtonsRow() string {
 
 // reviewOldValue returns the current display value of a diff field.
 func reviewOldValue(diff diffField) string {
-	if diff.oldValue == "" {
+	if diff.field.OldValue == "" {
 		return emptyValueText
 	}
 
-	return diff.oldValue
+	return diff.field.OldValue
 }
 
 // padDisplayRight pads value with spaces to width when its display width is smaller.

@@ -23,6 +23,7 @@ const (
 // MetatagConfig holds the MusicBrainz endpoints, mirror token, and lookup attempts, read directly from TOML.
 type MetatagConfig struct {
 	MusicBrainzMaxAttempts int    `toml:"musicbrainz_max_attempts"`
+	MusicBrainzAutoLookup  bool   `toml:"musicbrainz_auto_lookup"`
 	MusicBrainzURL         string `toml:"musicbrainz_url"`
 	MusicBrainzMirrorURL   string `toml:"musicbrainz_mirror_url"`
 	MusicBrainzMirrorToken string `toml:"musicbrainz_mirror_token"`
@@ -70,11 +71,12 @@ type KeybindMapping struct {
 	MoveTop    []string `toml:"move_top"`
 	MoveBottom []string `toml:"move_bottom"`
 
-	Select           []string `toml:"select"`
-	Quit             []string `toml:"quit"`
-	GoBack           []string `toml:"go_back"`
-	ChangeMode       []string `toml:"change_mode"`
-	ToggleOnboarding []string `toml:"toggle_onboarding"`
+	Select                    []string `toml:"select"`
+	Quit                      []string `toml:"quit"`
+	GoBack                    []string `toml:"go_back"`
+	ChangeMode                []string `toml:"change_mode"`
+	ToggleOnboarding          []string `toml:"toggle_onboarding"`
+	ReviewMusicBrainzProposal []string `toml:"review_musicbrainz_proposal"`
 
 	NextField     []string `toml:"next_field"`
 	PreviousField []string `toml:"previous_field"`
@@ -243,6 +245,7 @@ func (config *Config) validateConfigValues() error {
 	nonEmptyArray("keybinds.go_back", config.Keybinds.GoBack)
 	nonEmptyArray("keybinds.change_mode", config.Keybinds.ChangeMode)
 	nonEmptyArray("keybinds.toggle_onboarding", config.Keybinds.ToggleOnboarding)
+	nonEmptyArray("keybinds.review_musicbrainz_proposal", config.Keybinds.ReviewMusicBrainzProposal)
 	nonEmptyArray("keybinds.next_field", config.Keybinds.NextField)
 	nonEmptyArray("keybinds.previous_field", config.Keybinds.PreviousField)
 

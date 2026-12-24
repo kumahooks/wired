@@ -650,6 +650,32 @@ func TestHandleUserConfigLoadedKeymapFailureKeepsPreviousKeymap(t *testing.T) {
 	assert.Equal(t, wantTheme, model.theme)
 }
 
+func TestHandleUserConfigLoadedKeymapFailureInvalidatesProposalWhenAutoLookupDisabled(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	cancelCalls := 0
+	model.musicBrainzProposalCancel = func() { cancelCalls++ }
+	model.pendingMusicBrainzProposal = &musicbrainzapi.Proposal{TrackPath: "/music/song.flac"}
+	initialGeneration := model.musicBrainzProposalGeneration
+
+	badConfig := config.Defaults()
+	badConfig.Keybinds.Select = []string{}
+	badConfig.Metatag.MusicBrainzAutoLookup = false
+
+	_, _ = model.Update(configLoadedMessage{
+		config:           &badConfig,
+		isConfigDefaults: false,
+		err:              nil,
+		origin:           configLoadOriginUser,
+	})
+
+	assert.Nil(t, model.pendingMusicBrainzProposal)
+	assert.Equal(t, 1, cancelCalls)
+	assert.Nil(t, model.musicBrainzProposalCancel)
+	assert.Equal(t, initialGeneration+1, model.musicBrainzProposalGeneration)
+}
+
 func TestHandleUserConfigLoadedInvalidPathsNotifies(t *testing.T) {
 	isolateConfigHome(t)
 
@@ -1510,6 +1536,12 @@ func TestHandleComponentAction(t *testing.T) {
 			name:         "OpenLastfmAction returns nil and opens the last.fm overlay",
 			action:       action.OpenLastfmAction{},
 			wantOverlay:  overlayLastfm,
+			skipLogCheck: true,
+		},
+		{
+			name:         "ToggleOnboardingAction returns nil and opens the onboarding overlay",
+			action:       action.ToggleOnboardingAction{},
+			wantOverlay:  overlayOnboarding,
 			skipLogCheck: true,
 		},
 		{
@@ -3992,6 +4024,7 @@ func TestHandlePlaybackResultMessageScrobblesDisplacedTrack(t *testing.T) {
 	model.library.File["/new.flac"] = &audio.AudioFile{Path: "/new.flac", Artist: "artist", Title: "new", Length: 200}
 
 	model.scrobbleTracker.Start("/old.flac", model.scrobbleTrackFor("/old.flac"), 0, time.Now())
+	model.config.Metatag.MusicBrainzAutoLookup = false
 
 	// a fresh load of a different path displaces the timed track and scrobbles it on the displaced seconds.
 	command := model.handlePlaybackResultMessage(playbackResultMessage{
@@ -4680,4 +4713,242 @@ func TestHandleEnqueueActionDeadPlayerWarnsAndNoCommand(t *testing.T) {
 		"the failed autoplay attempt must warn, notifications: %s",
 		flattened,
 	)
+}
+
+func TestHandlePlaybackResultMessageStartsProposalLookupOnNewPlay(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	trackPath := "/music/song.flac"
+
+	model.handlePlaybackResultMessage(playbackResultMessage{trackTitle: "song", filePath: trackPath})
+	firstGeneration := model.musicBrainzProposalGeneration
+	assert.Positive(t, firstGeneration, "a new play must start a proposal lookup when enabled")
+
+	// resuming the same paused track keeps the existing lookup instead of starting a new one.
+	model.handlePlaybackResultMessage(playbackResultMessage{trackTitle: "song", filePath: trackPath, isResume: true})
+	assert.Equal(t, firstGeneration, model.musicBrainzProposalGeneration)
+
+	model.config.Metatag.MusicBrainzAutoLookup = false
+	model.handlePlaybackResultMessage(playbackResultMessage{trackTitle: "other", filePath: "/music/other.flac"})
+	assert.Equal(t, firstGeneration+1, model.musicBrainzProposalGeneration)
+}
+
+func TestHandleMusicBrainzProposalMessages(t *testing.T) {
+	t.Parallel()
+
+	trackPath := "/music/song.flac"
+
+	t.Run("changes store a proposal and notify", func(t *testing.T) {
+		t.Parallel()
+
+		model := newTestUI(t)
+		seedLibraryTrack(model, trackPath)
+		model.library.File[trackPath].Title = "Old Title"
+		model.playlistModel.SetPlayingTrack(trackPath)
+		model.musicBrainzProposalGeneration = 7
+
+		cancelCalls := 0
+		command := model.handleMusicBrainzProposalStartMessage(musicBrainzProposalStartMessage{
+			generation:   7,
+			trackPath:    trackPath,
+			result:       make(chan musicBrainzProposalResultMessage, 1),
+			lookupCancel: func() { cancelCalls++ },
+		})
+		require.NotNil(t, command)
+		require.NotNil(t, model.musicBrainzProposalCancel)
+
+		model.handleMusicBrainzProposalResultMessage(musicBrainzProposalResultMessage{
+			generation: 7,
+			trackPath:  trackPath,
+			metatags:   musicBrainzTestMetatags(),
+			metadata:   musicBrainzTestMetadata(),
+		})
+
+		assert.Equal(t, 1, cancelCalls)
+		assert.Nil(t, model.musicBrainzProposalCancel)
+		require.NotNil(t, model.pendingMusicBrainzProposal)
+		assert.Equal(t, trackPath, model.pendingMusicBrainzProposal.TrackPath)
+		notifications := flattenRender(testutil.StripANSI(model.notificationModel.Render(80, 24)))
+		assert.Contains(t, notifications, "MusicBrainz proposes changes")
+		assert.Contains(t, notifications, "Old Title")
+		assert.Contains(t, notifications, "f9")
+	})
+
+	t.Run("no changes stay silent", func(t *testing.T) {
+		t.Parallel()
+
+		model := newTestUI(t)
+		seedLibraryTrack(model, trackPath)
+		model.playlistModel.SetPlayingTrack(trackPath)
+		model.musicBrainzProposalGeneration = 2
+
+		model.handleMusicBrainzProposalResultMessage(musicBrainzProposalResultMessage{
+			generation: 2,
+			trackPath:  trackPath,
+			metatags:   musicBrainzTestMetatags(),
+			metadata: musicbrainzapi.TrackMetadata{
+				Title:  "Old Title",
+				Album:  "Old Album",
+				Artist: "Aphex Twin",
+			},
+		})
+
+		assert.Nil(t, model.pendingMusicBrainzProposal)
+		assert.False(t, model.notificationModel.HasActiveNotifications())
+	})
+
+	t.Run("errors log without notifying", func(t *testing.T) {
+		t.Parallel()
+
+		model := newTestUI(t)
+		seedLibraryTrack(model, trackPath)
+		model.playlistModel.SetPlayingTrack(trackPath)
+		model.musicBrainzProposalGeneration = 3
+
+		model.handleMusicBrainzProposalResultMessage(musicBrainzProposalResultMessage{
+			generation: 3,
+			trackPath:  trackPath,
+			err:        errors.New("boom"),
+		})
+
+		assert.Nil(t, model.pendingMusicBrainzProposal)
+		assert.False(t, model.notificationModel.HasActiveNotifications())
+		entries := model.logger.Logs()
+		require.Len(t, entries, 1)
+		assert.Equal(t, logging.LevelWarning, entries[0].Level)
+		assert.Contains(t, entries[0].Message, trackPath)
+		assert.Contains(t, entries[0].Message, "boom")
+	})
+
+	t.Run("canceled errors and stale results stay silent", func(t *testing.T) {
+		t.Parallel()
+
+		for _, message := range []musicBrainzProposalResultMessage{
+			{generation: 3, trackPath: trackPath, err: context.Canceled},
+			{generation: 3, trackPath: "/music/other.flac", metatags: musicBrainzTestMetatags(), metadata: musicBrainzTestMetadata()},
+		} {
+			model := newTestUI(t)
+			seedLibraryTrack(model, trackPath)
+			model.playlistModel.SetPlayingTrack(trackPath)
+			model.musicBrainzProposalGeneration = 3
+
+			model.handleMusicBrainzProposalResultMessage(message)
+
+			assert.Nil(t, model.pendingMusicBrainzProposal)
+			assert.False(t, model.notificationModel.HasActiveNotifications())
+			assert.Empty(t, model.logger.Logs())
+		}
+
+		model := newTestUI(t)
+		seedLibraryTrack(model, trackPath)
+		model.playlistModel.SetPlayingTrack(trackPath)
+		model.musicBrainzProposalGeneration = 4
+		model.handleMusicBrainzProposalResultMessage(musicBrainzProposalResultMessage{
+			generation: 3,
+			trackPath:  trackPath,
+			metatags:   musicBrainzTestMetatags(),
+			metadata:   musicBrainzTestMetadata(),
+		})
+		assert.Nil(t, model.pendingMusicBrainzProposal)
+		assert.False(t, model.notificationModel.HasActiveNotifications())
+		assert.Empty(t, model.logger.Logs())
+	})
+
+	t.Run("stale start cancels its lookup", func(t *testing.T) {
+		t.Parallel()
+
+		model := newTestUI(t)
+		model.playlistModel.SetPlayingTrack(trackPath)
+		model.musicBrainzProposalGeneration = 5
+		cancelCalls := 0
+
+		command := model.handleMusicBrainzProposalStartMessage(musicBrainzProposalStartMessage{
+			generation:   4,
+			trackPath:    trackPath,
+			result:       make(chan musicBrainzProposalResultMessage, 1),
+			lookupCancel: func() { cancelCalls++ },
+		})
+
+		assert.Nil(t, command)
+		assert.Equal(t, 1, cancelCalls)
+		assert.Nil(t, model.musicBrainzProposalCancel)
+	})
+}
+
+func TestReviewMusicBrainzProposalKeyOpensPendingReview(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	trackPath := "/music/song.flac"
+	metatags := musicBrainzTestMetatags()
+	metadata := musicBrainzTestMetadata()
+	model.pendingMusicBrainzProposal = &musicbrainzapi.Proposal{
+		TrackPath: trackPath,
+		Metatags:  metatags,
+		Metadata:  metadata,
+	}
+
+	command := model.handleKeyPressMsg(tea.KeyPressMsg{Code: tea.KeyF9})
+
+	assert.Nil(t, command)
+	assert.Nil(t, model.pendingMusicBrainzProposal)
+	assert.Equal(t, overlayMusicBrainz, model.openOverlay)
+	assert.Equal(t, trackPath, model.musicBrainzModel.TrackPath())
+	assert.Equal(t, trackPath, model.metatagsModel.TrackPath())
+
+	rendered := testutil.StripANSI(model.musicBrainzModel.Render(80, 40))
+	assert.Contains(t, rendered, "Old Title")
+	assert.Contains(t, rendered, "Xtal")
+
+	model.handleKeyPressMsg(tea.KeyPressMsg{Code: tea.KeyEscape})
+	assert.Equal(t, overlayMetatags, model.openOverlay)
+}
+
+func TestHandleComponentActionReviewMusicBrainzProposal(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+	trackPath := "/music/song.flac"
+	model.pendingMusicBrainzProposal = &musicbrainzapi.Proposal{
+		TrackPath: trackPath,
+		Metatags:  musicBrainzTestMetatags(),
+		Metadata:  musicBrainzTestMetadata(),
+	}
+
+	command := model.handleComponentAction(action.ReviewMusicBrainzProposalAction{})
+
+	assert.Nil(t, command)
+	assert.Nil(t, model.pendingMusicBrainzProposal)
+	assert.Equal(t, overlayMusicBrainz, model.openOverlay)
+	assert.Equal(t, trackPath, model.musicBrainzModel.TrackPath())
+	assert.Equal(t, trackPath, model.metatagsModel.TrackPath())
+}
+
+func TestReviewMusicBrainzProposalKeyWithoutPendingIsNoOp(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	model.setState(uiLibrary)
+
+	model.handleKeyPressMsg(tea.KeyPressMsg{Code: tea.KeyF9})
+
+	assert.Equal(t, overlayNone, model.openOverlay)
+	assert.Empty(t, model.musicBrainzModel.TrackPath())
+}
+
+func TestQuitCancelsMusicBrainzProposal(t *testing.T) {
+	t.Parallel()
+
+	model := newTestUI(t)
+	cancelCalls := 0
+	model.musicBrainzProposalCancel = func() { cancelCalls++ }
+
+	_, command := model.Update(tea.KeyPressMsg{Mod: tea.ModCtrl, Code: 'd'})
+
+	require.True(t, isTeaQuit(command))
+	assert.Equal(t, 1, cancelCalls)
+	assert.Nil(t, model.musicBrainzProposalCancel)
 }
